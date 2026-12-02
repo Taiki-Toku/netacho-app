@@ -194,6 +194,35 @@ def test_tst_sync_14_non_public_destinations(world: World, addrs: list[str]) -> 
     assert world.connected == []
 
 
+def test_tst_sync_26_prefers_ipv4(world: World) -> None:
+    """TST-SYNC-26:名前解決の結果が IPv6 から並んでも、IPv4 につなぐ(GitHub Actions に IPv6 の経路が無いため。K-080)。"""
+    world.dns["v6first.example.com"] = [PUBLIC6, PUBLIC4]
+    world.pages[("v6first.example.com", "/")] = Page(body=html('<meta property="og:image" content="/x.png">'))
+    assert world.fetcher().fetch("https://v6first.example.com/") == "https://v6first.example.com/x.png"
+    assert world.connected == [("v6first.example.com", PUBLIC4)]
+    # IPv6 だけなら IPv6 につなぐ(今までどおり)
+    world.connected.clear()
+    world.dns["v6only.example.com"] = [PUBLIC6]
+    world.pages[("v6only.example.com", "/")] = Page(body=html('<meta property="og:image" content="/y.png">'))
+    assert world.fetcher().fetch("https://v6only.example.com/") == "https://v6only.example.com/y.png"
+    assert world.connected == [("v6only.example.com", PUBLIC6)]
+    # 公開でない宛先が混ざれば、IPv4 があってもつながない(検査は選ぶ前)
+    world.connected.clear()
+    world.dns["mixed.example.com"] = [PUBLIC6, "10.0.0.1"]
+    assert world.fetcher().fetch("https://mixed.example.com/") is None
+    assert world.connected == []
+
+
+def test_tst_sync_26_pick_address() -> None:
+    assert ogimage.pick_address([PUBLIC6, PUBLIC4]) == PUBLIC4
+    assert ogimage.pick_address([PUBLIC4, PUBLIC6]) == PUBLIC4
+    assert ogimage.pick_address([PUBLIC6]) == PUBLIC6
+    # IPv4 射影の IPv6 は IPv6 として扱う(中の IPv4 は is_public_ip で確かめ済み)
+    assert ogimage.pick_address(["::ffff:8.8.8.8", PUBLIC4]) == PUBLIC4
+    with pytest.raises(ValueError):
+        ogimage.pick_address([])
+
+
 @pytest.mark.parametrize("url", ["https://10.0.0.1/", "https://127.0.0.1/", "https://[::1]/",
                                  "https://[::ffff:192.168.0.1]/", "https://169.254.169.254/latest"])
 def test_tst_sync_14_ip_literal_hosts(world: World, url: str) -> None:
