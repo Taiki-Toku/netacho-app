@@ -48,7 +48,7 @@ E_PARSE_JSON = "E-PARSE-JSON"
 E_PARSE_SHAPE = "E-PARSE-SHAPE"   # XML・JSON として読めたが、形(rss・feed・RDF・vulnerabilities)が違う
 E_ITEM_GUID = "E-ITEM-GUID"       # guid が空・使えない文字
 E_ITEM_TITLE = "E-ITEM-TITLE"     # title が空
-E_ITEM_SHAPE = "E-ITEM-SHAPE"     # KEV の1件がオブジェクトでない・値が文字列でない
+E_ITEM_SHAPE = "E-ITEM-SHAPE"     # JSON(KEV・Zendesk)の1件がオブジェクトでない・値が文字列でない
 E_ITEM_KIND = "E-ITEM-KIND"       # kind に合わない(脆弱性でない取得先の KEV)
 E_ITEM_CVE = "E-ITEM-CVE"         # KEV の cveID が CVE の形でない
 E_ITEM_DUP = "E-ITEM-DUP"         # 同じフィードの中で同じ guid
@@ -506,6 +506,40 @@ def passes_filter(kind_filter: str, title: str, summary: str, cvss: Decimal | No
     return False
 
 
+ZENDESK_ID_RE = re.compile(r"[0-9]{1,20}")
+
+
+def _read_zendesk(body: bytes, now: dt.datetime, invalid: Counter[str]) -> list[_Raw]:
+    """Zendesk の Help Center の記事の一覧(API の articles.json):articles[]。K-078(Heimdal のリリースノート)。
+    guid は記事の id(数字)、title・html_url・body(HTML。clean_text でタグを除く)・created_at(ISO 8601)を読む。"""
+    try:
+        obj = parse_json_strict(body)
+    except JsonFileError:
+        raise _FeedError(E_PARSE_JSON) from None
+    if not isinstance(obj, dict) or not isinstance(obj.get("articles"), list):
+        raise _FeedError(E_PARSE_SHAPE)
+    out: list[_Raw] = []
+    for a in obj["articles"]:
+        if not isinstance(a, dict):
+            invalid[E_ITEM_SHAPE] += 1
+            continue
+        aid = a.get("id")
+        if isinstance(aid, bool) or not isinstance(aid, int) or not ZENDESK_ID_RE.fullmatch(str(aid)):
+            invalid[E_ITEM_GUID] += 1
+            continue
+        names = ("title", "html_url", "body", "created_at")
+        if not all(a.get(k) is None or isinstance(a.get(k), str) for k in names):
+            invalid[E_ITEM_SHAPE] += 1
+            continue
+        if a.get("draft") is True:  # 下書き(ログインせずに取ると返らないはずだが、念のため入れない)
+            continue
+        out.append(_Raw(guid=str(aid), title=a.get("title") or "",
+                        url=(a.get("html_url") or "").strip() or None,
+                        summary=a.get("body") or "",
+                        published_at=parse_iso(a.get("created_at"), now)))
+    return out
+
+
 # ---------------------------------------------------------------
 # 入口
 # ---------------------------------------------------------------
@@ -516,6 +550,8 @@ def parse_feed(source: Source, body: bytes, watch_products: tuple[str, ...],
     try:
         if source.format == "kev-json":
             raws = _read_kev(body, now, res.invalid)
+        elif source.format == "zendesk-json":
+            raws = _read_zendesk(body, now, res.invalid)
         else:
             root = load_xml(body)
             reader = {"rss2": _read_rss2, "atom": _read_atom, "rss1": _read_rss1}[source.format]
@@ -524,7 +560,7 @@ def parse_feed(source: Source, body: bytes, watch_products: tuple[str, ...],
         res.error = e.code
         return res
     except Exception:
-        res.error = E_PARSE_XML if source.format != "kev-json" else E_PARSE_JSON
+        res.error = E_PARSE_JSON if source.format in ("kev-json", "zendesk-json") else E_PARSE_XML
         return res
 
     seen: set[str] = set()

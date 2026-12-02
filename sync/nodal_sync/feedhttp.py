@@ -41,6 +41,7 @@ ACCEPT = {
     "atom": "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8",
     "rss1": "application/rdf+xml, application/rss+xml;q=0.9, application/xml;q=0.8, text/xml;q=0.7",
     "kev-json": "application/json",
+    "zendesk-json": "application/json",
 }
 TYPE_WORDS = ("xml", "rss", "atom", "json")
 
