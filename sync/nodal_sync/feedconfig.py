@@ -15,17 +15,19 @@ MAX_CONFIG_BYTES = 64 * 1024
 TOP_KEYS = frozenset({"watch_products", "sources"})
 REQUIRED_KEYS = frozenset({"id", "kind", "vendor", "product", "format", "url", "lang", "translate",
                            "filter", "enabled"})
-OPTIONAL_KEYS = frozenset({"max_bytes", "max_age_days"})
+OPTIONAL_KEYS = frozenset({"max_bytes", "max_age_days", "match"})
 
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")  # 0002 の source_id の CHECK と同じ
 KINDS = frozenset({"release", "eol", "change", "exam", "vuln", "outage"})
 FORMATS = frozenset({"rss2", "atom", "rss1", "kev-json"})
 LANGS = frozenset({"en", "ja"})
 TRANSLATES = frozenset({"none", "title", "title+summary"})
-FILTERS = frozenset({"all", "statuspage-incident", "watch-products", "watch-products-or-cvss9", "kev"})
+FILTERS = frozenset({"all", "statuspage-incident", "watch-products", "watch-products-or-cvss9", "kev",
+                     "source-match"})
 
 MAX_SOURCES = 50
 MAX_WATCH = 200
+MAX_MATCH = 30  # 取得先ごとの語(source-match)。多すぎる設定は全件に近くなるので小さく
 MIN_WATCH_LEN = 3  # 2字以下は部分一致で何にでも当たるので不可
 MAX_WATCH_LEN = 60
 MAX_NAME_LEN = 100
@@ -58,6 +60,7 @@ class Source:
     enabled: bool
     max_bytes: int = DEFAULT_MAX_BYTES
     max_age_days: int = DEFAULT_MAX_AGE_DAYS
+    match: tuple[str, ...] = ()  # casefold したもの。filter が source-match のときだけ
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,19 @@ def _parse_watch(v: Any) -> tuple[str, ...]:
     return tuple(out)
 
 
+def _parse_match(v: Any) -> tuple[str, ...]:
+    """取得先ごとの語。形の決まりは watch_products と同じ(1つ 3〜60 字。2字以下は何にでも当たるため)で、数は 1〜30。"""
+    if not isinstance(v, list) or not 1 <= len(v) <= MAX_MATCH:
+        raise FeedConfigError("E-FEED-CONFIG-MATCH")
+    out = []
+    for w in v:
+        if (not isinstance(w, str) or not MIN_WATCH_LEN <= len(w.strip()) <= MAX_WATCH_LEN
+                or has_bad_chars(w)):
+            raise FeedConfigError("E-FEED-CONFIG-MATCH")
+        out.append(w.strip().casefold())
+    return tuple(out)
+
+
 def _parse_source(obj: Any) -> Source:
     """取得先1つ。表に無いキー・足りないキー・型の違いは設定の誤り。"""
     if not isinstance(obj, dict):
@@ -121,6 +137,15 @@ def _parse_source(obj: Any) -> Source:
     if not _is_int(max_age) or not 1 <= max_age <= LIMIT_MAX_AGE_DAYS:
         raise FeedConfigError("E-FEED-CONFIG-MAX-AGE")
 
+    filt = _choice(obj["filter"], FILTERS, "E-FEED-CONFIG-FILTER")
+    # match は source-match のときだけ置ける(置き忘れ・別の filter への置き残しを設定の誤りにする)
+    if filt == "source-match":
+        match = _parse_match(obj.get("match"))
+    elif "match" in obj:
+        raise FeedConfigError("E-FEED-CONFIG-MATCH")
+    else:
+        match = ()
+
     return Source(
         id=sid,
         kind=_choice(obj["kind"], KINDS, "E-FEED-CONFIG-KIND"),
@@ -130,10 +155,11 @@ def _parse_source(obj: Any) -> Source:
         url=url,
         lang=_choice(obj["lang"], LANGS, "E-FEED-CONFIG-LANG"),
         translate=_choice(obj["translate"], TRANSLATES, "E-FEED-CONFIG-TRANSLATE"),
-        filter=_choice(obj["filter"], FILTERS, "E-FEED-CONFIG-FILTER"),
+        filter=filt,
         enabled=enabled,
         max_bytes=max_bytes,
         max_age_days=max_age,
+        match=match,
     )
 
 

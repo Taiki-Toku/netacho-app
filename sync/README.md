@@ -11,7 +11,7 @@
 ```sh
 python -m pip install --require-hashes --only-binary :all: --no-deps -r sync/requirements.txt
 cd sync
-python -m nodal_sync run   --config <config/sync.json> --data-dir <ai-netacho の checkout> --ca <CA 証明書> [--mode recent|range|all] [--from YYYY-MM-DD --to YYYY-MM-DD] [--reset-baseline]
+python -m nodal_sync run   --config <config/sync.json> --data-dir <ai-netacho の checkout> --ca <CA 証明書> [--mode recent|range|all] [--from YYYY-MM-DD --to YYYY-MM-DD] [--reset-baseline --expected-head <SHA>]
 python -m nodal_sync watch --config <config/sync.json> --data-dir <ai-netacho の checkout> --ca <CA 証明書>
 ```
 
@@ -21,7 +21,8 @@ python -m nodal_sync watch --config <config/sync.json> --data-dir <ai-netacho �
 | `--data-dir` | 必須。ai-netacho を checkout した場所(git のリポジトリ) |
 | `--ca` | DB の CA 証明書。localhost 以外につなぐときは必須(`sslmode=verify-full` で確かめる) |
 | `--mode` | `recent`(既定。日本時間の今日を含む直近 3 日)/`range`(`--from`・`--to`、最大 400 日)/`all`(全件。genre の null を許す) |
-| `--reset-baseline` | 履歴の検査を飛ばして、基準(sync_state の last_commit)を今の HEAD に付け直す |
+| `--reset-baseline` | 履歴の検査を飛ばして、基準(sync_state の last_commit)を今の HEAD に付け直す。`--expected-head` と組で使う |
+| `--expected-head` | `--reset-baseline` のときだけ必須。自分で確かめた ai-netacho の HEAD(40 桁の小文字の SHA)。checkout した HEAD と違えば何も書かずに止まる(`E-HEAD-MISMATCH`)。片方だけ・形が違うときは `E-ARGS-EXPECTED-HEAD`(K-068) |
 
 | 環境変数 | 意味 |
 |---|---|
@@ -83,7 +84,7 @@ python -m nodal_sync watch --config <config/sync.json> --data-dir <ai-netacho �
 
 ## 公式フィード(feed)
 
-公式の障害・脆弱性のフィードを取り、解析・検査して `feed_entries` に原文を入れ、そのあと英語の行を機械翻訳する(依頼文は [`docs/requests/12-1_feed-fetch.md`](../docs/requests/12-1_feed-fetch.md)、翻訳は [`docs/requests/12-4_feed-translate.md`](../docs/requests/12-4_feed-translate.md))。翌朝のニュースへの受け渡しはまだ作っていない。
+公式の障害・脆弱性のフィードを取り、解析・検査して `feed_entries` に原文を入れ、そのあと英語の行を機械翻訳する(依頼文は [`docs/requests/12-1_feed-fetch.md`](../docs/requests/12-1_feed-fetch.md)、翻訳は [`docs/requests/12-4_feed-translate.md`](../docs/requests/12-4_feed-translate.md))。翌朝のニュースへの受け渡し(feed-digest)は下の節。
 
 ```sh
 python -m nodal_sync feed --config <config/feed_sources.json> --ca <CA 証明書> [--dry-run] [--no-translate]
@@ -91,6 +92,7 @@ python -m nodal_sync feed --config <config/feed_sources.json> --ca <CA 証明書
 
 - DB には専用ロール `netacho_feed`(環境変数 `FEED_DB_URL`。表示しない)でつなぐ。`--dry-run` は取得・解析・filter までで、DB に接続しない
 - 設定の形は依頼文の付録 3.3。取得先を足す・止めるのは netacho-sync の設定の PR だけ
+- filter の `source-match` は、その取得先の `match`(1〜30 個、1つ 3〜60 字)のどれかが題名か本文にある記事だけを入れる(watch_products と CVSS は見ない)。`match` は source-match のときだけ置ける(依頼 18-1。K-036)
 - 起動の最初に Expat が 2.7.2 以上かを確かめる。DOCTYPE・ENTITY を含む XML は解析しない。Accept-Encoding を送らず、圧縮された応答は捨てる
 - 終了コード:0=全部成功か、続けての失敗が 3 回未満/1=続けて 3 回失敗した取得先がある・全部失敗した(dry-run は1回の失敗でも 1)/2=止まった(設定・Expat の版・DB の接続・書き込みの失敗。何も書いていない)
 - 要約に出すのは取得先の id・件数・決まりの番号(`E-FEED-CONFIG-*`・`E-FEED-EXPAT`・`E-FEED-DB-URL`・`E-HTTP-*`・`E-PARSE-*`・`E-ITEM-*`)だけ。記事の title・URL・本文は出さない
