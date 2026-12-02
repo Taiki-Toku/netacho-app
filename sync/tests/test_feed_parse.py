@@ -285,10 +285,46 @@ def test_tst_feed_05_url(link: str, want: str | None) -> None:
     ("2026-11-20", None),                      # RFC 822 でない
     ("Fri, 99 Nov 2026 08:30:00 GMT", None),
     ("", None),
+    ("2026-11-20T08:30:00+09:00", dt.datetime(2026, 11, 19, 23, 30, tzinfo=UTC)),  # ISO 8601(K-079)
+    ("2026-11-22T13:00:00Z", None),            # ISO 8601 で 1 日を超えて先
+    ("2026-11-20T08:30:00", None),             # ISO 8601 で時差なし
 ])
 def test_tst_feed_06_rss2_dates(pub: str, want: dt.datetime | None) -> None:
     """TST-FEED-06:読めない・未来(今より 1 日を超えて先)の公開日は null。"""
     assert one(rss_item(pub=pub)).published_at == want
+
+
+# ---- TST-FEED-22:RSS 2.0 の pubDate が ISO 8601 の発表元(K-079) ----
+def test_tst_feed_22_rss2_pubdate_iso8601() -> None:
+    now = NOW
+    # RFC 822 は今までどおり
+    assert feedparse.parse_rfc822("Wed, 18 Nov 2026 00:00:00 GMT", now) is not None
+    # ISO 8601(Z・ミリ秒つき)も読む
+    d = feedparse.parse_rfc822("2026-11-18T22:30:00.000Z", now)
+    assert d is not None and d.isoformat() == "2026-11-18T22:30:00+00:00"
+    # どちらでも読めなければ None。日付だけ・時差の無いものも読まない
+    for bad in ("not a date", "2026-11-18", "2026-11-18T22:30:00",
+                "2026-13-01T00:00Z", "2026-11-18T22:30+24:00", "2026-11-18T22:30+99:00",   # 形は合うが値がおかしい
+                "2026-11-18T22:30:00.1234567Z", "2026-11-18T22:30:00z", "2026-11-18T22:30:00+0900",
+                "2026-11-18 22:30:00Z"):                                                   # 正規表現で弾く形
+        assert feedparse.parse_rfc822(bad, now) is None
+    # 秒の無い形も読む
+    assert feedparse.parse_rfc822("2026-11-18T22:30Z", now) is not None
+    # 先の日時は今までどおり None
+    assert feedparse.parse_rfc822("2099-01-01T00:00:00Z", now) is None
+
+
+def test_tst_feed_22_rss2_iso_pubdate_is_age_filtered() -> None:
+    # 公開日が読めるので、max_age_days より古い記事は入らない(読めないと古い記事も入ってしまう)
+    old = (NOW - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    new = (NOW - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    body = ('<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>'
+            f'<item><title>old</title><pubDate>{old}</pubDate><link>https://example.com/o</link><guid>o</guid></item>'
+            f'<item><title>new</title><pubDate>{new}</pubDate><link>https://example.com/n</link><guid>n</guid></item>'
+            '</channel></rss>').encode()
+    res = parse_feed(src(kind="vuln", format="rss2", filter="all"), body, WATCH, NOW)
+    kept, old_count = feedparse.split_old(res.entries, 14, NOW)
+    assert [e.title for e in kept] == ["new"] and old_count == 1
 
 
 def test_tst_feed_06_iso_and_kev_dates() -> None:
