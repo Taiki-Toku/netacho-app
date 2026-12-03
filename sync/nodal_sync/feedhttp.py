@@ -24,6 +24,7 @@ from .ogimage import (
     TimerFactory,
     check_url,
     is_public_ip,
+    pick_address,
     resolve,
     watchdog,
 )
@@ -163,7 +164,7 @@ class FeedFetcher:
             if not addrs or not all(is_public_ip(a) for a in addrs):
                 raise _HttpError(E_ADDR)
             remaining = self._remaining(deadline)
-            conn = self._connect(host, addrs[0], remaining)
+            conn = self._connect(host, pick_address(addrs), remaining)
             # 接続から読み終わりまでを通して、期限の時刻に watchdog が接続を切る
             dog = self._timer(remaining, conn.abort)
             dog.start()

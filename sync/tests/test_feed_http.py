@@ -45,6 +45,19 @@ def test_tst_feed_10_ok_and_headers(world: World) -> None:
     assert "If-None-Match" not in headers and "If-Modified-Since" not in headers
 
 
+def test_tst_feed_10_prefers_ipv4(world: World) -> None:
+    """TST-FEED-10:名前解決の結果が IPv6 から並んでも IPv4 につなぐ(K-080。GitHub Actions に IPv6 の経路が無い)。"""
+    world.dns["status.example.com"] = [PUBLIC6, PUBLIC4]
+    world.pages[("status.example.com", "/history.atom")] = Page(headers=ATOM_TYPE, body=BODY)
+    r = fetcher(world).fetch("https://status.example.com/history.atom", "atom", MAX)
+    assert r.code is None and world.connected == [("status.example.com", PUBLIC4)]
+    # 公開の IPv6 と公開でない IPv4 が混ざれば、つながない(選ぶのは検査の後)
+    world.connected.clear()
+    world.dns["status.example.com"] = [PUBLIC6, "10.0.0.1"]
+    r = fetcher(world).fetch("https://status.example.com/history.atom", "atom", MAX)
+    assert r.code == feedhttp.E_ADDR and world.connected == []
+
+
 def test_tst_feed_10_real_connection_sends_no_accept_encoding() -> None:
     """TST-FEED-10:本物の接続の部品(http.client)でも Accept-Encoding が付かない。Host はホスト名。"""
     sent: list[bytes] = []

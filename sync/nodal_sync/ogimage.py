@@ -66,6 +66,18 @@ def watchdog(seconds: float, fn: Callable[[], None]) -> Timer:
     return t
 
 
+def pick_address(addrs: list[str]) -> str:
+    """確かめた宛先から、つなぐ1つを選ぶ。IPv4 を先に使い、無いときだけ先頭を使う(K-080)。
+    GitHub Actions の実行環境には IPv6 の経路が無く、先頭が IPv6 だと接続できない(画像が 0 件になった)。
+    呼ぶ前に、全部の宛先が公開のアドレスかを確かめておく(どれを選んでも安全な状態で選ぶ)。空のリストは ValueError。"""
+    if not addrs:
+        raise ValueError("no address")
+    for a in addrs:
+        if ipaddress.ip_address(a.split("%", 1)[0]).version == 4:
+            return a
+    return addrs[0]
+
+
 def resolve(host: str) -> list[str]:
     """名前解決した宛先の IP アドレス(文字列)を全部返す。"""
     infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
@@ -265,7 +277,7 @@ class Fetcher:
             remaining = self._remaining(deadline)
             if remaining <= 0:
                 return None
-            conn = self._connect(host, addrs[0], remaining)
+            conn = self._connect(host, pick_address(addrs), remaining)
             # 接続・握手・ヘッダー・本文を通して、期限の時刻に接続を切る
             dog = self._timer(remaining, conn.abort)
             dog.start()
