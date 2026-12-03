@@ -19,7 +19,7 @@ OPTIONAL_KEYS = frozenset({"max_bytes", "max_age_days", "match"})
 
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")  # 0002 の source_id の CHECK と同じ
 KINDS = frozenset({"release", "eol", "change", "exam", "vuln", "outage"})
-FORMATS = frozenset({"rss2", "atom", "rss1", "kev-json"})
+FORMATS = frozenset({"rss2", "atom", "rss1", "kev-json", "zendesk-json"})
 LANGS = frozenset({"en", "ja"})
 TRANSLATES = frozenset({"none", "title", "title+summary"})
 FILTERS = frozenset({"all", "statuspage-incident", "watch-products", "watch-products-or-cvss9", "kev",
