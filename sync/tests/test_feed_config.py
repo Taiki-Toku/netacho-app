@@ -116,3 +116,32 @@ def test_tst_feed_01_file_rules(tmp_path: Path) -> None:
     assert e.value.code == "E-FEED-CONFIG-READ"
     p.write_text(json.dumps(CONFIG), encoding="utf-8")
     assert load_feed_config(str(p)).sources[0].id == "example-status"
+
+
+# ---- TST-FEED-21:取得先ごとの語(source-match。K-036) ----
+def test_tst_feed_21_source_match_config() -> None:
+    c = parse_feed_config(cfg_with(filter="source-match", match=["  Critical ", "Kerberos"]))
+    assert c.sources[0].match == ("critical", "kerberos")
+    # 他の filter のときは match は空のまま
+    assert parse_feed_config(CONFIG).sources[0].match == ()
+    # 境目は通る:30 個、3 字、60 字
+    for words in (["ok-word"] * 30, ["abc"], ["x" * 60]):
+        assert parse_feed_config(cfg_with(filter="source-match", match=words)).sources[0].match
+
+
+@pytest.mark.parametrize("over", [
+    {"filter": "source-match"},                                  # match が無い
+    {"filter": "source-match", "match": []},                     # 0 個
+    {"filter": "source-match", "match": ["ok-word"] * 31},       # 31 個
+    {"filter": "source-match", "match": ["ab"]},                 # 2 字
+    {"filter": "source-match", "match": ["x" * 61]},             # 61 字
+    {"filter": "source-match", "match": [123]},                  # 文字列でない
+    {"filter": "source-match", "match": "Critical"},             # 配列でない
+    {"filter": "all", "match": ["Critical"]},                    # source-match 以外に置いた
+    {"filter": "watch-products", "match": ["Critical"]},         # 同上
+    {"filter": "source-match", "match": None},                   # null
+    {"filter": "source-match", "match": ["   "]},                # 空白だけ
+    {"filter": "source-match", "match": ["abc\u0000"]},          # 制御文字(watch_products と同じ)
+])
+def test_tst_feed_21_source_match_config_errors(over: dict[str, Any]) -> None:
+    assert error_of(cfg_with(**over)) == "E-FEED-CONFIG-MATCH"

@@ -491,13 +491,15 @@ def is_statuspage_maintenance(summary: str) -> bool:
 
 
 def passes_filter(kind_filter: str, title: str, summary: str, cvss: Decimal | None,
-                  watch_products: tuple[str, ...]) -> bool:
-    """詳細設計 3.5 の filter の表。watch_products は casefold 済み。"""
+                  watch_products: tuple[str, ...], match: tuple[str, ...] = ()) -> bool:
+    """詳細設計 3.5 の filter の表。watch_products と match は casefold 済み。"""
     if kind_filter in ("all", "kev"):
         return True
     if kind_filter == "statuspage-incident":
         return not is_statuspage_maintenance(summary)
     hay = (title + "\n" + summary).casefold()
+    if kind_filter == "source-match":
+        return any(w in hay for w in match)
     hit = any(p in hay for p in watch_products)
     if kind_filter == "watch-products":
         return hit
@@ -556,7 +558,8 @@ def parse_feed(source: Source, body: bytes, watch_products: tuple[str, ...],
             cves = r.first_cves[:MAX_CVES] if r.first_cves else find_cves([title_full, summary_full])
             if source.format == "rss1":
                 severity, cvss = r.severity, r.cvss
-        if not passes_filter(source.filter, title_full, summary_full, cvss, watch_products):
+        if not passes_filter(source.filter, title_full, summary_full, cvss, watch_products,
+                             source.match):
             res.filtered += 1
             continue
         status = ""

@@ -487,3 +487,32 @@ def test_tst_feed_09_invalid_items_are_counted() -> None:
     # 脆弱性でない取得先に KEV を設定したら、kind に合わない
     res = parse_feed(src(kind="outage", format="kev-json", filter="kev"), json.dumps(kev).encode(), WATCH, NOW)
     assert res.entries == [] and res.invalid["E-ITEM-KIND"] == 2
+
+
+# ---- TST-FEED-21:取得先ごとの語(source-match。K-036) ----
+def test_tst_feed_21_source_match_filter() -> None:
+    pf = feedparse.passes_filter
+    match = ("critical", "kerberos")
+    # 題名か本文に取得先の語があれば入れる(大文字・小文字は区別しない)
+    assert pf("source-match", "Windows KERBEROS Elevation of Privilege", "", None, WATCH, match)
+    assert pf("source-match", "x", "Severity: Critical", None, WATCH, match)
+    # 取得先の語が無ければ、watch_products に当たっても、cvss が高くても入れない
+    assert not pf("source-match", WATCH[0] + " update", "", Decimal("9.8"), WATCH, match)
+    # match が空なら何も入れない(設定の検査で起きないが、念のため全件を通さない)
+    assert not pf("source-match", "Critical", "", None, WATCH, ())
+    # 既存の filter は match を見ない
+    assert not pf("watch-products", "Critical", "", None, WATCH, match)
+
+
+def test_tst_feed_21_parse_feed_passes_source_match() -> None:
+    # parse_feed が取得先の match を filter に渡すこと(渡し忘れると全部外れる)
+    body = (b'<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>'
+            b'<item><title>Windows Kerberos Elevation of Privilege</title><link>https://example.com/a</link>'
+            b'<guid>a</guid><pubDate>Wed, 02 Dec 2026 00:00:00 GMT</pubDate><description>d</description></item>'
+            b'<item><title>Example Viewer update</title><link>https://example.com/b</link>'
+            b'<guid>b</guid><pubDate>Wed, 02 Dec 2026 00:00:00 GMT</pubDate><description>d</description></item>'
+            b'</channel></rss>')
+    s = src(kind="vuln", format="rss2", filter="source-match", match=("kerberos",))
+    res = parse_feed(s, body, WATCH, NOW)
+    assert [e.title for e in res.entries] == ["Windows Kerberos Elevation of Privilege"]
+    assert res.filtered == 1
