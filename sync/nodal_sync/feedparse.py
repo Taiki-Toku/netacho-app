@@ -228,13 +228,20 @@ def _not_future(d: dt.datetime | None, now: dt.datetime) -> dt.datetime | None:
     return d
 
 
+# RSS 2.0 の pubDate に ISO 8601 を書く発表元のため(K-079)。時刻と時差(Z か ±hh:mm)が要る
+ISO_DATETIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,6})?)?(Z|[+-][0-9]{2}:[0-9]{2})")
+
+
 def parse_rfc822(s: str | None, now: dt.datetime) -> dt.datetime | None:
-    """RSS 2.0 の pubDate(RFC 822)。読めなければ None(並びは first_seen_at になる)。"""
+    """RSS 2.0 の pubDate(RFC 822)。RFC 822 で読めなければ、時刻と時差のある ISO 8601 だけを読む(Palo Alto のように
+    pubDate に ISO 8601 を書く発表元があるため。K-079)。日付だけ・時差の無いものは読まない。読めなければ None(並びは first_seen_at になる)。"""
     if not s:
         return None
     try:
         return _not_future(_aware(email.utils.parsedate_to_datetime(s.strip())), now)
     except (TypeError, ValueError, IndexError, OverflowError):
+        if ISO_DATETIME_RE.fullmatch(s.strip()):
+            return parse_iso(s, now)
         return None
 
 
