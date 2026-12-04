@@ -28,3 +28,4 @@ JVN の新着が 1日 37〜48 件になり、macOS・家庭用の機器・特定
 ## この後(依頼の外。設計のチャットとオーナー)
 1. マージ → app-ref を上げる PR(設計のチャットが内蔵ブラウザで作る。オーナーはマージだけ)
 2. netacho-sync の feed_sources.json:jvn-new の filter を `watch-tiers` に、`watch_tiers` を足す → dry_run で今の件数と比べる → マージ
+- 追記(2026-12-04):pr-reviewer の中の指摘を直した。filter が watch-tiers の取得先があるのに watch_tiers が無い設定は E-FEED-CONFIG-TIERS(設計のチャットが承認)。

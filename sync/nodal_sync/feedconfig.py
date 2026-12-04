@@ -224,6 +224,9 @@ def parse_feed_config(obj: Any) -> FeedConfig:
     ids = [s.id for s in sources]
     if len(set(ids)) != len(ids):
         raise FeedConfigError("E-FEED-CONFIG-ID")
+    # watch-tiers の取得先があるのに watch_tiers が無い設定は誤り(書き忘れで段2が黙って外れるのを防ぐ。source-match と同じ決まり)
+    if not tiers and any(s.filter == "watch-tiers" for s in sources):
+        raise FeedConfigError("E-FEED-CONFIG-TIERS")
     return FeedConfig(watch_products=watch, sources=tuple(sources), watch_tiers=tiers)
 
 

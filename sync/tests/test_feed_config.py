@@ -159,7 +159,13 @@ def test_tst_feed_24_watch_tiers_good() -> None:
     # 置かなければ空(今の設定はそのまま読める)
     assert parse_feed_config(copy.deepcopy(CONFIG)).watch_tiers == ()
     # filter に watch-tiers を置ける
-    assert parse_feed_config(cfg_with(filter="watch-tiers")).sources[0].filter == "watch-tiers"
+    assert parse_feed_config({**cfg_with(filter="watch-tiers"), "watch_tiers": copy.deepcopy(TIERS)}
+                             ).sources[0].filter == "watch-tiers"
+
+
+def test_tst_feed_24_tiers_required_for_filter() -> None:
+    # filter が watch-tiers なのに watch_tiers が無い設定は誤り(書き忘れで段2が黙って外れるのを防ぐ)
+    assert error_of(cfg_with(filter="watch-tiers")) == "E-FEED-CONFIG-TIERS"
 
 
 @pytest.mark.parametrize("tiers", [
