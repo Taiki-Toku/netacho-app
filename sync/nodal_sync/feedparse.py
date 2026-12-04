@@ -25,7 +25,7 @@ from decimal import Decimal
 from html.parser import HTMLParser
 from typing import Any, Iterable
 
-from .feedconfig import Source
+from .feedconfig import Source, WatchTier
 from .schema import JsonFileError, parse_json_strict
 
 MIN_EXPAT = (2, 7, 2)
@@ -498,7 +498,8 @@ def is_statuspage_maintenance(summary: str) -> bool:
 
 
 def passes_filter(kind_filter: str, title: str, summary: str, cvss: Decimal | None,
-                  watch_products: tuple[str, ...], match: tuple[str, ...] = ()) -> bool:
+                  watch_products: tuple[str, ...], match: tuple[str, ...] = (),
+                  tiers: tuple[WatchTier, ...] = ()) -> bool:
     """詳細設計 3.5 の filter の表。watch_products と match は casefold 済み。"""
     if kind_filter in ("all", "kev"):
         return True
@@ -512,6 +513,14 @@ def passes_filter(kind_filter: str, title: str, summary: str, cvss: Decimal | No
         return hit
     if kind_filter == "watch-products-or-cvss9":
         return hit or (cvss is not None and cvss >= Decimal("9.0"))
+    if kind_filter == "watch-tiers":
+        # 段1(watch_products)は cvss を問わない。段2は語に当たり、かつ cvss が段の値以上のときだけ。
+        # cvss が読めない記事(null)は段2では入れない。一覧に無い製品は cvss が高くても入れない(K-065)
+        if hit:
+            return True
+        if cvss is None:
+            return False
+        return any(cvss >= t.min_cvss and any(w in hay for w in t.words) for t in tiers)
     return False
 
 
@@ -553,7 +562,7 @@ def _read_zendesk(body: bytes, now: dt.datetime, invalid: Counter[str]) -> list[
 # 入口
 # ---------------------------------------------------------------
 def parse_feed(source: Source, body: bytes, watch_products: tuple[str, ...],
-               now: dt.datetime) -> ParseResult:
+               now: dt.datetime, tiers: tuple[WatchTier, ...] = ()) -> ParseResult:
     """フィード1本を読み、正しい記事(filter を通したもの)と、不正の番号ごとの数を返す。例外は外に出さない。"""
     res = ParseResult()
     try:
@@ -602,7 +611,7 @@ def parse_feed(source: Source, body: bytes, watch_products: tuple[str, ...],
             if source.format == "rss1":
                 severity, cvss = r.severity, r.cvss
         if not passes_filter(source.filter, title_full, summary_full, cvss, watch_products,
-                             source.match):
+                             source.match, tiers):
             res.filtered += 1
             continue
         status = ""

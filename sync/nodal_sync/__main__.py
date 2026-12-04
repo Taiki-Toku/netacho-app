@@ -71,6 +71,7 @@ MESSAGES = {
     "E-FEED-CONFIG-JSON": "フィードの設定が JSON として正しくありません",
     "E-FEED-CONFIG-KEYS": "フィードの設定のキーが正しくありません",
     "E-FEED-CONFIG-WATCH": "フィードの設定の watch_products が正しくありません",
+    "E-FEED-CONFIG-TIERS": "フィードの設定の watch_tiers が正しくありません",
     "E-FEED-CONFIG-SOURCES": "フィードの設定の sources の数が正しくありません",
     "E-FEED-CONFIG-SOURCE-KEYS": "フィードの取得先のキーが正しくありません",
     "E-FEED-CONFIG-ID": "フィードの取得先の id が正しくないか、重なっています",
@@ -451,7 +452,7 @@ def _feed(args: argparse.Namespace, env: Mapping[str, str], out: TextIO, fetcher
         o = feedparse.SourceOutcome(source=src, code=fr.code, not_modified=fr.not_modified,
                                     etag=fr.etag, last_modified=fr.last_modified)
         if fr.code is None and not fr.not_modified:
-            pr = feedparse.parse_feed(src, fr.body, cfg.watch_products, now)
+            pr = feedparse.parse_feed(src, fr.body, cfg.watch_products, now, cfg.watch_tiers)
             if pr.error is not None:
                 o.code = pr.error
             else:

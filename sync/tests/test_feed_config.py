@@ -145,3 +145,50 @@ def test_tst_feed_21_source_match_config() -> None:
 ])
 def test_tst_feed_21_source_match_config_errors(over: dict[str, Any]) -> None:
     assert error_of(cfg_with(**over)) == "E-FEED-CONFIG-MATCH"
+
+
+# ---- TST-FEED-24:watch_tiers の形の決まり(K-065、依頼 18-5) ----
+TIERS: list[dict[str, Any]] = [{"min_cvss": 7.0, "words": ["ExampleHTTPD", " SampleLib "]},
+                               {"min_cvss": 9, "words": ["ExampleKernel"]}]
+
+
+def test_tst_feed_24_watch_tiers_good() -> None:
+    cfg = parse_feed_config({**copy.deepcopy(CONFIG), "watch_tiers": copy.deepcopy(TIERS)})
+    assert [(str(t.min_cvss), t.words) for t in cfg.watch_tiers] == [
+        ("7.0", ("examplehttpd", "samplelib")), ("9", ("examplekernel",))]
+    # 置かなければ空(今の設定はそのまま読める)
+    assert parse_feed_config(copy.deepcopy(CONFIG)).watch_tiers == ()
+    # filter に watch-tiers を置ける
+    assert parse_feed_config({**cfg_with(filter="watch-tiers"), "watch_tiers": copy.deepcopy(TIERS)}
+                             ).sources[0].filter == "watch-tiers"
+
+
+def test_tst_feed_24_tiers_required_for_filter() -> None:
+    # filter が watch-tiers なのに watch_tiers が無い設定は誤り(書き忘れで段2が黙って外れるのを防ぐ)
+    assert error_of(cfg_with(filter="watch-tiers")) == "E-FEED-CONFIG-TIERS"
+
+
+@pytest.mark.parametrize("tiers", [
+    [],                                                          # 段が 0
+    [{"min_cvss": 7.0, "words": ["abc"]}] * 6,                   # 段が 6
+    {"min_cvss": 7.0, "words": ["abc"]},                         # 配列でない
+    [{"min_cvss": 7.0}],                                         # words が無い
+    [{"min_cvss": 7.0, "words": ["abc"], "extra": 1}],           # 表に無いキー
+    [{"min_cvss": "7.0", "words": ["abc"]}],                     # 文字列の数
+    [{"min_cvss": True, "words": ["abc"]}],                      # true
+    [{"min_cvss": -0.1, "words": ["abc"]}],                      # 範囲の外
+    [{"min_cvss": 10.1, "words": ["abc"]}],
+    [{"min_cvss": 7.0, "words": []}],                            # 語が 0
+    [{"min_cvss": 7.0, "words": ["ab"]}],                        # 2 字
+    [{"min_cvss": 7.0, "words": ["a" * 61]}],                    # 61 字
+    [{"min_cvss": 7.0, "words": ["abc\u0000"]}],                 # 制御文字
+    [{"min_cvss": 7.0, "words": [1]}],                           # 文字列でない
+    [{"min_cvss": 7.0, "words": ["abc"] * 101}],                 # 語が 101
+])
+def test_tst_feed_24_watch_tiers_rules(tiers: Any) -> None:
+    assert error_of({**copy.deepcopy(CONFIG), "watch_tiers": tiers}) == "E-FEED-CONFIG-TIERS"
+
+
+def test_tst_feed_24_top_keys_still_strict() -> None:
+    # watch_tiers を足しても、表に無い一番上のキーは今までどおり誤り
+    assert error_of({**copy.deepcopy(CONFIG), "watch_tierz": copy.deepcopy(TIERS)}) == "E-FEED-CONFIG-KEYS"
