@@ -7,12 +7,15 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from .schema import JsonFileError, has_bad_chars, parse_json_strict
 
 MAX_CONFIG_BYTES = 64 * 1024
 TOP_KEYS = frozenset({"watch_products", "sources"})
+TOP_OPTIONAL_KEYS = frozenset({"watch_tiers"})  # 段2の一覧(依頼 18-5。K-065)
+TIER_KEYS = frozenset({"min_cvss", "words"})
 REQUIRED_KEYS = frozenset({"id", "kind", "vendor", "product", "format", "url", "lang", "translate",
                            "filter", "enabled"})
 OPTIONAL_KEYS = frozenset({"max_bytes", "max_age_days", "match"})
@@ -23,11 +26,14 @@ FORMATS = frozenset({"rss2", "atom", "rss1", "kev-json", "zendesk-json"})
 LANGS = frozenset({"en", "ja"})
 TRANSLATES = frozenset({"none", "title", "title+summary"})
 FILTERS = frozenset({"all", "statuspage-incident", "watch-products", "watch-products-or-cvss9", "kev",
-                     "source-match"})
+                     "source-match", "watch-tiers"})
 
 MAX_SOURCES = 50
 MAX_WATCH = 200
 MAX_MATCH = 30  # 取得先ごとの語(source-match)。多すぎる設定は全件に近くなるので小さく
+MAX_TIERS = 5  # watch_tiers の段の数
+MAX_TIER_WORDS = 100  # 1つの段の語の数
+MAX_CVSS = Decimal("10.0")
 MIN_WATCH_LEN = 3  # 2字以下は部分一致で何にでも当たるので不可
 MAX_WATCH_LEN = 60
 MAX_NAME_LEN = 100
@@ -64,9 +70,17 @@ class Source:
 
 
 @dataclass(frozen=True)
+class WatchTier:
+    """段2の一覧の1段:words のどれかに当たり、かつ cvss が min_cvss 以上なら入れる(filter watch-tiers)。"""
+    min_cvss: Decimal
+    words: tuple[str, ...]  # casefold したもの
+
+
+@dataclass(frozen=True)
 class FeedConfig:
     watch_products: tuple[str, ...]  # casefold したもの
     sources: tuple[Source, ...]
+    watch_tiers: tuple[WatchTier, ...] = ()
 
 
 def _is_int(v: Any) -> bool:
@@ -109,6 +123,40 @@ def _parse_match(v: Any) -> tuple[str, ...]:
                 or has_bad_chars(w)):
             raise FeedConfigError("E-FEED-CONFIG-MATCH")
         out.append(w.strip().casefold())
+    return tuple(out)
+
+
+def _parse_min_cvss(v: Any) -> Decimal:
+    """0.0〜10.0 の数(JSON の数。true・false・文字列は不可)。小数の誤差を避けるため、文字にしてから Decimal にする。"""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise FeedConfigError("E-FEED-CONFIG-TIERS")
+    try:
+        d = Decimal(str(v))
+    except InvalidOperation:
+        raise FeedConfigError("E-FEED-CONFIG-TIERS") from None
+    if not d.is_finite() or not Decimal("0") <= d <= MAX_CVSS:
+        raise FeedConfigError("E-FEED-CONFIG-TIERS")
+    return d
+
+
+def _parse_tiers(v: Any) -> tuple[WatchTier, ...]:
+    """watch_tiers:1〜5 段。各段は min_cvss と words(1〜100 個、1つ 3〜60 字。watch_products と同じ決まり)だけを持つ。"""
+    if not isinstance(v, list) or not 1 <= len(v) <= MAX_TIERS:
+        raise FeedConfigError("E-FEED-CONFIG-TIERS")
+    out: list[WatchTier] = []
+    for t in v:
+        if not isinstance(t, dict) or set(t) != TIER_KEYS:
+            raise FeedConfigError("E-FEED-CONFIG-TIERS")
+        words = t["words"]
+        if not isinstance(words, list) or not 1 <= len(words) <= MAX_TIER_WORDS:
+            raise FeedConfigError("E-FEED-CONFIG-TIERS")
+        ws: list[str] = []
+        for w in words:
+            if (not isinstance(w, str) or not MIN_WATCH_LEN <= len(w.strip()) <= MAX_WATCH_LEN
+                    or has_bad_chars(w)):
+                raise FeedConfigError("E-FEED-CONFIG-TIERS")
+            ws.append(w.strip().casefold())
+        out.append(WatchTier(min_cvss=_parse_min_cvss(t["min_cvss"]), words=tuple(ws)))
     return tuple(out)
 
 
@@ -165,9 +213,10 @@ def _parse_source(obj: Any) -> Source:
 
 def parse_feed_config(obj: Any) -> FeedConfig:
     """設定の全体を確かめる。1つでも外れたら FeedConfigError(何もしないで止まるため)。"""
-    if not isinstance(obj, dict) or set(obj) != TOP_KEYS:
+    if not isinstance(obj, dict) or not TOP_KEYS <= set(obj) <= TOP_KEYS | TOP_OPTIONAL_KEYS:
         raise FeedConfigError("E-FEED-CONFIG-KEYS")
     watch = _parse_watch(obj["watch_products"])
+    tiers = _parse_tiers(obj["watch_tiers"]) if "watch_tiers" in obj else ()
     raw_sources = obj["sources"]
     if not isinstance(raw_sources, list) or not 1 <= len(raw_sources) <= MAX_SOURCES:
         raise FeedConfigError("E-FEED-CONFIG-SOURCES")
@@ -175,7 +224,7 @@ def parse_feed_config(obj: Any) -> FeedConfig:
     ids = [s.id for s in sources]
     if len(set(ids)) != len(ids):
         raise FeedConfigError("E-FEED-CONFIG-ID")
-    return FeedConfig(watch_products=watch, sources=tuple(sources))
+    return FeedConfig(watch_products=watch, sources=tuple(sources), watch_tiers=tiers)
 
 
 def load_feed_config(path: str) -> FeedConfig:

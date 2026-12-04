@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from nodal_sync import feedparse
-from nodal_sync.feedconfig import Source
+from nodal_sync.feedconfig import Source, WatchTier
 from nodal_sync.feedparse import Entry, entry_id, parse_feed
 
 DATA = Path(__file__).resolve().parent / "data" / "feed"
@@ -552,3 +552,42 @@ def test_tst_feed_21_parse_feed_passes_source_match() -> None:
     res = parse_feed(s, body, WATCH, NOW)
     assert [e.title for e in res.entries] == ["Windows Kerberos Elevation of Privilege"]
     assert res.filtered == 1
+
+
+# ---- TST-FEED-24:2段の一覧(watch-tiers。K-065、依頼 18-5) ----
+def test_tst_feed_24_watch_tiers_filter() -> None:
+    pf = feedparse.passes_filter
+    tiers = (WatchTier(min_cvss=Decimal("7.0"), words=("examplehttpd",)),
+             WatchTier(min_cvss=Decimal("9.0"), words=("examplekernel",)))
+    # 段1(watch_products)は cvss を問わない(読めない null も入れる)
+    assert pf("watch-tiers", "架空製品 ExampleGuard の脆弱性", "", Decimal("4.3"), WATCH, (), tiers)
+    assert pf("watch-tiers", "架空製品 ExampleGuard の脆弱性", "", None, WATCH, (), tiers)
+    # 段2は語に当たり、かつ cvss がその段の値以上のときだけ(ちょうどの値は入れる。大文字・小文字は区別しない)
+    assert pf("watch-tiers", "ExampleHTTPD の脆弱性", "", Decimal("7.0"), WATCH, (), tiers)
+    assert not pf("watch-tiers", "ExampleHTTPD の脆弱性", "", Decimal("6.9"), WATCH, (), tiers)
+    assert pf("watch-tiers", "x", "本文に examplekernel とある", Decimal("9.8"), WATCH, (), tiers)
+    assert not pf("watch-tiers", "ExampleKernel の脆弱性", "", Decimal("8.8"), WATCH, (), tiers)
+    # 段2で cvss が読めない記事は入れない
+    assert not pf("watch-tiers", "ExampleHTTPD の脆弱性", "", None, WATCH, (), tiers)
+    # どの一覧にも無い製品は、cvss が 10.0 でも入れない(今の watch-products-or-cvss9 との違い)
+    assert not pf("watch-tiers", "架空のペット用カメラの脆弱性", "", Decimal("10.0"), WATCH, (), tiers)
+    assert pf("watch-products-or-cvss9", "架空のペット用カメラの脆弱性", "", Decimal("10.0"), WATCH, (), tiers)
+    # 段が無いときは watch-products と同じ
+    assert not pf("watch-tiers", "ExampleHTTPD の脆弱性", "", Decimal("9.8"), WATCH, (), ())
+    # 既存の filter は tiers を見ない
+    assert not pf("watch-products", "ExampleHTTPD の脆弱性", "", Decimal("9.8"), WATCH, (), tiers)
+
+
+def test_tst_feed_24_parse_feed_passes_tiers() -> None:
+    # parse_feed が tiers を filter に渡すこと。jvn.rdf の2件:ExampleGuard(9.8)・SampleKit(5.3)
+    s = src(id="jvn-new", kind="vuln", format="rss1", lang="ja", translate="none", filter="watch-tiers",
+            vendor="JVN", product="JVN iPedia")
+    tiers = (WatchTier(min_cvss=Decimal("5.0"), words=("samplekit",)),)
+    res = parse_feed(s, data("jvn.rdf"), ("exampleguard",), NOW, tiers)
+    assert len(res.entries) == 2 and res.filtered == 0
+    res = parse_feed(s, data("jvn.rdf"), ("exampleguard",), NOW,
+                     (WatchTier(min_cvss=Decimal("6.0"), words=("samplekit",)),))
+    assert [e.cvss for e in res.entries] == [Decimal("9.8")] and res.filtered == 1
+    # tiers を渡さなければ段2は無い(既存の呼び方は変わらない)
+    res = parse_feed(s, data("jvn.rdf"), ("exampleguard",), NOW)
+    assert len(res.entries) == 1 and res.filtered == 1
