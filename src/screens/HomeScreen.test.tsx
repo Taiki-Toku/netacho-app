@@ -218,10 +218,39 @@ describe('トップ(今朝のネタ)', () => {
     await renderHome({ ...fullSample, feed: fullSample.feed.filter((entry) => entry.id !== 'feed-007') })
     const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
     expect(band).toHaveAttribute('href', '#/vuln')
-    expect(band).toHaveAccessibleName('脆弱性ウォッチ。Critical 1件。最新:CVE-2026-90002 サンプルOS Server、CVSS 8.1')
-    expect(band).toHaveTextContent('Critical 1件')
-    expect(band).toHaveTextContent('最新:CVE-2026-90002 サンプルOS Server')
+    expect(band).toHaveAccessibleName('脆弱性ウォッチ。直近90日の Critical 1件。最新:CVE-2026-90002 サンプルOS Server、CVSS 8.1')
+    expect(band).toHaveTextContent('Critical 1件(90日)')
+    expect(band).toHaveTextContent('CVE-2026-90002')
+    expect(band).toHaveTextContent('サンプルOS Server')
     expect(band).toHaveTextContent('8.1')
+  })
+
+  it('TST-VULN-09 帯の1行目は件数と期間、2行目は最新の CVE と CVSS と製品。右に大きな数字は無く「一覧へ」', async () => {
+    await renderHome({ ...fullSample, feed: fullSample.feed.filter((entry) => entry.id !== 'feed-007') })
+    const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
+    const title = band.querySelector('strong')
+    expect(title).toHaveTextContent('脆弱性ウォッチCritical 1件(90日)')
+    // CVSS の数字は件数の行ではなく、「最新」で始まる行の中にある
+    const score = band.querySelector<HTMLElement>('[data-sev]')
+    expect(score).not.toBeNull()
+    expect(title).not.toContainElement(score)
+    const latestLine = score?.parentElement
+    expect(latestLine?.firstElementChild).toHaveTextContent('最新')
+    expect(latestLine).toHaveTextContent('最新CVE-2026-90002CVSS8.1サンプルOS Server')
+    const more = within(band).getByText('一覧へ')
+    expect(more).toHaveAttribute('aria-hidden', 'true')
+    expect(band.lastElementChild).toBe(more)
+  })
+
+  it.each(['JVN iPedia', 'KEV'])('TST-VULN-10 最新の製品が取得先の名前(%s)なら、帯にも読み上げにも出さない', async (product) => {
+    const latest = fullSample.feed.find((entry) => entry.id === 'feed-007')
+    if (latest === undefined) throw new Error('見本の脆弱性がありません')
+    const fromSource = { ...latest, product }
+    await renderHome({ ...fullSample, feed: fullSample.feed.map((entry) => (entry.id === latest.id ? fromSource : entry)) })
+    const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
+    expect(band).not.toHaveTextContent(product)
+    expect(band.getAttribute('aria-label')).not.toContain(product)
+    expect(band.getAttribute('aria-label')).toMatch(/最新:CVE-[0-9-]+、CVSS /)
   })
 
   it('TST-VULN-07 右の列と中央の帯は同じ1件(いちばん新しい)を出し、数字の色は深刻度に合わせる', async () => {
@@ -231,7 +260,7 @@ describe('トップ(今朝のネタ)', () => {
     expect(within(rail).getByRole('link', { name: 'CVE-2026-90002' })).toHaveAttribute('href', '#/vuln/feed-008')
     expect(within(rail).getByText('8.1').closest('[data-sev]')).toHaveAttribute('data-sev', 'high')
     const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
-    expect(band).toHaveTextContent('最新:CVE-2026-90002')
+    expect(band).toHaveTextContent('最新CVE-2026-90002')
     expect(band.querySelector('[data-sev]')).toHaveTextContent('8.1')
     expect(band.querySelector('[data-sev]')).toHaveAttribute('data-sev', 'high')
   })

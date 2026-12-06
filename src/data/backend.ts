@@ -21,6 +21,9 @@ export interface AuthApi {
   signOut(): Promise<void>
 }
 
+/** 公式フィードを読む期間(今から何日前まで)。トップの脆弱性ウォッチの「Critical n件(90日)」もこの値を出す(詳細設計 5.10.6) */
+export const FEED_DAYS = 90
+
 export interface Backend {
   auth: AuthApi
   /** ネタの一覧(新しい順・最大 1000 件)。読めなければ例外を投げる */
