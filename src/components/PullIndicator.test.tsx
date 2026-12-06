@@ -91,6 +91,18 @@ function toast(): HTMLElement {
   return found
 }
 
+/**
+ * 1回目のデータが出るまで待ち、そのあと React の effect を流しきる。
+ * 見出しは描画の時点で出るが、DataProvider が今の状態を覚える(stateRef)のは effect の中なので、
+ * 待たずに visibilitychange や引っぱりを送ると、まだ「読み込み中」と見なされて読み直しが始まらないことがある(TST-RF-02 がときどき落ちた原因。依頼 19-2)
+ */
+async function waitForFirstData() {
+  await waitForHeading('架空:一回目の見出し')
+  await act(async () => {
+    await Promise.resolve()
+  })
+}
+
 describe('引っぱって更新の印(依頼 15-1、詳細設計 5.7.2)', () => {
   beforeEach(() => {
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true, writable: true })
@@ -116,7 +128,7 @@ describe('引っぱって更新の印(依頼 15-1、詳細設計 5.7.2)', () => 
   it('TST-PTR-02 引くと線が増え、8本そろうと「離すと更新」、更新中は回る印と「更新しています」。文字は見えず、印は読み上げない', async () => {
     const second = deferred<LoadedData>()
     const app = renderWith([() => Promise.resolve(dataNamed('架空:一回目の見出し')), () => second.promise])
-    await waitForHeading('架空:一回目の見出し')
+    await waitForFirstData()
     expect(indicator()).toHaveAttribute('aria-hidden', 'true')
     expect(indicator()).toHaveTextContent(/^$/)
     expect(spoken()).toHaveClass('visually-hidden')
@@ -169,7 +181,7 @@ describe('引っぱって更新の印(依頼 15-1、詳細設計 5.7.2)', () => 
   it('TST-PTR-01 .pullArea の transform は data-pull があるとき(引っぱり中・更新中)だけ', async () => {
     const second = deferred<LoadedData>()
     renderWith([() => Promise.resolve(dataNamed('架空:一回目の見出し')), () => second.promise])
-    await waitForHeading('架空:一回目の見出し')
+    await waitForFirstData()
     expect(pullArea()).not.toHaveAttribute('data-pull')
     expect(pullArea().style.getPropertyValue('--pull-y')).toBe('')
     pull(ENOUGH)
@@ -196,7 +208,7 @@ describe('引っぱって更新の印(依頼 15-1、詳細設計 5.7.2)', () => 
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
     const second = deferred<LoadedData>()
     renderWith([() => Promise.resolve(dataNamed('架空:一回目の見出し')), () => second.promise])
-    await waitForHeading('架空:一回目の見出し')
+    await waitForFirstData()
     pull(40)
     expect(pullArea().style.getPropertyValue('--pull-y')).toBe('')
     expect(pullArea()).not.toHaveAttribute('data-pull')
@@ -221,7 +233,7 @@ describe('引っぱって更新の印(依頼 15-1、詳細設計 5.7.2)', () => 
 
   it('TST-PTR-04 引っぱって更新に失敗したら、今のデータのままトースト「最新に更新できませんでした」', async () => {
     renderWith([() => Promise.resolve(dataNamed('架空:一回目の見出し')), () => Promise.reject(new Error('Failed to fetch'))])
-    await waitForHeading('架空:一回目の見出し')
+    await waitForFirstData()
     pull(ENOUGH)
     await act(async () => {
       touch('touchend', 0, 0)
@@ -250,7 +262,7 @@ describe('引っぱって更新の印(依頼 15-1、詳細設計 5.7.2)', () => 
     vi.setSystemTime(new Date('2026-11-27T00:00:00Z'))
     const second = deferred<LoadedData>()
     const app = renderWith([() => Promise.resolve(dataNamed('架空:一回目の見出し')), () => second.promise])
-    await waitForHeading('架空:一回目の見出し')
+    await waitForFirstData()
     vi.setSystemTime(new Date('2026-11-27T00:31:00Z'))
     await act(async () => {
       fireEvent(document, new Event('visibilitychange'))
