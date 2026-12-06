@@ -231,8 +231,9 @@ describe('トップ(今朝のネタ)', () => {
     const title = band.querySelector('strong')
     expect(title).toHaveTextContent('脆弱性ウォッチCritical 1件(90日)')
     // CVSS の数字は件数の行ではなく、「最新」で始まる行の中にある
-    const score = band.querySelector('[data-sev]')
-    expect(title).not.toContainElement(score as HTMLElement)
+    const score = band.querySelector<HTMLElement>('[data-sev]')
+    expect(score).not.toBeNull()
+    expect(title).not.toContainElement(score)
     const latestLine = score?.parentElement
     expect(latestLine?.firstElementChild).toHaveTextContent('最新')
     expect(latestLine).toHaveTextContent('最新CVE-2026-90002CVSS8.1サンプルOS Server')
@@ -242,14 +243,14 @@ describe('トップ(今朝のネタ)', () => {
   })
 
   it.each(['JVN iPedia', 'KEV'])('TST-VULN-10 最新の製品が取得先の名前(%s)なら、帯にも読み上げにも出さない', async (product) => {
-      const latest = fullSample.feed.find((entry) => entry.id === 'feed-007')
-      if (latest === undefined) throw new Error('見本の脆弱性がありません')
-      const fromSource = { ...latest, product }
-      await renderHome({ ...fullSample, feed: fullSample.feed.map((entry) => (entry.id === latest.id ? fromSource : entry)) })
-      const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
-      expect(band).not.toHaveTextContent(product)
-      expect(band.getAttribute('aria-label')).not.toContain(product)
-      expect(band.getAttribute('aria-label')).toMatch(/最新:CVE-[0-9-]+、CVSS /)
+    const latest = fullSample.feed.find((entry) => entry.id === 'feed-007')
+    if (latest === undefined) throw new Error('見本の脆弱性がありません')
+    const fromSource = { ...latest, product }
+    await renderHome({ ...fullSample, feed: fullSample.feed.map((entry) => (entry.id === latest.id ? fromSource : entry)) })
+    const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
+    expect(band).not.toHaveTextContent(product)
+    expect(band.getAttribute('aria-label')).not.toContain(product)
+    expect(band.getAttribute('aria-label')).toMatch(/最新:CVE-[0-9-]+、CVSS /)
   })
 
   it('TST-VULN-07 右の列と中央の帯は同じ1件(いちばん新しい)を出し、数字の色は深刻度に合わせる', async () => {
