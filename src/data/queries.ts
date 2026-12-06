@@ -1,5 +1,5 @@
 // 読み込んだネタ・公式フィードの一覧から、画面が使う形に取り出す純粋な関数
-import { ANNOUNCEMENT_KINDS, SEVERITY_ORDER } from './labels.ts'
+import { ANNOUNCEMENT_KINDS } from './labels.ts'
 import type { FeedEntry, FeedKind, Genre, Item, Severity } from './types.ts'
 
 /** 最新の放送日(YYYY-MM-DD は文字列の比較で日付順になる) */
@@ -145,18 +145,9 @@ export function countBySeverity(vulns: readonly FeedEntry[]): Record<Severity, n
   return counts
 }
 
-/** 脆弱性ウォッチに出す1件:深刻度がいちばん高いものの中で、いちばん新しいもの */
-export function topVulnerability(feed: readonly FeedEntry[]): FeedEntry | null {
-  const list = vulnerabilities(feed)
-  const rank = (severity: Severity) => {
-    const index = (SEVERITY_ORDER as readonly Severity[]).indexOf(severity)
-    return index === -1 ? SEVERITY_ORDER.length : index
-  }
-  let best: FeedEntry | null = null
-  for (const entry of list) {
-    if (best === null || rank(entry.severity) < rank(best.severity)) best = entry
-  }
-  return best
+/** 脆弱性ウォッチに出す1件:いちばん新しいもの(design_spec 4-1。右の列と中央の帯で同じ1件を出す) */
+export function latestVulnerability(feed: readonly FeedEntry[]): FeedEntry | null {
+  return vulnerabilities(feed)[0] ?? null
 }
 
 /** フィードに出てくる製品名(重複なし、名前順) */

@@ -153,6 +153,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 数字の色は深刻度の札(SeverityPill)と同じ色にそろえる(K-081)。critical は上の既定のまま。
+   「CVSS」の文字は .bandScoreLabel の --muted のまま */
+.bandScore[data-sev='high'] {
+  color: var(--sev-high);
+}
+
+.bandScore[data-sev='medium'] {
+  color: var(--sev-medium);
+}
+
+.bandScore[data-sev='low'] {
+  color: var(--sev-low);
+}
+
+.bandScore[data-sev='none'] {
+  color: var(--muted);
+}
+
 .bandScoreLabel {
   font-size: var(--fs-12);
   font-weight: var(--weight-semibold);

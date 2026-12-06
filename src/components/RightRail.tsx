@@ -1,7 +1,7 @@
-// 右の列(1101px 以上):脆弱性ウォッチ、公式のお知らせ(最新3件)、保存したネタ(最新3件)
+// 右の列(1101px 以上):脆弱性ウォッチ(中央の帯と同じ、いちばん新しい1件)、公式のお知らせ(最新3件)、保存したネタ(最新3件)
 import { hrefFor } from '../app/router.ts'
 import { PUBLISHED_UNKNOWN } from '../data/labels.ts'
-import { announcements, findItem, genreLabelMap, genreLabelOf, topVulnerability } from '../data/queries.ts'
+import { announcements, findItem, genreLabelMap, genreLabelOf, latestVulnerability } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
 import { itemSourceName } from '../data/sourceName.ts'
 import { useUserState } from '../data/userStore.ts'
@@ -15,7 +15,7 @@ import styles from './RightRail.module.css'
 const RAIL_COUNT = 3
 
 export function RightRail({ data }: { data: LoadedData }) {
-  const top = topVulnerability(data.feed)
+  const top = latestVulnerability(data.feed)
   const latest = announcements(data.feed).slice(0, RAIL_COUNT)
   const savedIds = useUserState().saved
   const saved = [...savedIds]
@@ -38,7 +38,8 @@ export function RightRail({ data }: { data: LoadedData }) {
           <p className={styles.desc}>いま出ている脆弱性の情報はありません。</p>
         ) : (
           <>
-            <div className={styles.score}>
+            {/* 数字の色は深刻度の札と同じ(K-081、詳細設計 5.10)。深刻度が無いときは none */}
+            <div className={styles.score} data-sev={top.severity === '' ? 'none' : top.severity}>
               <strong>{formatCvss(top.cvss)}</strong>
               <span>CVSS</span>
             </div>

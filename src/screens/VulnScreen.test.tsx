@@ -88,7 +88,7 @@ describe('脆弱性', () => {
     window.location.hash = ''
   })
 
-  it('右の列の脆弱性ウォッチには、深刻度がいちばん高い中でいちばん新しい1件を出す', async () => {
+  it('右の列の脆弱性ウォッチには、いちばん新しい1件を出す', async () => {
     renderApp('', sample)
     await waitForHeading('今日のニュース')
     const rail = screen.getByRole('complementary', { name: '補助の情報' })
