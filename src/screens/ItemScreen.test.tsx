@@ -4,7 +4,7 @@ import { rowsToItems } from '../data/itemRow.ts'
 import { parseItems } from '../data/parse.ts'
 import type { LoadedData } from '../data/source.ts'
 import { createLocalUserStore } from '../data/userStore.ts'
-import { freshUserStore, renderApp } from '../test/renderApp.tsx'
+import { follow, freshUserStore, renderApp, waitForHeading } from '../test/renderApp.tsx'
 import { baseSample } from '../test/sampleData.ts'
 import type * as GenreImages from '../data/genreImages.ts'
 
@@ -83,7 +83,8 @@ describe('ネタの詳細', () => {
     expect(within(about).getByText('取り組みに効く')).toBeInTheDocument()
     expect(within(about).getByText('公式')).toBeInTheDocument()
     expect(within(about).getByText('業務自動化、Copilot')).toBeInTheDocument()
-    expect(within(about).getByText('業務効率◎、無料')).toBeInTheDocument()
+    // タグはタグごとに検索へのリンク(依頼 19-1)。読点は見た目だけ
+    expect(within(about).getAllByRole('link').map((link) => link.textContent)).toEqual(['業務効率◎', '無料'])
     // 扱い(status)・取り組み(projects)・評価(rating)・メモ(memo)は、データに値があっても出さない
     expect(within(article).queryByText('扱い')).not.toBeInTheDocument()
     expect(within(article).queryByText('試す予定')).not.toBeInTheDocument()
@@ -162,6 +163,37 @@ describe('ネタの詳細', () => {
     expect(within(article).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['<a href="javascript:alert(1)">箇条</a>', '<b>太字</b>'])
     expect(article.querySelector('a[href^="javascript:"]')).toBeNull()
     expect(article.querySelector('b')).toBeNull()
+  })
+
+  it('TST-DETAIL-06 タグはタグごとに検索の結果(#/search?q=)へのリンク。空白・&・# を含むタグも符号化して #/search?q= の外へ出ない。押すと検索の画面になる', async () => {
+    const [first] = sample.items
+    if (first === undefined) throw new Error('見本のネタがありません')
+    const item = { ...first, id: 'tagged', tags: ['Claude Code', 'A&B', '#1', 'javascript:alert(1)'] }
+    renderApp('#/item/tagged', { ...sample, items: [item, ...sample.items.slice(1)] })
+    const article = await screen.findByRole('article')
+    const about = within(article).getByRole('region', { name: 'このニュースについて' })
+    const links = within(about).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual(['Claude Code', 'A&B', '#1', 'javascript:alert(1)'])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '#/search?q=Claude+Code',
+      '#/search?q=A%26B',
+      '#/search?q=%231',
+      '#/search?q=javascript%3Aalert%281%29',
+    ])
+    const [firstLink] = links
+    if (firstLink === undefined) throw new Error('タグのリンクがありません')
+    follow(firstLink)
+    expect(await waitForHeading('「Claude Code」の結果')).toBeInTheDocument()
+  })
+
+  it('TST-DETAIL-07 コーナー・情報の確かさ・カテゴリ・タグがどれも無いときは、「このニュースについて」の見出しごと出さない', async () => {
+    const [first] = sample.items
+    if (first === undefined) throw new Error('見本のネタがありません')
+    const item = { ...first, id: 'no-about', slot: '', trust: '', categories: [], tags: [] }
+    renderApp('#/item/no-about', { ...sample, items: [item, ...sample.items.slice(1)] })
+    const article = await screen.findByRole('article')
+    expect(within(article).queryByRole('region', { name: 'このニュースについて' })).not.toBeInTheDocument()
+    expect(within(article).queryByText('このニュースについて')).not.toBeInTheDocument()
   })
 
   it('要点も抜粋も無いニュースは、どちらの欄も出さない(架空の文で埋めない)', async () => {

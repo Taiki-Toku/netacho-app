@@ -3,7 +3,7 @@
 // 本文(points と summary の両方があるとき)、AI がまとめたことの注記、元記事の抜粋、出典と元記事へのリンク、このニュースについて、前後のニュース。
 // 上のバーの下端に読了バー。「試してみる/確かめること」「気をつけること」、扱い・取り組み・評価・メモは出さない(データは消さず、画面で使わないだけ)。
 // 「このニュースについて」にはコーナー・情報の確かさ・カテゴリ・タグを出す。前後の移動はボタンと左右スワイプ
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { hrefFor, navigate, type ItemFrom, type Route } from '../app/router.ts'
 import { itemInitial } from '../components/ArticleRow.tsx'
 import { Icon } from '../components/Icon.tsx'
@@ -198,17 +198,20 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
         {/* 「試してみる/確かめること」「気をつけること」は出さない(データの tryit・caution は消さず、画面で使わないだけ。詳細設計 5.5.3) */}
         <SourceLink url={item.sourceUrl} title={item.sourceTitle} />
 
-        <section aria-labelledby="item-about">
-          <h2 id="item-about" className={styles.bodyHeading}>
-            このニュースについて
-          </h2>
-          <dl className={styles.fields}>
-            {item.slot !== '' ? <Field label="コーナー" value={item.slot} /> : null}
-            {item.trust !== '' ? <Field label="情報の確かさ" value={item.trust} /> : null}
-            {item.categories.length > 0 ? <Field label="カテゴリ" value={item.categories.join('、')} /> : null}
-            {item.tags.length > 0 ? <Field label="タグ" value={item.tags.join('、')} /> : null}
-          </dl>
-        </section>
+        {/* 4つのどれも無いときは、見出しだけが残らないように section ごと出さない(詳細設計 5.9.2、依頼 19-2) */}
+        {item.slot !== '' || item.trust !== '' || item.categories.length > 0 || item.tags.length > 0 ? (
+          <section aria-labelledby="item-about">
+            <h2 id="item-about" className={styles.bodyHeading}>
+              このニュースについて
+            </h2>
+            <dl className={styles.fields}>
+              {item.slot !== '' ? <Field label="コーナー" value={item.slot} /> : null}
+              {item.trust !== '' ? <Field label="情報の確かさ" value={item.trust} /> : null}
+              {item.categories.length > 0 ? <Field label="カテゴリ" value={item.categories.join('、')} /> : null}
+              {item.tags.length > 0 ? <Field label="タグ" value={<TagLinks tags={item.tags} />} /> : null}
+            </dl>
+          </section>
+        ) : null}
 
         <nav className={styles.pager} aria-label="前後のニュース">
           {nav.prev !== null ? (
@@ -244,7 +247,27 @@ function bodyParagraphs(summary: string): string[] {
     .filter((paragraph) => paragraph !== '')
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+/**
+ * タグごとに、検索の結果(#/search?q=<タグ>)へのリンクにする(詳細設計 5.9.1、依頼 19-1)。
+ * タグは外から来た文字なので、href は hrefFor で作る(URLSearchParams で符号化され、#/search?q= の外へは出ない)。
+ * 文字は React の標準の描画だけで出す
+ */
+function TagLinks({ tags }: { tags: readonly string[] }) {
+  return (
+    <span className={styles.tags}>
+      {tags.map((tag, index) => (
+        <span key={`${String(index)}-${tag}`} className={styles.tagItem}>
+          {index > 0 ? <span aria-hidden="true">、</span> : null}
+          <a className={styles.tagLink} href={hrefFor({ name: 'search', q: tag })}>
+            {tag}
+          </a>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className={styles.field}>
       <dt>{label}</dt>
