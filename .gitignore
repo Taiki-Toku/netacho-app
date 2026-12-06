@@ -17,3 +17,7 @@ playwright-report/
 coverage/
 # 作業の計画(エージェントが書く。リポジトリに入れない)
 PLAN.md
+
+# ローカルの Supabase(npx supabase start)が作る作業用のファイル
+supabase/.branches/
+supabase/.temp/
