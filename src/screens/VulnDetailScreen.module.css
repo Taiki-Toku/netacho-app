@@ -88,6 +88,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 数字の色は深刻度の札(SeverityPill)と同じ色にそろえる(K-081)。深刻度が無いときは目立たせない */
+.score[data-sev='high'] strong {
+  color: var(--sev-high);
+}
+
+.score[data-sev='medium'] strong {
+  color: var(--sev-medium);
+}
+
+.score[data-sev='low'] strong {
+  color: var(--sev-low);
+}
+
+.score[data-sev='none'] strong {
+  color: var(--muted);
+}
+
+
 .score span {
   display: block;
   font-size: var(--fs-12);

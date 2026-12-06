@@ -98,7 +98,7 @@ function VulnView({ entry, nav, severity, backHref }: VulnViewProps) {
         </h1>
         <div className={styles.head}>
           <SeverityPill severity={entry.severity} />
-          <div className={styles.score}>
+          <div className={styles.score} data-sev={entry.severity === '' ? 'none' : entry.severity}>
             <strong>{formatCvss(entry.cvss)}</strong>
             <span>CVSS</span>
           </div>

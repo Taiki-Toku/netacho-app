@@ -131,3 +131,20 @@ describe('脆弱性の詳細の前後(依頼 13-2、詳細設計 5.6.2)', () => 
     }
   })
 })
+
+describe('CVSS の数字の色(K-081、依頼 19-2)', () => {
+  it('TST-VULN-06 数字を囲む要素に深刻度(data-sev)が付き、色は深刻度の札と同じトークンになる', async () => {
+    renderApp('#/vuln/feed-007', sample)
+    for (const [id, cve, score, sev] of [
+      ['feed-007', 'CVE-2026-90001', '9.8', 'critical'],
+      ['feed-008', 'CVE-2026-90002', '8.1', 'high'],
+      ['feed-010', 'CVE-2026-90004', '6.5', 'medium'],
+      ['feed-014', 'CVE-2026-90005', '3.7', 'low'],
+    ] as const) {
+      window.location.hash = `#/vuln/${id}`
+      await waitForHeading(cve)
+      const article = screen.getByRole('article')
+      expect(within(article).getByText(score).closest('[data-sev]')).toHaveAttribute('data-sev', sev)
+    }
+  })
+})

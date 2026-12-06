@@ -48,7 +48,7 @@ export function VulnCard({ entry, headingLevel = 3, severity = 'all' }: VulnCard
           {/* 原文の直下に訳を1行で(design_spec v3.9 の 4-4)。リンクの外。訳が無ければ何も出さない */}
           <TranslationLine original={entry.title} translation={entry.titleJa} />
         </div>
-        <div className={styles.score}>
+        <div className={styles.score} data-sev={entry.severity === '' ? 'none' : entry.severity}>
           <strong>{formatCvss(entry.cvss)}</strong>
           <span>CVSS</span>
         </div>
