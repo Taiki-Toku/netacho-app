@@ -150,6 +150,14 @@ export function latestVulnerability(feed: readonly FeedEntry[]): FeedEntry | nul
   return vulnerabilities(feed)[0] ?? null
 }
 
+/** 脆弱性の取得先のうち、product に取得先の名前が入るもの(netacho-sync の config/feed_sources.json の jvn-new・cisa-kev)。製品は分からない */
+const SOURCE_NAME_PRODUCTS: ReadonlySet<string> = new Set(['JVN iPedia', 'KEV'])
+
+/** トップの脆弱性ウォッチの帯に出す製品名。取得先の名前のときは空(詳細設計 5.10.6) */
+export function bandProduct(entry: FeedEntry): string {
+  return SOURCE_NAME_PRODUCTS.has(entry.product) ? '' : entry.product
+}
+
 /** フィードに出てくる製品名(重複なし、名前順) */
 export function feedProducts(feed: readonly FeedEntry[]): string[] {
   return [...new Set(feed.map((entry) => entry.product).filter((product) => product !== ''))].sort((a, b) =>

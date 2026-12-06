@@ -8,7 +8,8 @@ import { SourceBadge } from '../components/SourceBadge.tsx'
 import { Thumb, useThumb } from '../components/Thumb.tsx'
 import { vulnName } from '../components/VulnCard.tsx'
 import { genreImageOf } from '../data/genreImages.ts'
-import { countBySeverity, genreLabelMap, genreLabelOf, itemsOnDate, latestDate, latestVulnerability, vulnerabilities } from '../data/queries.ts'
+import { FEED_DAYS } from '../data/backend.ts'
+import { bandProduct, countBySeverity, genreLabelMap, genreLabelOf, itemsOnDate, latestDate, latestVulnerability, vulnerabilities } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
 import { itemSourceName } from '../data/sourceName.ts'
 import type { FeedEntry, Item } from '../data/types.ts'
@@ -121,7 +122,10 @@ function Feature({ item, genreLabel, introClass }: FeatureProps) {
   )
 }
 
-/** 脆弱性ウォッチの帯1本:緊急の件数、いちばん新しい CVE と CVSS。0件でも帯は消さない */
+/**
+ * 脆弱性ウォッチの帯1本:1行目に Critical の件数(読む期間つき)、2行目に最新の CVE と CVSS と製品。0件でも帯は消さない。
+ * CVSS は最新の1件の値なので、件数と離して大きく出さず、最新の行の中に置く(詳細設計 5.10.6)
+ */
 function VulnBand({ feed }: { feed: readonly FeedEntry[] }) {
   const vulns = vulnerabilities(feed)
   const latest = latestVulnerability(feed)
@@ -129,25 +133,35 @@ function VulnBand({ feed }: { feed: readonly FeedEntry[] }) {
     return <EmptyState title="公式情報はまだありません" text="脆弱性ウォッチ:配信が届くと、Critical の件数と最新の CVE をここに出します。" band />
   }
   const critical = countBySeverity(vulns).critical
+  const product = bandProduct(latest)
+  const cvss = formatCvss(latest.cvss)
   return (
     <a
       className={styles.band}
       href={hrefFor({ name: 'vuln', severity: 'all' })}
       // 見た目の文字はつながって読まれるため、区切りを入れた名前を付ける(見える文字で始める)
-      aria-label={`脆弱性ウォッチ。Critical ${critical}件。最新:${vulnName(latest)} ${latest.product}、CVSS ${formatCvss(latest.cvss)}`}
+      aria-label={`脆弱性ウォッチ。直近${FEED_DAYS}日の Critical ${critical}件。最新:${vulnName(latest)}${product !== '' ? ` ${product}` : ''}、CVSS ${cvss}`}
     >
       <span className={styles.bandBody}>
         <strong className={styles.bandTitle}>
-          脆弱性ウォッチ<span className={styles.bandCount}>Critical {critical}件</span>
+          脆弱性ウォッチ
+          <span className={styles.bandCount}>
+            Critical {critical}件({FEED_DAYS}日)
+          </span>
         </strong>
         <small className={styles.bandText}>
-          最新:{vulnName(latest)} {latest.product}
+          <span className={styles.bandLatest}>最新</span>
+          <span>{vulnName(latest)}</span>
+          {/* 数字の色は深刻度の札と同じ(K-081、詳細設計 5.10)。深刻度が無いときは none */}
+          <span className={styles.bandScore} data-sev={latest.severity === '' ? 'none' : latest.severity}>
+            <span className={styles.bandScoreLabel}>CVSS</span>
+            {cvss}
+          </span>
+          {product !== '' ? <span>{product}</span> : null}
         </small>
       </span>
-      {/* 数字の色は深刻度の札と同じ(K-081、詳細設計 5.10)。深刻度が無いときは none */}
-      <span className={styles.bandScore} data-sev={latest.severity === '' ? 'none' : latest.severity}>
-        <span className={styles.bandScoreLabel}>CVSS</span>
-        {formatCvss(latest.cvss)}
+      <span className={styles.bandMore} aria-hidden="true">
+        一覧へ
       </span>
     </a>
   )

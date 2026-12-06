@@ -135,18 +135,28 @@
 }
 
 .bandText {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--sp-2);
   font-size: var(--fs-12);
   color: var(--muted);
   margin-top: var(--sp-0h);
   overflow-wrap: anywhere;
 }
 
+/* 「最新」の札:件数の行と別の対象(最新の1件)だと分かるように、行の頭に置く */
+.bandLatest {
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--ls-label);
+}
+
+/* CVSS は最新の1件の値なので、最新の行の中に置く(詳細設計 5.10.6)。数字は太字で深刻度の色 */
 .bandScore {
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
-  gap: var(--sp-1h);
-  font-size: var(--fs-21);
+  gap: var(--sp-1);
+  font-size: var(--fs-14);
   font-weight: var(--weight-bold);
   color: var(--sev-critical);
   white-space: nowrap;
@@ -175,6 +185,19 @@
   font-size: var(--fs-12);
   font-weight: var(--weight-semibold);
   color: var(--muted);
+}
+
+/* 帯全体が一覧へのリンクであることを示す文字(読み上げは帯の名前で足りるので aria-hidden) */
+.bandMore {
+  font-size: var(--fs-12);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .band:hover .bandMore {
+    color: var(--accent-strong);
+  }
 }
 
 /* 登場アニメ(トップの最初の表示だけ。HomeScreen の intro が true のときだけクラスが付く)。

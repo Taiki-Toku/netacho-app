@@ -1,14 +1,12 @@
 // Supabase のクライアントを作る所(アプリの中でここ1か所だけ)。画面は Backend の関数だけを使い、クライアントには触れない。
 // 使う鍵は publishable キー(ブラウザーに配ってよい鍵)だけ。読める行は Supabase 側の RLS が決める(items・feed_entries は許可ユーザーだけ)。
 import { createClient } from '@supabase/supabase-js'
-import { classifyAuthError, FeedLoadError, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig } from './backend.ts'
+import { classifyAuthError, FEED_DAYS, FeedLoadError, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig } from './backend.ts'
 import { FEED_COLUMNS, rowsToFeed } from './feedRow.ts'
 import { ITEM_COLUMNS, rowsToItems } from './itemRow.ts'
 
 const MAX_ITEMS = 1000
 const MAX_FEED = 1000
-/** 公式フィードを読む期間(今から何日前まで) */
-const FEED_DAYS = 90
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** 環境変数が2つともあれば Supabase の Backend を作り、無ければ undefined(今までどおり local-data → fixtures)。作り方は試験で差し替える */
