@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App.tsx'
@@ -390,3 +390,109 @@ function setScrollY(value: number) {
     window.dispatchEvent(new Event('scroll'))
   })
 }
+
+describe('スマホで、ジャンルのタブを左右のスワイプで移る(K-082、依頼 19-3)', () => {
+  type TouchType = 'touchstart' | 'touchmove' | 'touchend'
+
+  /** jsdom は Touch を持たないため、素の Event に touches を付けて流す(ItemScreen.test.tsx と同じ作り) */
+  function touch(target: Element, type: TouchType, x: number, y: number, time: number) {
+    const event = new Event(type, { bubbles: true })
+    const point = { clientX: x, clientY: y }
+    Object.defineProperty(event, 'touches', { value: type === 'touchend' ? [] : [point] })
+    Object.defineProperty(event, 'changedTouches', { value: [point] })
+    Object.defineProperty(event, 'timeStamp', { value: time })
+    act(() => {
+      target.dispatchEvent(event)
+    })
+  }
+
+  /** ゆっくり dx だけ横へ動かして離す(jsdom の幅 1024px の 25% は 256px) */
+  function swipe(target: Element, dx: number, dy = 10) {
+    touch(target, 'touchstart', 500, 300, 1000)
+    touch(target, 'touchmove', 500 + dx / 2, 300 + dy / 2, 2000)
+    touch(target, 'touchmove', 500 + dx, 300 + dy, 3000)
+    touch(target, 'touchend', 500 + dx, 300 + dy, 3000)
+  }
+
+  /** 本文の列(スワイプで動く枠) */
+  function column(): HTMLElement {
+    const found = screen.getByRole('main').querySelector('div > section')
+    if (!(found instanceof HTMLElement)) throw new Error('本文の列がありません')
+    return found
+  }
+
+  /** 送り出す動きを終わらせる */
+  function finishSettle() {
+    act(() => {
+      column().dispatchEvent(new Event('transitionend', { bubbles: true }))
+    })
+  }
+
+  function stubWidth(mobile: boolean) {
+    // スマホの幅(767px 以下)かどうかと、動きを減らす設定(なし)
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: mobile && query === '(max-width: 767px)' }))
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    window.location.hash = ''
+  })
+
+  it('TST-TAB-01 スマホの幅で、トップの一覧を左へ払うと最初のジャンルへ移り、帯の選んだタブも変わる。右へ払うとトップへ戻る', async () => {
+    stubWidth(true)
+    renderApp('#/home', sample)
+    await waitForHeading('今日のニュース')
+    swipe(column(), -300)
+    finishSettle()
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/genre/work')
+    })
+    const tabs = screen.getByRole('navigation', { name: 'ジャンルのタブ' })
+    expect(within(tabs).getByRole('link', { current: 'page' })).toHaveTextContent('仕事・自動化')
+
+    swipe(column(), 300)
+    finishSettle()
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/home')
+    })
+  })
+
+  it('TST-TAB-02 先頭のタブ(トップ)で右へ払っても移らない。縦の動きでは移らない', async () => {
+    stubWidth(true)
+    renderApp('#/home', sample)
+    await waitForHeading('今日のニュース')
+    swipe(column(), 300)
+    finishSettle()
+    swipe(column(), 20, 300)
+    finishSettle()
+    expect(window.location.hash).toBe('#/home')
+  })
+
+  it('TST-TAB-05 送り出しの動きの途中で別のタブを押したら、その後に古い移り先へ勝手に移らない', async () => {
+    stubWidth(true)
+    renderApp('#/home', sample)
+    await waitForHeading('今日のニュース')
+    swipe(column(), -300)
+    // transitionend を送らずに(動きの途中で)、帯の別のタブへ移る
+    act(() => {
+      window.location.hash = '#/genre/agent'
+    })
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/genre/agent')
+    })
+    // 保険のタイマー(400ms)が過ぎても、払ったときの移り先(仕事・自動化)へは移らない
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    })
+    expect(window.location.hash).toBe('#/genre/agent')
+  })
+
+  it('TST-TAB-03 PC の幅では、一覧を払っても移らない', async () => {
+    stubWidth(false)
+    renderApp('#/home', sample)
+    await waitForHeading('今日のニュース')
+    swipe(column(), -300)
+    finishSettle()
+    expect(window.location.hash).toBe('#/home')
+  })
+})

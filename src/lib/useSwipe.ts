@@ -15,6 +15,8 @@ interface SwipeOptions {
   onLeft: () => void
   /** 右へ払った(前へ) */
   onRight: () => void
+  /** 触る要素が画面ごとに作り直されるとき(App のタブのスワイプ)、その画面の鍵。変わったら、移ってきた側からの入り方を付け直す */
+  screen?: string
 }
 
 /** 触る範囲の要素(記事の全体)に付ける */
@@ -61,7 +63,7 @@ function prefersReducedMotion(): boolean {
 }
 
 /** ref:指に合わせて動かす要素 */
-export function useSwipe(ref: RefObject<HTMLElement | null>, { canLeft, canRight, onLeft, onRight }: SwipeOptions): SwipeHandlers {
+export function useSwipe(ref: RefObject<HTMLElement | null>, { canLeft, canRight, onLeft, onRight, screen }: SwipeOptions): SwipeHandlers {
   const gesture = useRef<Gesture | null>(null)
   /** 戻る・送り出す動きの途中なら、その打ち切り方。動きの途中は新しいスワイプを受けない */
   const cancelSettle = useRef<(() => void) | null>(null)
@@ -80,14 +82,15 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, { canLeft, canRight
     return () => {
       element.removeEventListener('animationend', handleEnd)
     }
-  }, [ref])
+  }, [ref, screen])
 
-  // 画面を離れるときに、待っているタイマーを止める
+  // 画面を離れるとき、または画面が変わったとき(タブのスワイプの送り出しの途中で別のタブを押したなど)に、待っているタイマーを止める。
+  // 止めないと、保険のタイマーが古い移り先へ移してしまう(依頼 19-3 のレビュー)
   useEffect(
     () => () => {
       cancelSettle.current?.()
     },
-    [],
+    [screen],
   )
 
   function place(element: HTMLElement, x: number, mode: 'drag' | 'settle') {

@@ -80,6 +80,48 @@
 }
 
 /* 詳細:列の幅は本文(最大 660px)が決め、中央の領域の中で左右中央に寄せる(仕様 3 章) */
+/* トップ・ジャンルの一覧の左右スワイプ(K-082。スマホだけ App が付ける)。動き方は詳細の記事と同じ(ItemScreen.module.css、ADR-004) */
+.tabSwipe {
+  touch-action: pan-y pinch-zoom;
+}
+
+.tabSwipe[data-swipe] {
+  transform: translate3d(var(--swipe-x, 0), 0, 0);
+}
+
+.tabSwipe[data-swipe='settle'] {
+  transition: transform var(--duration) var(--ease);
+}
+
+.tabSwipe[data-swipe-enter='right'] {
+  animation: tab-enter-from-right var(--duration) var(--ease);
+}
+
+.tabSwipe[data-swipe-enter='left'] {
+  animation: tab-enter-from-left var(--duration) var(--ease);
+}
+
+@keyframes tab-enter-from-right {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes tab-enter-from-left {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabSwipe[data-swipe],
+  .tabSwipe[data-swipe-enter] {
+    transform: none;
+    transition: none;
+    animation: none;
+  }
+}
+
 .contentDetail > .mainColumn {
   max-width: none;
 }

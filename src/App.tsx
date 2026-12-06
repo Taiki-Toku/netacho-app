@@ -4,7 +4,7 @@ import { navigate, parseHash, screenKey, useRoute, type Route } from './app/rout
 import { AccountContext, type Account } from './app/session.ts'
 import { EmptyState } from './components/EmptyState.tsx'
 import { ErrorState } from './components/ErrorState.tsx'
-import { GenreTabs } from './components/GenreTabs.tsx'
+import { GenreTabs, neighborTabs } from './components/GenreTabs.tsx'
 import { LoadingState } from './components/LoadingState.tsx'
 import { MobileNav } from './components/MobileNav.tsx'
 import { PullIndicator } from './components/PullIndicator.tsx'
@@ -19,7 +19,9 @@ import { latestDate, vulnerabilities } from './data/queries.ts'
 import { supabaseData, type LoadedData } from './data/source.ts'
 import { createDefaultUserStore, UserStoreProvider, useUserState, type UserStore } from './data/userStore.ts'
 import { formatDateHeader, tokyoToday } from './lib/format.ts'
+import { useMediaQuery } from './lib/useMediaQuery.ts'
 import { useScrollMemory } from './lib/useScrollMemory.ts'
+import { useSwipe } from './lib/useSwipe.ts'
 import { ArchiveScreen } from './screens/ArchiveScreen.tsx'
 import { FeedScreen } from './screens/FeedScreen.tsx'
 import { GenreScreen } from './screens/GenreScreen.tsx'
@@ -117,6 +119,24 @@ function Shell() {
   // 引っぱって更新で指に付けて動かす枠(上のバー・ジャンルのタブ・本文)。下のメニュー・「先頭へ戻る」・トーストはこの外
   const pullRef = useRef<HTMLDivElement>(null)
 
+  // スマホでは、トップ・ジャンルの一覧を左右にスワイプして隣のタブへ移る(K-082)。
+  // 移り方はタブを押したときと同じ(URL が変わり、「戻る」で戻れる)。端のタブの外へは移らない
+  const mobile = useMediaQuery('(max-width: 767px)')
+  const neighbors = neighborTabs(route, genres)
+  const tabSwipe = mobile && state.status === 'ready' && (neighbors.prev !== null || neighbors.next !== null)
+  const tabSwipeRef = useRef<HTMLElement>(null)
+  const tabSwipeHandlers = useSwipe(tabSwipeRef, {
+    canLeft: neighbors.next !== null,
+    canRight: neighbors.prev !== null,
+    onLeft: () => {
+      if (neighbors.next !== null) navigate(neighbors.next)
+    },
+    onRight: () => {
+      if (neighbors.prev !== null) navigate(neighbors.prev)
+    },
+    screen: screenKey(route),
+  })
+
   return (
     <div className={styles.app}>
       <a className={styles.skip} href="#main">
@@ -140,7 +160,14 @@ function Shell() {
               <EmptyState title="表示できるニュースがありません" text="(許可ユーザーに登録されていない可能性があります)" spaced />
             ) : (
               <div className={hasRail(route) ? styles.contentGrid : route.name === 'item' ? styles.contentDetail : styles.contentSingle}>
-                <section className={styles.mainColumn}>{screenFor(route, state.data, state.loadedAt, !homeIntroPlayed)}</section>
+                <section
+                  key={tabSwipe ? screenKey(route) : undefined}
+                  ref={tabSwipeRef}
+                  className={tabSwipe ? `${styles.mainColumn} ${styles.tabSwipe}` : styles.mainColumn}
+                  {...(tabSwipe ? tabSwipeHandlers : {})}
+                >
+                  {screenFor(route, state.data, state.loadedAt, !homeIntroPlayed)}
+                </section>
                 {hasRail(route) ? <RightRail data={state.data} /> : null}
               </div>
             )}
