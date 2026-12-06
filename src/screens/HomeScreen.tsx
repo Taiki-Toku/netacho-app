@@ -8,7 +8,7 @@ import { SourceBadge } from '../components/SourceBadge.tsx'
 import { Thumb, useThumb } from '../components/Thumb.tsx'
 import { vulnName } from '../components/VulnCard.tsx'
 import { genreImageOf } from '../data/genreImages.ts'
-import { countBySeverity, genreLabelMap, genreLabelOf, itemsOnDate, latestDate, vulnerabilities } from '../data/queries.ts'
+import { countBySeverity, genreLabelMap, genreLabelOf, itemsOnDate, latestDate, latestVulnerability, vulnerabilities } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
 import { itemSourceName } from '../data/sourceName.ts'
 import type { FeedEntry, Item } from '../data/types.ts'
@@ -124,8 +124,8 @@ function Feature({ item, genreLabel, introClass }: FeatureProps) {
 /** 脆弱性ウォッチの帯1本:緊急の件数、いちばん新しい CVE と CVSS。0件でも帯は消さない */
 function VulnBand({ feed }: { feed: readonly FeedEntry[] }) {
   const vulns = vulnerabilities(feed)
-  const latest = vulns[0]
-  if (latest === undefined) {
+  const latest = latestVulnerability(feed)
+  if (latest === null) {
     return <EmptyState title="公式情報はまだありません" text="脆弱性ウォッチ:配信が届くと、Critical の件数と最新の CVE をここに出します。" band />
   }
   const critical = countBySeverity(vulns).critical
@@ -144,7 +144,8 @@ function VulnBand({ feed }: { feed: readonly FeedEntry[] }) {
           最新:{vulnName(latest)} {latest.product}
         </small>
       </span>
-      <span className={styles.bandScore}>
+      {/* 数字の色は深刻度の札と同じ(K-081、詳細設計 5.10)。深刻度が無いときは none */}
+      <span className={styles.bandScore} data-sev={latest.severity === '' ? 'none' : latest.severity}>
         <span className={styles.bandScoreLabel}>CVSS</span>
         {formatCvss(latest.cvss)}
       </span>

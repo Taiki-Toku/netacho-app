@@ -224,6 +224,30 @@ describe('トップ(今朝のネタ)', () => {
     expect(band).toHaveTextContent('8.1')
   })
 
+  it('TST-VULN-07 右の列と中央の帯は同じ1件(いちばん新しい)を出し、数字の色は深刻度に合わせる', async () => {
+    // いちばん新しい緊急(feed-007)を除く → 最新は重要の CVE-2026-90002(8.1)。深刻度がいちばん高い緊急(feed-009)は選ばない
+    await renderHome({ ...fullSample, feed: fullSample.feed.filter((entry) => entry.id !== 'feed-007') })
+    const rail = screen.getByRole('complementary', { name: '補助の情報' })
+    expect(within(rail).getByRole('link', { name: 'CVE-2026-90002' })).toHaveAttribute('href', '#/vuln/feed-008')
+    expect(within(rail).getByText('8.1').closest('[data-sev]')).toHaveAttribute('data-sev', 'high')
+    const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
+    expect(band).toHaveTextContent('最新:CVE-2026-90002')
+    expect(band.querySelector('[data-sev]')).toHaveTextContent('8.1')
+    expect(band.querySelector('[data-sev]')).toHaveAttribute('data-sev', 'high')
+  })
+
+  it('TST-VULN-08 深刻度が空の脆弱性は、右の列と帯の数字が none になる', async () => {
+    const latest = fullSample.feed.find((entry) => entry.id === 'feed-007')
+    if (latest === undefined) throw new Error('見本の脆弱性がありません')
+    const blank = { ...latest, severity: '' as const }
+    await renderHome({ ...fullSample, feed: fullSample.feed.map((entry) => (entry.id === latest.id ? blank : entry)) })
+    const rail = screen.getByRole('complementary', { name: '補助の情報' })
+    expect(within(rail).getByText('9.8').closest('[data-sev]')).toHaveAttribute('data-sev', 'none')
+    const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
+    expect(band.querySelector('[data-sev]')).toHaveTextContent('9.8')
+    expect(band.querySelector('[data-sev]')).toHaveAttribute('data-sev', 'none')
+  })
+
   it('脆弱性が0件のときも帯は消さず、「公式情報はまだありません」と出す', async () => {
     await renderHome({ ...fullSample, feed: [] })
     const empty = screen.getByText('公式情報はまだありません')

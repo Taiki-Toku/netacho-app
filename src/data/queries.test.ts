@@ -11,11 +11,11 @@ import {
   itemsInGenre,
   itemsOnDate,
   latestDate,
+  latestVulnerability,
   neighbors,
   savedItems,
   searchFeed,
   searchItems,
-  topVulnerability,
   vulnerabilities,
 } from './queries.ts'
 import { parseItems } from './parse.ts'
@@ -116,11 +116,12 @@ describe('queries', () => {
     expect(announcements(all.feed, 'eol').map((e) => e.id)).toEqual(['feed-002'])
   })
 
-  it('脆弱性は深刻度で絞れ、件数と、ウォッチに出す1件(いちばん高い深刻度の中でいちばん新しいもの)を返す', () => {
+  it('脆弱性は深刻度で絞れ、件数と、ウォッチに出す1件(いちばん新しいもの)を返す', () => {
     expect(vulnerabilities(all.feed, 'critical').map((e) => e.id)).toEqual(['feed-007', 'feed-009'])
     expect(countBySeverity(vulnerabilities(all.feed))).toEqual({ critical: 2, high: 1, medium: 1, low: 1, '': 0 })
-    expect(topVulnerability(all.feed)?.id).toBe('feed-007')
-    expect(topVulnerability([])).toBeNull()
+    expect(latestVulnerability(all.feed)?.id).toBe('feed-007')
+    expect(latestVulnerability(all.feed.filter((e) => e.id !== 'feed-007'))?.id).toBe('feed-008')
+    expect(latestVulnerability([])).toBeNull()
     expect(findFeedEntry(all.feed, 'feed-014')?.cve).toBe('CVE-2026-90005')
     expect(findFeedEntry(all.feed, 'nowhere')).toBeNull()
   })
