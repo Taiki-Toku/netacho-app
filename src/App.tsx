@@ -57,7 +57,7 @@ function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: bo
     case 'search':
       return <SearchScreen data={data} q={route.q} />
     case 'settings':
-      return <SettingsScreen data={data} loadedAt={loadedAt} />
+      return <SettingsScreen loadedAt={loadedAt} />
   }
 }
 

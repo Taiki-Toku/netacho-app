@@ -4,7 +4,6 @@ import { hrefFor } from '../app/router.ts'
 import { useAccount } from '../app/session.ts'
 import { BrandMark } from '../components/BrandMark.tsx'
 import { Icon } from '../components/Icon.tsx'
-import type { LoadedData } from '../data/source.ts'
 import { countUserData, useUserState, useUserStore } from '../data/userStore.ts'
 import { formatLoadedAt } from '../lib/format.ts'
 import pageStyles from '../components/page.module.css'
@@ -52,12 +51,11 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
 }
 
 interface SettingsScreenProps {
-  data: LoadedData
   /** ニュースの読み込みに成功した時刻 */
   loadedAt: Date
 }
 
-export function SettingsScreen({ data, loadedAt }: SettingsScreenProps) {
+export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
   const account = useAccount()
   const store = useUserStore()
   const counts = countUserData(useUserState())
@@ -99,7 +97,6 @@ export function SettingsScreen({ data, loadedAt }: SettingsScreenProps) {
             rows={[
               { label: '保存', value: `${counts.saved}件` },
               ...(counts.legacyFeedback > 0 ? [{ label: '前の版の評価・メモ', value: `${counts.legacyFeedback}件(画面では使っていません)` }] : []),
-              { label: 'ニュースの読み込み元', value: data.source === 'supabase' ? 'Supabase' : '見本' },
             ]}
           />
           <button type="button" className={styles.danger} onClick={clearDeviceData}>
