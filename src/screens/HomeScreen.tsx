@@ -9,6 +9,7 @@ import { Thumb, useThumb } from '../components/Thumb.tsx'
 import { vulnName } from '../components/VulnCard.tsx'
 import { genreImageOf } from '../data/genreImages.ts'
 import { FEED_DAYS } from '../data/backend.ts'
+import { formatNewCount } from '../data/feedSeen.ts'
 import { bandProduct, countBySeverity, genreLabelMap, genreLabelOf, itemsOnDate, latestDate, latestVulnerability, vulnerabilities } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
 import { itemSourceName } from '../data/sourceName.ts'
@@ -21,9 +22,11 @@ interface HomeScreenProps {
   data: LoadedData
   /** 登場アニメを付けるか(トップの最初の表示だけ true。App が決める) */
   intro: boolean
+  /** 脆弱性の新着の件数(詳細設計 5.12.3)。帯に「新着 N」を出す。0 なら出さない */
+  newVulnCount?: number
 }
 
-export function HomeScreen({ data, intro }: HomeScreenProps) {
+export function HomeScreen({ data, intro, newVulnCount = 0 }: HomeScreenProps) {
   const { items, genres, feed } = data
   const date = latestDate(items)
   const list = date === null ? [] : itemsOnDate(items, date)
@@ -55,7 +58,7 @@ export function HomeScreen({ data, intro }: HomeScreenProps) {
         )}
 
         <div className={step(2)}>
-          <VulnBand feed={feed} />
+          <VulnBand feed={feed} newCount={newVulnCount} />
         </div>
 
         {top !== undefined ? (
@@ -126,7 +129,7 @@ function Feature({ item, genreLabel, introClass }: FeatureProps) {
  * 脆弱性ウォッチの帯1本:1行目に Critical の件数(読む期間つき)、2行目に最新の CVE と CVSS と製品。0件でも帯は消さない。
  * CVSS は最新の1件の値なので、件数と離して大きく出さず、最新の行の中に置く(詳細設計 5.10.6)
  */
-function VulnBand({ feed }: { feed: readonly FeedEntry[] }) {
+function VulnBand({ feed, newCount }: { feed: readonly FeedEntry[]; newCount: number }) {
   const vulns = vulnerabilities(feed)
   const latest = latestVulnerability(feed)
   if (latest === null) {
@@ -140,11 +143,12 @@ function VulnBand({ feed }: { feed: readonly FeedEntry[] }) {
       className={styles.band}
       href={hrefFor({ name: 'vuln', severity: 'all' })}
       // 見た目の文字はつながって読まれるため、区切りを入れた名前を付ける(見える文字で始める)
-      aria-label={`脆弱性ウォッチ。直近${FEED_DAYS}日の Critical ${critical}件。最新:${vulnName(latest)}${product !== '' ? ` ${product}` : ''}、CVSS ${cvss}`}
+      aria-label={`脆弱性ウォッチ。${newCount > 0 ? `新着 ${formatNewCount(newCount)}件。` : ''}直近${FEED_DAYS}日の Critical ${critical}件。最新:${vulnName(latest)}${product !== '' ? ` ${product}` : ''}、CVSS ${cvss}`}
     >
       <span className={styles.bandBody}>
         <strong className={styles.bandTitle}>
           脆弱性ウォッチ
+          {newCount > 0 ? <span className={styles.bandNew}>新着 {formatNewCount(newCount)}</span> : null}
           <span className={styles.bandCount}>
             Critical {critical}件({FEED_DAYS}日)
           </span>

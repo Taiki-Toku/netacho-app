@@ -3,7 +3,7 @@ import { hrefFor, type SeverityFilter } from '../app/router.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { VulnCard } from '../components/VulnCard.tsx'
 import { SEVERITY_LABELS, SEVERITY_ORDER } from '../data/labels.ts'
-import { countBySeverity, vulnerabilities } from '../data/queries.ts'
+import { countBySeverity, isNewEntry, vulnerabilities } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
 import type { Severity } from '../data/types.ts'
 import pageStyles from '../components/page.module.css'
@@ -12,6 +12,8 @@ import styles from './VulnScreen.module.css'
 interface VulnScreenProps {
   data: LoadedData
   severity: SeverityFilter
+  /** この画面に入る前に見た時刻。これより後に入った脆弱性に「新着」の印を付ける。null なら付けない */
+  newSince?: string | null
 }
 
 const STAT_CLASS: Record<Exclude<Severity, ''>, { off: string | undefined; on: string | undefined }> = {
@@ -21,7 +23,7 @@ const STAT_CLASS: Record<Exclude<Severity, ''>, { off: string | undefined; on: s
   low: { off: styles.statLow, on: styles.statLowOn },
 }
 
-export function VulnScreen({ data, severity }: VulnScreenProps) {
+export function VulnScreen({ data, severity, newSince = null }: VulnScreenProps) {
   const all = vulnerabilities(data.feed)
   const counts = countBySeverity(all)
   const list = severity === 'all' ? all : vulnerabilities(data.feed, severity)
@@ -74,7 +76,7 @@ export function VulnScreen({ data, severity }: VulnScreenProps) {
         <ul className={styles.cards} aria-label="脆弱性の一覧">
           {list.map((entry) => (
             // リンクに今の絞りを付ける(詳細の前後と戻り先を、この絞りの中で決めるため)
-            <VulnCard key={entry.id} entry={entry} headingLevel={2} severity={severity} />
+            <VulnCard key={entry.id} entry={entry} headingLevel={2} severity={severity} isNew={isNewEntry(entry, newSince)} />
           ))}
         </ul>
       )}

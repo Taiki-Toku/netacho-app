@@ -69,6 +69,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 新着の件数(詳細設計 5.12.3)。番組のテロップの小さな札のように、文字で「新着」と出す(色だけに頼らない) */
+.fresh {
+  margin-left: auto;
+  font-size: var(--fs-12);
+  font-weight: var(--weight-bold);
+  color: var(--accent-strong);
+  letter-spacing: var(--ls-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.fresh + .count {
+  margin-left: var(--sp-2);
+}
+
 @media (max-width: 767px) {
   .sidebar {
     display: none;

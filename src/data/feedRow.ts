@@ -3,8 +3,9 @@
 import { parseFeed, parseFeedEntry } from './parse.ts'
 import type { FeedEntry } from './types.ts'
 
-/** 画面が使う列だけを取る。訳は見出しの訳と翻訳の状態だけ。summary・summary_ja は今の画面で使わないので読まない(詳細設計 5.3.1) */
-export const FEED_COLUMNS = 'id,kind,vendor,product,title,url,published_at,sort_at,severity,cvss,cve_ids,status,title_ja,translate_status'
+/** 画面が使う列だけを取る。説明文とその訳、最初に取った時刻も読む(詳細設計 5.12.1。5.3.1 の「読まない」を改めた) */
+export const FEED_COLUMNS =
+  'id,kind,vendor,product,title,url,published_at,sort_at,severity,cvss,cve_ids,status,title_ja,translate_status,summary,summary_ja,first_seen_at'
 
 /** PostgREST が numeric を文字列で返す場合に備えて、文字列は Number に直す(範囲の検査は parseFeedEntry)。空の文字列は値なし */
 function cvssValue(value: unknown): unknown {
@@ -37,6 +38,10 @@ function rowToJson(row: unknown): unknown {
     // 訳は翻訳が済んだ行(translate_status が done)のときだけ渡す。pending・failed などに残った title_ja は使わない。
     // 文字列か・空でないか・長さの検査は parseFeedEntry
     titleJa: r.translate_status === 'done' ? r.title_ja : undefined,
+    // 説明文は原文。訳は見出しの訳と同じく、翻訳が済んだ行だけ
+    summary: r.summary,
+    summaryJa: r.translate_status === 'done' ? r.summary_ja : undefined,
+    firstSeenAt: r.first_seen_at,
   }
 }
 

@@ -2,14 +2,25 @@
 // 見出しは https: の URL のときだけリンク(新しいタブ)。それ以外は文字のまま
 import { FEED_KIND_LABELS, PUBLISHED_UNKNOWN } from '../data/labels.ts'
 import { sourceInitial } from '../data/sourceName.ts'
-import type { FeedEntry } from '../data/types.ts'
+import type { FeedEntry, Item } from '../data/types.ts'
 import { formatJstDateTime } from '../lib/format.ts'
 import { httpsHref } from '../lib/safeUrl.ts'
+import { ExplainerLink } from './ExplainerLink.tsx'
+import { FeedSummary } from './FeedSummary.tsx'
+import { NewMark } from './NewMark.tsx'
 import { PlainPill } from './SeverityPill.tsx'
 import { TranslationLine } from './TranslationLine.tsx'
 import styles from './FeedRow.module.css'
 
-export function FeedRow({ entry }: { entry: FeedEntry }) {
+interface FeedRowProps {
+  entry: FeedEntry
+  /** 前に見た後に入った行なら true(「新着」の印。詳細設計 5.12.3) */
+  isNew?: boolean
+  /** この行を解説した翌朝のニュース。無ければリンクを出さない(詳細設計 5.12.2) */
+  explainer?: Item
+}
+
+export function FeedRow({ entry, isNew = false, explainer }: FeedRowProps) {
   const href = httpsHref(entry.url)
   const kindLabel = entry.status !== '' ? `${FEED_KIND_LABELS[entry.kind]} ${entry.status}` : FEED_KIND_LABELS[entry.kind]
   const title = entry.title !== '' ? entry.title : '(見出しなし)'
@@ -23,6 +34,7 @@ export function FeedRow({ entry }: { entry: FeedEntry }) {
       </div>
       <div className={styles.body}>
         <div className={styles.top}>
+          {isNew ? <NewMark /> : null}
           <strong>{entry.product}</strong>
           <PlainPill>{kindLabel}</PlainPill>
           <span className={styles.when}>{entry.publishedAt === '' ? PUBLISHED_UNKNOWN : formatJstDateTime(entry.publishedAt)}</span>
@@ -39,6 +51,9 @@ export function FeedRow({ entry }: { entry: FeedEntry }) {
         </p>
         {/* 訳はリンクの外(原文の段落の次)に置く。訳が無ければ何も出さない */}
         <TranslationLine original={entry.title} translation={entry.titleJa} />
+        {/* 説明文の先頭2行(訳があれば訳)と、翌朝の解説へのリンク。どちらも無ければ何も出さない */}
+        <FeedSummary entry={entry} variant="clamp" />
+        <ExplainerLink item={explainer} />
       </div>
     </li>
   )

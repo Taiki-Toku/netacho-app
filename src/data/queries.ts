@@ -211,3 +211,37 @@ export function searchFeed(entries: readonly FeedEntry[], query: string): FeedEn
   return entries.filter((entry) => matches([entry.product, entry.vendor, entry.title, entry.titleJa ?? '', entry.cve], query))
 }
 
+
+/**
+ * 公式フィードの id から、それを解説したニュース(items.related_feed_ids に入っている記事)を引く表(詳細設計 5.12.2)。
+ * 1つの id が複数の記事に入っているときは、配信日の新しい記事、同じ日なら番組の順番の早い記事を選ぶ。
+ * 読み込み済みのネタの中だけで探す(問い合わせを増やさない)
+ */
+export function explainerIndex(items: readonly Item[]): Map<string, Item> {
+  const index = new Map<string, Item>()
+  for (const item of items) {
+    for (const feedId of item.relatedFeedIds ?? []) {
+      const current = index.get(feedId)
+      if (current === undefined || item.date > current.date || (item.date === current.date && item.order < current.order)) {
+        index.set(feedId, item)
+      }
+    }
+  }
+  return index
+}
+
+/**
+ * 「新着」か:最初に取った時刻が、前に見た時刻より後なら新着(詳細設計 5.12.3)。
+ * 前に見た時刻が無い(初めて)・最初に取った時刻が無い(見本など)・読めない時刻は新着にしない
+ */
+export function isNewEntry(entry: FeedEntry, seenAt: string | null): boolean {
+  if (seenAt === null || entry.firstSeenAt === undefined) return false
+  const seen = Date.parse(seenAt)
+  const first = Date.parse(entry.firstSeenAt)
+  return !Number.isNaN(seen) && !Number.isNaN(first) && first > seen
+}
+
+/** 新着の件数 */
+export function countNew(entries: readonly FeedEntry[], seenAt: string | null): number {
+  return entries.filter((entry) => isNewEntry(entry, seenAt)).length
+}

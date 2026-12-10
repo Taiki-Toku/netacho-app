@@ -88,7 +88,7 @@ describe('feed_entries の行の変換', () => {
     expect(rowsToFeed({ id: 'x' })).toEqual([])
   })
 
-  it('TST-TRUI-02 読む列は決まった 14 列だけ(訳は title_ja と translate_status だけ。summary・summary_ja は読まない)', () => {
+  it('TST-TRUI-02・TST-FX-01 読む列は決まった 17 列だけ(説明文とその訳、最初に取った時刻を足した。詳細設計 5.12.1)', () => {
     expect(FEED_COLUMNS.split(',')).toEqual([
       'id',
       'kind',
@@ -104,8 +104,10 @@ describe('feed_entries の行の変換', () => {
       'status',
       'title_ja',
       'translate_status',
+      'summary',
+      'summary_ja',
+      'first_seen_at',
     ])
-    expect(FEED_COLUMNS).not.toContain('summary')
   })
 })
 
@@ -130,5 +132,33 @@ describe('feed_entries の行の訳(詳細設計 5.3.1)', () => {
     }
     // ちょうど 1,000 字は入る
     expect(rowToFeedEntry({ ...vulnRow, title_ja: 'あ'.repeat(1000), translate_status: 'done' })?.titleJa).toHaveLength(1000)
+  })
+})
+
+describe('feed_entries の説明文と最初に取った時刻(詳細設計 5.12.1)', () => {
+  it('TST-FX-01 summary は原文、summary_ja は done のときだけ、first_seen_at は読める日時だけ入る', () => {
+    const entry = rowToFeedEntry({
+      ...vulnRow,
+      summary: '架空の説明の原文',
+      summary_ja: '架空の説明の訳',
+      translate_status: 'done',
+      first_seen_at: '2026-12-10T01:00:00+00:00',
+    })
+    expect(entry?.summary).toBe('架空の説明の原文')
+    expect(entry?.summaryJa).toBe('架空の説明の訳')
+    expect(entry?.firstSeenAt).toBe('2026-12-10T01:00:00+00:00')
+  })
+
+  it('TST-FX-01 pending の訳・空・上限を超える・文字列でない値・読めない時刻は項目を作らない(行は捨てない)', () => {
+    const pending = rowToFeedEntry({ ...vulnRow, summary: '  ', summary_ja: '架空の訳', translate_status: 'pending', first_seen_at: 'yesterday' })
+    expect(pending).not.toBeNull()
+    expect(pending).not.toHaveProperty('summary')
+    expect(pending).not.toHaveProperty('summaryJa')
+    expect(pending).not.toHaveProperty('firstSeenAt')
+    const tooLong = rowToFeedEntry({ ...vulnRow, summary: 'あ'.repeat(2001), summary_ja: 42, translate_status: 'done', first_seen_at: null })
+    expect(tooLong).not.toHaveProperty('summary')
+    expect(tooLong).not.toHaveProperty('summaryJa')
+    expect(tooLong).not.toHaveProperty('firstSeenAt')
+    expect(rowToFeedEntry({ ...vulnRow, summary: 'あ'.repeat(2000) })?.summary).toHaveLength(2000)
   })
 })

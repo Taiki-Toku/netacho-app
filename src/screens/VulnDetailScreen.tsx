@@ -1,17 +1,19 @@
 // 脆弱性の個別の画面:CVE 番号、深刻度、CVSS、概要、対象の製品、ベンダー、公開日、修正の状況、情報源、前後の脆弱性。
 // 前後は脆弱性の一覧の順(新しい順)で、一覧で深刻度を絞っていたときはその絞りの中(URL の ?sev=。詳細設計 5.6.2)。
 // 移り方はニュースの詳細と同じ:左右のスワイプ(useSwipe)と、下の「前の脆弱性/次の脆弱性」のリンク
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { hrefFor, navigate, type Route, type SeverityFilter } from '../app/router.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
+import { ExplainerLink } from '../components/ExplainerLink.tsx'
+import { FeedSummary } from '../components/FeedSummary.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { SeverityPill } from '../components/SeverityPill.tsx'
 import { TranslationLine } from '../components/TranslationLine.tsx'
 import { vulnName } from '../components/VulnCard.tsx'
 import { PUBLISHED_UNKNOWN } from '../data/labels.ts'
-import { findFeedEntry, vulnNeighbors, type VulnNeighbors } from '../data/queries.ts'
+import { explainerIndex, findFeedEntry, vulnNeighbors, type VulnNeighbors } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
-import type { FeedEntry } from '../data/types.ts'
+import type { FeedEntry, Item } from '../data/types.ts'
 import { formatCvss, formatJstDate } from '../lib/format.ts'
 import { hostOf, httpsHref } from '../lib/safeUrl.ts'
 import { useSwipe } from '../lib/useSwipe.ts'
@@ -31,6 +33,8 @@ export function VulnDetailScreen({ data, id, severity }: VulnDetailScreenProps) 
   const backHref = hrefFor({ name: 'vuln', severity })
   // 脆弱性でない id・絞りに入らない id は、前後を作らず「見つからない」
   const nav = entry?.kind === 'vuln' ? vulnNeighbors(data.feed, entry.id, severity) : null
+  // 解説の記事は、読み込み済みのネタから引く(詳細設計 5.12.2)
+  const explainers = useMemo(() => explainerIndex(data.items), [data.items])
 
   if (entry === null || nav === null) {
     return (
@@ -47,7 +51,7 @@ export function VulnDetailScreen({ data, id, severity }: VulnDetailScreenProps) 
     )
   }
 
-  return <VulnView key={entry.id} entry={entry} nav={nav} severity={severity} backHref={backHref} />
+  return <VulnView key={entry.id} entry={entry} nav={nav} severity={severity} backHref={backHref} explainer={explainers.get(entry.id)} />
 }
 
 interface VulnViewProps {
@@ -55,9 +59,11 @@ interface VulnViewProps {
   nav: VulnNeighbors
   severity: SeverityFilter
   backHref: string
+  /** この脆弱性を解説した翌朝のニュース。無ければ「まだ無い」の文を出す */
+  explainer: Item | undefined
 }
 
-function VulnView({ entry, nav, severity, backHref }: VulnViewProps) {
+function VulnView({ entry, nav, severity, backHref, explainer }: VulnViewProps) {
   // 前後のリンク・スワイプの移り先にも同じ絞りを付ける(移っても同じ絞りの中で進む)
   const routeOf = (target: FeedEntry): Route => ({ name: 'vuln-detail', id: target.id, severity })
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -109,6 +115,18 @@ function VulnView({ entry, nav, severity, backHref }: VulnViewProps) {
         </p>
         {/* 識別情報(CVE 番号・深刻度)の後、原文の直下に訳を1行で(design_spec v3.9 の 4-4)。訳が無ければ何も出さない */}
         <TranslationLine original={entry.title} translation={entry.titleJa} />
+        {/* 説明文(訳があれば訳、無ければ原文。詳細設計 5.12.1)と、翌朝の解説へのリンク(5.12.2) */}
+        <section className={styles.explain} aria-labelledby="vuln-detail-explain">
+          <h2 id="vuln-detail-explain" className={styles.explainHeading}>
+            説明
+          </h2>
+          {entry.summaryJa !== undefined || entry.summary !== undefined ? (
+            <FeedSummary entry={entry} variant="full" />
+          ) : (
+            <p className={styles.explainNone}>情報源に説明がありません。</p>
+          )}
+          <ExplainerLink item={explainer} fallback="解説の記事はまだありません。翌朝のニュースで取り上げます。" />
+        </section>
         <dl className={styles.fields}>
           {fields
             .filter((field) => field.value !== '')

@@ -134,6 +134,17 @@
   color: var(--sev-critical);
 }
 
+/* 新着の件数(詳細設計 5.12.3)。番組の小さな札(背景を塗った四角に太字)で、Critical の件数と色で区別する */
+.bandNew {
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-12);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--ls-label);
+}
+
 .bandText {
   display: flex;
   flex-wrap: wrap;
