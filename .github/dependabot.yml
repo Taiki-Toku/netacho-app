@@ -9,9 +9,3 @@ updates:
     directory: /
     schedule:
       interval: weekly
-  # 同期(sync/)の Python の依存。requirements.in から pip-compile でハッシュつきの requirements.txt を作り直す(一般公開に向けた点検 B・V15.2.1)
-  - package-ecosystem: pip
-    directory: /sync
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
