@@ -1,6 +1,6 @@
 // 設定(仕様 4 章の 8):アカウント(ログアウト)、この端末のデータ(保存の件数、残っていれば前の版の評価・メモの件数、削除)、このアプリについて(版と最後に読み込んだ時刻)
-import { useState, type ReactNode } from 'react'
-import { hrefFor } from '../app/router.ts'
+import { useState, type MouseEvent, type ReactNode } from 'react'
+import { hrefFor, settingsOrigin } from '../app/router.ts'
 import { useAccount } from '../app/session.ts'
 import { BrandMark } from '../components/BrandMark.tsx'
 import { Icon } from '../components/Icon.tsx'
@@ -70,9 +70,22 @@ export function SettingsScreen({ data, loadedAt }: SettingsScreenProps) {
     setNotice('この端末のデータを削除しました')
   }
 
+  // 「戻る」は、設定を開く前に見ていた画面へ(ジャンルのタブ・絞り込み・開いていた詳細は URL に入っている)。
+  // 前の画面が分かるときは履歴を1つ戻る(ブラウザーの戻ると同じ。履歴に積まないので、その後の「戻る」も自然に続く。
+  // 一覧と詳細の読んでいた位置は useScrollMemory が戻す)。分からないとき(設定を直接開いた)はトップへ
+  const origin = settingsOrigin()
+  const backHref = hrefFor(origin ?? { name: 'home' })
+
+  function goBack(event: MouseEvent<HTMLAnchorElement>) {
+    // 新しいタブで開く操作(修飾キー・中ボタン)は、ふつうのリンクのまま
+    if (origin === null || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    window.history.back()
+  }
+
   return (
     <section aria-labelledby="settings-title">
-      <a className={styles.back} href={hrefFor({ name: 'home' })}>
+      <a className={styles.back} href={backHref} onClick={goBack}>
         <Icon name="back" />
         戻る
       </a>

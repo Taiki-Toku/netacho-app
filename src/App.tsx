@@ -63,7 +63,7 @@ function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: bo
 
 /**
  * 戻ったときに前の位置へ戻す一覧の画面(詳細設計 5.7.3):トップ・ジャンル・保存・バックナンバー・さがす・公式情報・脆弱性の一覧。
- * 詳細(ニュース・脆弱性)と設定は入れない(いつも先頭)
+ * 詳細(ニュース・脆弱性)と設定は入れない(いつも先頭。詳細は、設定へ移る・設定から戻るときだけ keepsPosition で位置を保つ)
  */
 function isListHash(hash: string): boolean {
   switch (parseHash(hash).name) {
@@ -80,6 +80,14 @@ function isListHash(hash: string): boolean {
     case 'settings':
       return false
   }
+}
+
+/**
+ * 位置を覚える・戻す画面か。hash はその画面、other は相手の画面(離れるときは移る先、来たときは来る前の画面)。
+ * 一覧はいつも。詳細も、設定へ移る・設定から戻るときだけは位置を保つ(設定を見て戻ったら、読んでいた所から続ける)
+ */
+function keepsPosition(hash: string, other: string): boolean {
+  return isListHash(hash) || parseHash(other).name === 'settings'
 }
 
 /** 右の列を出す画面(詳細と脆弱性の一覧では出さない) */
@@ -113,8 +121,8 @@ function Shell() {
     if (shownScreen === 'home' && data !== null) setHomeIntroPlayed(true)
   }
 
-  // 画面の種類が変わったら、一覧なら前にいた位置へ、それ以外は先頭へ(絞り込みを変えただけのときは動かさない。詳細設計 5.7.3)
-  useScrollMemory({ screenKey: screenKey(route), ready: data !== null, isList: isListHash })
+  // 画面の種類が変わったら、一覧(と設定から戻った画面)なら前にいた位置へ、それ以外は先頭へ(絞り込みを変えただけのときは動かさない。詳細設計 5.7.3)
+  useScrollMemory({ screenKey: screenKey(route), ready: data !== null, keepsPosition })
 
   // 引っぱって更新で指に付けて動かす枠(上のバー・ジャンルのタブ・本文)。下のメニュー・「先頭へ戻る」・トーストはこの外
   const pullRef = useRef<HTMLDivElement>(null)
