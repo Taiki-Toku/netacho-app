@@ -99,8 +99,9 @@ describe('新着の印(詳細設計 5.12.3)', () => {
     renderWithSeen('#/home', data, { feed: SEEN_AT, vuln: SEEN_AT })
     const band = await screen.findByRole('link', { name: /脆弱性ウォッチ。新着 1件。/ })
     expect(band).toHaveTextContent('新着 1')
-    const side = screen.getAllByRole('link', { name: /脆弱性/ }).find((link) => link.textContent?.includes('新着 1'))
-    expect(side).toBeDefined()
+    const official = screen.getByRole('navigation', { name: 'OFFICIAL' })
+    const side = within(official).getByRole('link', { name: /脆弱性/ })
+    expect(within(side).getByText('新着').parentElement).toHaveTextContent(/^新着1$/)
 
     window.location.hash = '#/vuln'
     await waitForHeading(/脆弱性/)

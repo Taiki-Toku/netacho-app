@@ -94,7 +94,7 @@ export interface FeedEntry {
    * 外から来た信用しないデータ。表示は React の標準の描画だけで、リンクにしない
    */
   summary?: string
-  /** 説明文の機械翻訳(先頭 400 字の訳)。翻訳が済んだ行で、空でないときだけ持つ。扱いは titleJa と同じ */
+  /** 説明文の機械翻訳(先頭 400 字の訳。4,000 字まで)。翻訳が済んだ行で、空でないときだけ持つ。扱いは titleJa と同じ */
   summaryJa?: string
   /** 最初に取った時刻(ISO 8601。first_seen_at)。「新着」の判定に使う(詳細設計 5.12.3)。見本・local-data には無い */
   firstSeenAt?: string

@@ -87,7 +87,7 @@ python -m nodal_sync watch --config <config/sync.json> --data-dir <ai-netacho �
 公式の障害・脆弱性のフィードを取り、解析・検査して `feed_entries` に原文を入れ、そのあと英語の行を機械翻訳する(依頼文は [`docs/requests/12-1_feed-fetch.md`](../docs/requests/12-1_feed-fetch.md)、翻訳は [`docs/requests/12-4_feed-translate.md`](../docs/requests/12-4_feed-translate.md))。翌朝のニュースへの受け渡し(feed-digest)は下の節。
 
 ```sh
-python -m nodal_sync feed --config <config/feed_sources.json> --ca <CA 証明書> [--dry-run] [--no-translate]
+python -m nodal_sync feed --config <config/feed_sources.json> --ca <CA 証明書> [--dry-run] [--no-translate] [--no-notify]
 ```
 
 - DB には専用ロール `netacho_feed`(環境変数 `FEED_DB_URL`。表示しない)でつなぐ。`--dry-run` は取得・解析・filter までで、DB に接続しない
@@ -97,6 +97,16 @@ python -m nodal_sync feed --config <config/feed_sources.json> --ca <CA 証明書
 - 終了コード:0=全部成功か、続けての失敗が 3 回未満/1=続けて 3 回失敗した取得先がある・全部失敗した(dry-run は1回の失敗でも 1)/2=止まった(設定・Expat の版・DB の接続・書き込みの失敗。何も書いていない)
 - 要約に出すのは取得先の id・件数・決まりの番号(`E-FEED-CONFIG-*`・`E-FEED-EXPAT`・`E-FEED-DB-URL`・`E-HTTP-*`・`E-PARSE-*`・`E-ITEM-*`)だけ。記事の title・URL・本文は出さない
 - 試験の名前に `TST-FEED-xx` を入れてある(`grep -rn TST-FEED- tests`)。見本のフィードは `tests/data/feed/`(架空の値だけ)
+
+### 重要な速報のメール(notify.py。詳細設計 3.16)
+
+- 保存と訳の後に、この回で新しく入った行と、この回で KEV により exploited が立った行だけを見る(既にあった行の更新は見ない。送れなかった回の分は送り直さない)
+- 条件は設定の `notify`(`cvss_min`・`outage_words`)。vuln は KEV か cvss が cvss_min 以上、outage は復旧済みでなく題か説明に語のどれかを含む。`notify` が無ければ送らない
+- 環境変数 `RESEND_NOTIFY_KEY`・`NOTIFY_TO`・`NOTIFY_FROM`(表示しない)の3つがあるときだけ送る。どれかが無い・空なら「通知なし(設定なし)」
+- 1回の起動で多くて1通。本文はテキストだけで、1件ごとに種類・題(訳があれば訳)・NODAL の中の URL。元の記事の URL は載せない。10 件より多ければ「ほか N 件」
+- 宛先は `api.resend.com` の `POST /emails` だけ(TLS は標準の検証。転送は辿らない。10 秒・送り直しなし)
+- `--dry-run` では DB を読まずに送らない。`--no-notify` では当たる行を数えるだけで送らない
+- 送れなかったときは要約に `E-NOTIFY`(HTTP の状態だけ)を出し、終了コードは変えない
 
 ### 翻訳(feedtranslate.py。詳細設計 3.13)
 

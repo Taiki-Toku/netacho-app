@@ -160,5 +160,8 @@ describe('feed_entries の説明文と最初に取った時刻(詳細設計 5.12
     expect(tooLong).not.toHaveProperty('summaryJa')
     expect(tooLong).not.toHaveProperty('firstSeenAt')
     expect(rowToFeedEntry({ ...vulnRow, summary: 'あ'.repeat(2000) })?.summary).toHaveLength(2000)
+    const longJa = rowToFeedEntry({ ...vulnRow, summary_ja: 'あ'.repeat(4000), translate_status: 'done' })
+    expect(longJa?.summaryJa).toHaveLength(4000)
+    expect(rowToFeedEntry({ ...vulnRow, summary_ja: 'あ'.repeat(4001), translate_status: 'done' })).not.toHaveProperty('summaryJa')
   })
 })

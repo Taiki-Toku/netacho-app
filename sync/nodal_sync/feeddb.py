@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import psycopg
@@ -129,6 +129,9 @@ class WriteStats:
     merged: int = 0
     unchanged: int = 0
     failures: int = 0  # 書いた後の consecutive_failures
+    # 重要な速報のメールの候補(詳細設計 3.16.1):この回で新しく入った行と、この回で exploited が立った行の id。
+    # 数の比べ(試験)には入れない
+    notify_ids: list[str] = field(default_factory=list, compare=False)
 
 
 def build_feed_conninfo(url: str, ca_path: str | None) -> str:
@@ -161,8 +164,9 @@ def read_states(conn: psycopg.Connection[Any]) -> dict[str, tuple[str | None, st
     return {r[0]: (r[1], r[2]) for r in rows}
 
 
-def _merge(conn: psycopg.Connection[Any], o: SourceOutcome, e: Entry) -> str | None:
-    """同じ CVE の行があれば、新しい行を作らずに最も古い行へまとめる。'merged'・'unchanged'、無ければ None。"""
+def _merge(conn: psycopg.Connection[Any], o: SourceOutcome, e: Entry, notify: list[str]) -> str | None:
+    """同じ CVE の行があれば、新しい行を作らずに最も古い行へまとめる。'merged'・'unchanged'、無ければ None。
+    KEV で exploited が false から true になった行の id は notify に足す(詳細設計 3.16.1)。"""
     row = conn.execute(SELECT_MERGE_TARGET, (e.cve_ids,)).fetchone()
     if row is None:
         return None
@@ -175,6 +179,8 @@ def _merge(conn: psycopg.Connection[Any], o: SourceOutcome, e: Entry) -> str | N
         if exploited and new_cves == list(cves):
             return "unchanged"
         conn.execute(MERGE_KEV, (new_cves, target_id))
+        if not exploited:
+            notify.append(target_id)
         return "merged"
     if fmt == "rss1":
         # JVN の severity・cvss を優先する(JVN に値が無ければ元の値のまま)
@@ -187,8 +193,12 @@ def _merge(conn: psycopg.Connection[Any], o: SourceOutcome, e: Entry) -> str | N
     return "unchanged"
 
 
-def _write_entry(conn: psycopg.Connection[Any], o: SourceOutcome, e: Entry) -> str:
-    """1件を書く。'inserted'・'updated'・'merged'・'unchanged' のどれかを返す。"""
+def _write_entry(conn: psycopg.Connection[Any], o: SourceOutcome, e: Entry,
+                 notify: list[str] | None = None) -> str:
+    """1件を書く。'inserted'・'updated'・'merged'・'unchanged' のどれかを返す。
+    新しく入れた行と、KEV で exploited が立った行の id を notify に足す(既にあった行の更新は足さない)。"""
+    if notify is None:
+        notify = []
     cur = conn.execute(SELECT_BY_ID, (e.id,)).fetchone()
     if cur is not None:
         new = (e.title, e.summary, e.url, e.published_at, e.status)
@@ -200,7 +210,7 @@ def _write_entry(conn: psycopg.Connection[Any], o: SourceOutcome, e: Entry) -> s
             conn.execute(RESET_TRANSLATION, (e.id,))
         return "updated"
     if o.source.kind == "vuln" and e.cve_ids:
-        merged = _merge(conn, o, e)
+        merged = _merge(conn, o, e, notify)
         if merged is not None:
             return merged
     conn.execute(INSERT_ENTRY, {
@@ -211,6 +221,7 @@ def _write_entry(conn: psycopg.Connection[Any], o: SourceOutcome, e: Entry) -> s
         "cve_ids": e.cve_ids, "severity": e.severity, "cvss": e.cvss,
         "exploited": e.exploited, "status": e.status,
     })
+    notify.append(e.id)
     return "inserted"
 
 
@@ -227,7 +238,7 @@ def write_all(conn: psycopg.Connection[Any], outcomes: list[SourceOutcome]) -> t
                 st = WriteStats()
                 if o.ok:
                     for e in o.entries:
-                        r = _write_entry(conn, o, e)
+                        r = _write_entry(conn, o, e, st.notify_ids)
                         setattr(st, r, getattr(st, r) + 1)
                     row = conn.execute(STATE_SUCCESS, {
                         "source_id": o.source.id, "etag": o.etag, "last_modified": o.last_modified,
@@ -303,3 +314,35 @@ def record_failures(conn: psycopg.Connection[Any], ids: list[str], max_attempts:
     except psycopg.Error:
         raise DbError("E-DB-WRITE") from None
     return sum(1 for r in rows if r[0] == "failed")
+
+
+# 重要な速報のメールに使う列だけ(詳細設計 3.16)。訳は翻訳が済んだ行のときだけ使う
+SELECT_NOTIFY_ROWS = sql.SQL(
+    "select id, kind, title, title_ja, translate_status, cvss, exploited, status, summary "
+    "from public.feed_entries where id = any(%s::text[])")
+
+
+@dataclass
+class NotifyRow:
+    id: str
+    kind: str
+    title: str
+    title_ja: str | None
+    translate_status: str
+    cvss: Any  # Decimal または None
+    exploited: bool
+    status: str | None
+    summary: str | None
+
+
+def read_notify_rows(conn: psycopg.Connection[Any], ids: list[str]) -> list[NotifyRow]:
+    """メールの候補の行を読む(読むだけ)。"""
+    if not ids:
+        return []
+    try:
+        with conn.transaction():
+            conn.execute("set local statement_timeout = '30s'")
+            rows = conn.execute(SELECT_NOTIFY_ROWS, (ids,)).fetchall()
+    except psycopg.Error:
+        raise DbError("E-DB-READ") from None
+    return [NotifyRow(*r) for r in rows]

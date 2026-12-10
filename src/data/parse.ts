@@ -56,13 +56,15 @@ function asTitleJa(value: unknown): string | undefined {
 /** 公式フィードの id の形(feed_entries.id と items.related_feed_ids の検査と同じ。0002_feed_and_items.sql) */
 const FEED_ID_PATTERN = /^[0-9a-f]{32}$/
 
-/** 説明文と、その訳の長さの上限(字。詳細設計 5.12.1。取得の側の上限 MAX_SUMMARY と同じ) */
+/** 説明文の長さの上限(字。詳細設計 5.12.1。取得の側の MAX_SUMMARY と同じ) */
 export const SUMMARY_MAX = 2000
+/** 説明文の訳の長さの上限(字。翻訳の側で summary_ja を切る長さと同じ) */
+export const SUMMARY_JA_MAX = 4000
 
 /** 説明文・説明文の訳。空白だけでない文字列で、上限の字数以内のものだけ。それ以外は undefined(項目を作らない) */
-function asSummary(value: unknown): string | undefined {
+function asSummary(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string' || value.trim() === '') return undefined
-  return Array.from(value).length <= SUMMARY_MAX ? value : undefined
+  return Array.from(value).length <= max ? value : undefined
 }
 
 /** 最初に取った時刻。読める日時の文字列だけ。それ以外は undefined(新着に数えない) */
@@ -164,8 +166,8 @@ export function parseFeedEntry(value: unknown): FeedEntry | null {
   if (publishedAt !== '' && Number.isNaN(Date.parse(publishedAt))) return null
   const isVuln = kind === 'vuln'
   const titleJa = asTitleJa(value.titleJa)
-  const summary = asSummary(value.summary)
-  const summaryJa = asSummary(value.summaryJa)
+  const summary = asSummary(value.summary, SUMMARY_MAX)
+  const summaryJa = asSummary(value.summaryJa, SUMMARY_JA_MAX)
   const firstSeenAt = asFirstSeenAt(value.firstSeenAt)
   return {
     id,

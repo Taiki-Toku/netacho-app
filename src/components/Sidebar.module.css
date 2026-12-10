@@ -69,13 +69,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 新着の件数(詳細設計 5.12.3)。番組のテロップの小さな札のように、文字で「新着」と出す(色だけに頼らない) */
+/* 新着の件数(詳細設計 5.12.3)。スマホの下のメニューと同じ小さな札。読み上げには「新着」を添える */
 .fresh {
+  flex: none;
   margin-left: auto;
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: var(--fs-12);
   font-weight: var(--weight-bold);
-  color: var(--accent-strong);
-  letter-spacing: var(--ls-label);
+  line-height: var(--lh-tight);
   font-variant-numeric: tabular-nums;
 }
 

@@ -49,7 +49,13 @@ function NavLink({ route, target, label, icon, count, fresh }: NavLinkProps) {
     <a className={current ? styles.linkOn : styles.link} href={hrefFor(target)} aria-current={current ? 'page' : undefined}>
       {icon !== undefined ? <Icon name={icon} /> : null}
       {label}
-      {fresh !== undefined && fresh > 0 ? <span className={styles.fresh}>新着 {formatNewCount(fresh)}</span> : null}
+      {/* 新着の件数は小さな札(スマホの下のメニューと同じ)。読み上げには「新着」を添える */}
+      {fresh !== undefined && fresh > 0 ? (
+        <span className={styles.fresh}>
+          <span className="visually-hidden">新着</span>
+          {formatNewCount(fresh)}
+        </span>
+      ) : null}
       {count !== undefined ? <span className={styles.count}>{count}</span> : null}
     </a>
   )

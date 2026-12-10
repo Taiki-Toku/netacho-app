@@ -29,8 +29,11 @@ export function VulnCard({ entry, headingLevel = 3, severity = 'all', isNew = fa
   return (
     <li className={styles.card}>
       <div className={styles.top}>
-        {isNew ? <NewMark /> : null}
-        <SeverityPill severity={entry.severity} />
+        {/* 新着の札は深刻度の札と1組にして左に寄せる(公開日は右のまま) */}
+        <span className={styles.marks}>
+          {isNew ? <NewMark /> : null}
+          <SeverityPill severity={entry.severity} />
+        </span>
         {/* 公開日が分からないときは「公開 」を付けずに「公開日不明」だけ */}
         <span>{entry.publishedAt === '' ? PUBLISHED_UNKNOWN : `公開 ${formatJstDate(entry.publishedAt)}`}</span>
       </div>
