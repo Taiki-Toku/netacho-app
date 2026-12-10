@@ -1,6 +1,6 @@
 // 戻ったら元の位置へ(詳細設計 5.7.3)。
-// - 一覧の画面を離れるとき(hashchange)に、離れた URL のハッシュ全体ごとに、離れる直前の scrollY を覚える(メモリだけ。最大 50 件、古いものから捨てる)
-// - 画面の種類(screenKey)が変わったら、描画の後に、一覧なら覚えた位置へ、覚えていない・一覧でない(詳細・設定)なら先頭へ移す。
+// - 位置を持つ画面(keepsPosition。一覧と、設定へ移る前の画面)を離れるとき(hashchange)に、離れた URL のハッシュ全体ごとに、離れる直前の scrollY を覚える(メモリだけ。最大 50 件、古いものから捨てる)
+// - 画面の種類(screenKey)が変わったら、描画の後に、位置を持つ画面(一覧と、設定から戻った画面)なら覚えた位置へ、覚えていない・それ以外(詳細へ進んだ・設定)なら先頭へ移す。
 //   絞り込みの変更(screenKey が変わらない。replaceRoute もここに入る)では動かさない
 // - データの読み込み中は移さず、読めた後に移す。ページが短くなっていたら、ブラウザーが届く所まで(scrollTo は端で止まる)
 // - history.scrollRestoration = 'manual'(ブラウザーの自動の戻しと二重にしない)
@@ -48,19 +48,24 @@ interface ScrollMemoryOptions {
   screenKey: string
   /** データを読めているか。読めるまでは移さない */
   ready: boolean
-  /** そのハッシュが一覧の画面か(一覧だけ位置を覚え、戻す) */
-  isList: (hash: string) => boolean
+  /**
+   * その画面の位置を覚える・戻すか。hash はその画面、other は相手の画面
+   * (離れるときは移る先、来たときは来る前の画面。最初の表示では '')
+   */
+  keepsPosition: (hash: string, other: string) => boolean
 }
 
-export function useScrollMemory({ screenKey, ready, isList }: ScrollMemoryOptions) {
+export function useScrollMemory({ screenKey, ready, keepsPosition }: ScrollMemoryOptions) {
   // 画面(App)ごとに1つ。作り直さない
   const [memory] = useState(() => new ScrollMemory())
   // 最後に位置を移した画面の鍵(同じ画面で読み込みをやり直したときに、もう一度移さない)
   const applied = useRef<string | null>(null)
-  const isListRef = useRef(isList)
+  const keepsPositionRef = useRef(keepsPosition)
   useEffect(() => {
-    isListRef.current = isList
-  }, [isList])
+    keepsPositionRef.current = keepsPosition
+  }, [keepsPosition])
+  // 今の画面に来る前の画面のハッシュ(最後の hashchange の oldURL)
+  const cameFrom = useRef('')
 
   useEffect(() => {
     if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'
@@ -73,7 +78,8 @@ export function useScrollMemory({ screenKey, ready, isList }: ScrollMemoryOption
     }
     function handleHashChange(event: HashChangeEvent) {
       const hash = hashOf(event.oldURL)
-      if (isListRef.current(hash)) memory.remember(hash, lastY)
+      cameFrom.current = hash
+      if (keepsPositionRef.current(hash, hashOf(event.newURL))) memory.remember(hash, lastY)
     }
     window.addEventListener('scroll', handleScroll, { passive: true })
     // capture:同じ window に付いたルーターの処理より先に受ける
@@ -88,7 +94,7 @@ export function useScrollMemory({ screenKey, ready, isList }: ScrollMemoryOption
     if (!ready || applied.current === screenKey) return
     applied.current = screenKey
     const hash = window.location.hash
-    const y = isListRef.current(hash) ? (memory.recall(hash) ?? 0) : 0
+    const y = keepsPositionRef.current(hash, cameFrom.current) ? (memory.recall(hash) ?? 0) : 0
     window.scrollTo(0, y)
   }, [memory, screenKey, ready])
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App.tsx'
 import { follow, goHistory, renderApp, waitForHeading } from './test/renderApp.tsx'
@@ -336,6 +336,87 @@ describe('戻ったら元の位置へ(依頼 15-1、詳細設計 5.7.3)', () => 
     await screen.findByRole('link', { name: 'リリース', current: true })
     expect(scrollCalls()).not.toHaveBeenCalled()
     atY(0)
+    window.location.hash = ''
+  })
+
+  /** 設定の「戻る」を押し、履歴の移動(hashchange)が届くまで待つ */
+  function clickSettingsBack(): Promise<void> {
+    const back = screen.getByRole('link', { name: '戻る' })
+    return new Promise((resolve) => {
+      window.addEventListener('hashchange', () => resolve(), { once: true })
+      fireEvent.click(back)
+    })
+  }
+
+  it('TST-BACK-02 設定の「戻る」は、開く前のジャンル・絞り込みへ、読んでいた位置で戻る(履歴を1つ戻る)', async () => {
+    renderApp('#/genre/product?kind=release', sample)
+    await waitForHeading('プロダクト')
+    atY(500)
+    follow(screen.getByRole('link', { name: '設定' }))
+    await waitForHeading('設定')
+    expect(screen.getByRole('link', { name: '戻る' })).toHaveAttribute('href', '#/genre/product?kind=release')
+    const back = vi.spyOn(window.history, 'back')
+    scrollCalls().mockClear()
+    await clickSettingsBack()
+    expect(back).toHaveBeenCalledTimes(1)
+    await waitForHeading('プロダクト')
+    expect(window.location.hash).toBe('#/genre/product?kind=release')
+    await waitFor(() => {
+      expect(scrollCalls()).toHaveBeenLastCalledWith(0, 500)
+    })
+    atY(0)
+    window.location.hash = ''
+  })
+
+  it('TST-BACK-02 詳細から設定を開いて戻ると、同じ詳細の読んでいた位置へ。詳細へ進んだときは今までどおり先頭', async () => {
+    renderApp('#/home', sample)
+    await waitForHeading('今日のニュース')
+    const [firstItem] = screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('#/item/'))
+    if (firstItem === undefined) throw new Error('ネタへのリンクがありません')
+    const itemHash = firstItem.getAttribute('href') ?? ''
+    follow(firstItem)
+    await screen.findByRole('link', { name: /に戻る$/ })
+    atY(800)
+    follow(screen.getByRole('link', { name: '設定' }))
+    await waitForHeading('設定')
+    expect(screen.getByRole('link', { name: '戻る' })).toHaveAttribute('href', itemHash)
+    scrollCalls().mockClear()
+    await clickSettingsBack()
+    await screen.findByRole('link', { name: /に戻る$/ })
+    expect(window.location.hash).toBe(itemHash)
+    await waitFor(() => {
+      expect(scrollCalls()).toHaveBeenLastCalledWith(0, 800)
+    })
+
+    // 一覧へ戻って同じ詳細へ進み直したときは先頭(設定から戻ったときだけ位置を保つ)
+    atY(0)
+    window.location.hash = '#/home'
+    await waitForHeading('今日のニュース')
+    scrollCalls().mockClear()
+    window.location.hash = itemHash
+    await screen.findByRole('link', { name: /に戻る$/ })
+    await waitFor(() => {
+      expect(scrollCalls()).toHaveBeenLastCalledWith(0, 0)
+    })
+    window.location.hash = ''
+  })
+
+  it('TST-BACK-02 設定を直接開いたときの「戻る」はトップ。戻る/進むで設定に来ても、戻り先は開いたときの画面のまま', async () => {
+    renderApp('#/settings', sample)
+    await waitForHeading('設定')
+    expect(screen.getByRole('link', { name: '戻る' })).toHaveAttribute('href', '#/home')
+
+    window.location.hash = '#/saved'
+    await waitForHeading('保存したニュース')
+    window.location.hash = '#/settings'
+    await waitForHeading('設定')
+    expect(screen.getByRole('link', { name: '戻る' })).toHaveAttribute('href', '#/saved')
+    // 設定から別の画面へ進み、ブラウザーの戻るで設定へ来ても、戻り先は「保存」のまま
+    window.location.hash = '#/feed'
+    await waitForHeading('公式のお知らせ')
+    await goHistory(-1)
+    await waitForHeading('設定')
+    expect(screen.getByRole('link', { name: '戻る' })).toHaveAttribute('href', '#/saved')
     window.location.hash = ''
   })
 
