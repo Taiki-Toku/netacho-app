@@ -156,6 +156,7 @@ def build_parser() -> argparse.ArgumentParser:
     fd.add_argument("--dry-run", action="store_true")
     fd.add_argument("--commit-db", action="store_true")
     fd.add_argument("--date", dest="digest_date")
+    sub.add_parser("notify-test")  # 重要な速報のメールの試し送り(詳細設計 3.16.6。DB は使わない)
     fdb = sub.add_parser("feed-digest-backlog")
     fdb.add_argument("--before", required=True)
     fdb.add_argument("--ca")
@@ -438,6 +439,25 @@ def _notify(args: argparse.Namespace, cfg: Any, env: Mapping[str, str], url: str
         ns.matched = sum(1 for r in rows if notify.matches(r, cfg.notify))
         return
     notify.run(rows, cfg.notify, creds, send if send is not None else notify.ResendSender(), ns)
+
+
+def _notify_test(env: Mapping[str, str], out: TextIO, send: Any) -> int:
+    """試し送り:決まった架空の2件で1通だけ送る(DB には接続しない)。送れたら 0、送れなければ 1、設定なしは 2。"""
+    from . import notify
+    ns = report.NotifySummary()
+    creds = notify.read_credentials(env)
+    if creds is None:
+        ns.state = "no-creds"
+        report.emit_summary("## nodal-sync notify-test\n\n" + ns.render() + "\n", env, out)
+        return 2
+    notify.run(notify.sample_rows(), notify.SAMPLE_RULE, creds,
+               send if send is not None else notify.ResendSender(), ns, test=True)
+    report.emit_summary("## nodal-sync notify-test\n\n" + ns.render() + "\n", env, out)
+    if ns.state != "sent":
+        _say(out, "E-NOTIFY")
+        return 1
+    report.log(out, "notify-test を終えました(終了コード 0)")
+    return 0
 
 
 def _feed(args: argparse.Namespace, env: Mapping[str, str], out: TextIO, fetcher: Any,
@@ -763,6 +783,8 @@ def main(argv: list[str] | None = None, *, today: dt.date | None = None,
         elif args.command == "feed":
             n = now if now is not None else dt.datetime.now(dt.timezone.utc)
             code = _feed(args, e, o, feed_fetcher, n, feed_connect, translate_send, notify_send)
+        elif args.command == "notify-test":
+            code = _notify_test(e, o, notify_send)
         elif args.command == "feed-backup":
             code = _feed_backup(args, e, o, feed_connect)
         elif args.command == "feed-restore":

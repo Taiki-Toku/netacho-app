@@ -109,10 +109,13 @@ def _app_link(row: _Row) -> str:
     return f"{APP_URL}#/feed?kind={row.kind}" if row.kind == "outage" else APP_URL
 
 
-def compose(rows: list[_Row]) -> tuple[str, str]:
-    """(件名, 本文)。件名には題を入れない。本文は1件につき2行(種類と題/NODAL の URL)。"""
+def compose(rows: list[_Row], test: bool = False) -> tuple[str, str]:
+    """(件名, 本文)。件名には題を入れない。本文は1件につき2行(種類と題/NODAL の URL)。test は試し送り。"""
     subject = f"NODAL 速報 {len(rows)} 件"
     lines = ["新しい重要な速報があります。", ""]
+    if test:
+        subject = f"【試験】{subject}"
+        lines = ["これは試し送り(notify-test)です。下の2件は架空のもので、本物の速報ではありません。", ""]
     for row in rows[:MAX_LISTED]:
         if row.kind == "vuln":
             marks = []
@@ -171,8 +174,34 @@ def send(creds: NotifyCreds, subject: str, text: str, sender: Callable[[bytes, M
     return sender(body, headers)
 
 
+@dataclass
+class _SampleRow:
+    id: str
+    kind: str
+    title: str
+    title_ja: str | None
+    translate_status: str
+    cvss: Any
+    exploited: bool
+    status: str | None
+    summary: str | None
+
+
+# 試し送りの架空の2件(notify-test。詳細設計 3.16.6)。本物の行ではない
+SAMPLE_RULE = NotifyRule(cvss_min=Decimal("9.0"), outage_words=("major outage",))
+
+
+def sample_rows() -> list[_Row]:
+    return [
+        _SampleRow(id="0" * 32, kind="vuln", title="Fictional test vulnerability", title_ja="架空の試験用の脆弱性",
+                   translate_status="done", cvss=Decimal("9.8"), exploited=True, status=None, summary=None),
+        _SampleRow(id="1" * 32, kind="outage", title="Fictional major outage (test)", title_ja="架空の大規模障害(試験)",
+                   translate_status="done", cvss=None, exploited=False, status="調査中", summary="Major outage"),
+    ]
+
+
 def run(rows: list[_Row], rule: NotifyRule, creds: NotifyCreds,
-        sender: Callable[[bytes, Mapping[str, str]], int], ns: NotifySummary) -> None:
+        sender: Callable[[bytes, Mapping[str, str]], int], ns: NotifySummary, test: bool = False) -> None:
     """条件に当たる行があれば1通送る。結果は ns に件数と状態だけを書く(例外は外に出さない)。"""
     hits = [r for r in rows if matches(r, rule)]
     ns.candidates = len(rows)
@@ -180,7 +209,7 @@ def run(rows: list[_Row], rule: NotifyRule, creds: NotifyCreds,
     if not hits:
         ns.state = "none"
         return
-    subject, text = compose(hits)
+    subject, text = compose(hits, test)
     try:
         status = send(creds, subject, text, sender)
     except Exception:

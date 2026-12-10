@@ -107,6 +107,7 @@ python -m nodal_sync feed --config <config/feed_sources.json> --ca <CA 証明書
 - 宛先は `api.resend.com` の `POST /emails` だけ(TLS は標準の検証。転送は辿らない。10 秒・送り直しなし)
 - `--dry-run` では DB を読まずに送らない。`--no-notify` では当たる行を数えるだけで送らない
 - 送れなかったときは要約に `E-NOTIFY`(HTTP の状態だけ)を出し、終了コードは変えない
+- 試し送り:`python -m nodal_sync notify-test` は DB に接続せず、架空の2件で件名【試験】の1通を送る(送れたら 0、送れなければ 1、設定なしは 2)。netacho-sync の notify-test.yml から手で動かす
 
 ### 翻訳(feedtranslate.py。詳細設計 3.13)
 

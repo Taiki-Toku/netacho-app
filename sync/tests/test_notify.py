@@ -261,3 +261,18 @@ def test_tst_ntf_04_unexpected_error_keeps_exit_code(feed_db: str, tmp_path: Pat
     assert code == 0
     assert "E-NOTIFY" in out.getvalue() and "secret-like detail" not in out.getvalue()
     assert "## nodal-sync feed" in out.getvalue()
+
+
+def test_tst_ntf_06_notify_test_sends_one_sample_without_db(tmp_path: Path) -> None:
+    """TST-NTF-06:notify-test は DB に接続せず、架空の2件で【試験】の1通を送る。設定なしは 2、送れなければ 1。"""
+    sender = FakeSender()
+    out = io.StringIO()
+    assert cli.main(["notify-test"], env=ENV, out=out, notify_send=sender,
+                    feed_connect=lambda url, ca: (_ for _ in ()).throw(AssertionError("DB に接続した"))) == 0
+    assert len(sender.calls) == 1
+    sent = json.loads(sender.calls[0][0])
+    assert sent["subject"] == "【試験】NODAL 速報 2 件"
+    assert "試し送り" in sent["text"] and "架空の試験用の脆弱性" in sent["text"]
+    assert FAKE_KEY not in out.getvalue() and "owner@example.invalid" not in out.getvalue()
+    assert cli.main(["notify-test"], env={}, out=io.StringIO(), notify_send=sender) == 2
+    assert cli.main(["notify-test"], env=ENV, out=io.StringIO(), notify_send=FakeSender(status=403)) == 1
