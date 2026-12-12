@@ -35,7 +35,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .button {
     right: max(var(--sp-4), env(safe-area-inset-right, 0px));
     /* 下のメニューの上に出す */

@@ -149,7 +149,7 @@
   color: var(--muted);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .part {
     padding: var(--sp-5) var(--sp-4);
   }

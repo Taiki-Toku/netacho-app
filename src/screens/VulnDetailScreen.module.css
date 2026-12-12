@@ -173,7 +173,7 @@
 
 .link {
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: var(--underline-offset);
   text-decoration-thickness: var(--line-thin);
   color: var(--accent);
 }
@@ -217,7 +217,7 @@
 }
 
 .pagerPosition {
-  min-width: 3em;
+  min-width: var(--pager-position-min-w);
   text-align: center;
   font-size: var(--fs-13);
   color: var(--muted);

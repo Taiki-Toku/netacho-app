@@ -76,7 +76,7 @@
   color: var(--muted);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .topbar {
     height: var(--topbar-h-mobile);
     padding: 0 var(--sp-4);

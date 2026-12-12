@@ -25,7 +25,7 @@ html {
   scroll-margin-top: var(--scroll-top);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   * {
     /* スマホでは上のバー + ジャンルのタブのぶんを空ける */
     scroll-margin-top: calc(var(--topbar-h-mobile) + var(--tab-h) + var(--sp-2));
@@ -40,9 +40,9 @@ html {
 /* 画面には出さず、読み上げだけに伝える文 */
 .visually-hidden {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
+  width: var(--visually-hidden-size);
+  height: var(--visually-hidden-size);
+  margin: calc(-1 * var(--visually-hidden-size));
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
@@ -118,7 +118,7 @@ img {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation-duration: var(--duration-reduced) !important;
+    transition-duration: var(--duration-reduced) !important;
   }
 }

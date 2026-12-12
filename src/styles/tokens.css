@@ -66,6 +66,9 @@
   --lh-body: 1.7;
   --lh-loose: 1.9;
   --lh-text: 2;
+  /* 一覧のリード(2行で切る)と、詳細の要点の箱の文 */
+  --lh-clamp: 1.75;
+  --lh-box: 1.95;
   /* 字間 */
   --ls-brand: 0.19em;
   --ls-heading: -0.02em;
@@ -73,6 +76,8 @@
   --ls-label: 0.06em;
   --ls-wide: 0.08em;
   --ls-nav-label: 0.1em;
+  /* 下線のリンクの、文字と線の間 */
+  --underline-offset: 0.2em;
 
   /* 余白(4px 刻み。半端な値は 2px) */
   --sp-0h: 2px;
@@ -127,6 +132,8 @@
   --icon-stroke: 1.7;
   --brand-mark-w: 34px;
   --brand-mark-h: 27px;
+  /* ロゴの印の線の太さ(SVG の座標の単位) */
+  --brand-mark-stroke: 8;
   --search-w: clamp(260px, 30vw, 300px);
   /* 検索の候補の一覧(PC)。欄より広く取り、画面からはみ出さない */
   --suggest-w: min(420px, calc(100vw - 2 * var(--sp-4)));
@@ -146,6 +153,25 @@
   --badge-sm: 22px;
   --main-pad-x: clamp(22px, 3vw, 48px);
   --scroll-top: 88px;
+  /* 一覧の行の、描画を後回しにしている間の仮の高さ */
+  --row-intrinsic-h: 128px;
+  /* 詳細の前後の真ん中の位置「n / m」の最小幅 */
+  --pager-position-min-w: 3em;
+  /* トップの大きな枠:文章の列と画像の列の比 */
+  --feature-columns: 1fr 1.05fr;
+  /* 検索の候補の補足(1行で切る)の最大幅 */
+  --option-note-max-w: 40%;
+  /* 読み込み中の仮の線の長さ */
+  --skeleton-w-heading: 46%;
+  --skeleton-w-subtitle: 30%;
+  --skeleton-w-title: 92%;
+  --skeleton-w-title-short: 64%;
+  /* 読み上げだけに伝える文の箱(画面には出さない) */
+  --visually-hidden-size: 1px;
+  /*
+    ブレークポイント(767px・1100px)は CSS の変数を @media に使えないため、src/lib/customMedia.ts に置く。
+    CSS では @media (--bp-mobile) のように名前で書き、ビルドのときに値へ置き換わる
+  */
 
   /* 画像(仕様 5 章) */
   --image-filter: saturate(0.62) brightness(0.82);
@@ -159,6 +185,8 @@
   --duration-pulse: 900ms;
   /* 引っぱって更新の印(8本の線)の1周 */
   --duration-spin: 800ms;
+  /* 動きを減らす設定のとき(prefers-reduced-motion)の動きの長さ。0 だと終わりの知らせ(transitionend)が来ないので、0 ではなくごく短くする */
+  --duration-reduced: 0.01ms;
   /* トップの登場(最初の表示だけ)。下から少し浮かび上がる距離と、枠ごとのずれ */
   --duration-intro: 420ms;
   --intro-rise: 8px;

@@ -2,7 +2,7 @@
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .tabs {
     position: sticky;
     top: var(--topbar-h-mobile);

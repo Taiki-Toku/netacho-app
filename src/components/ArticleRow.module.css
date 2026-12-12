@@ -8,7 +8,7 @@
   border-bottom: var(--line-thin) solid var(--line-row);
   /* 500 本でも一覧がもたつかないよう、画面の外の行は描画を後回しにする */
   content-visibility: auto;
-  contain-intrinsic-size: auto 128px;
+  contain-intrinsic-size: auto var(--row-intrinsic-h);
 }
 
 .order {
@@ -51,7 +51,7 @@
 
 .summary {
   font-size: var(--fs-13);
-  line-height: 1.75;
+  line-height: var(--lh-clamp);
   color: var(--muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -98,7 +98,7 @@
   pointer-events: none;
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .row {
     gap: var(--sp-3);
     padding: var(--sp-4) 0;

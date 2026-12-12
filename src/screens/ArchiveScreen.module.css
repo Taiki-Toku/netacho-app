@@ -58,7 +58,7 @@
   margin-top: var(--sp-3);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .select {
     order: -1;
     flex-basis: 100%;
