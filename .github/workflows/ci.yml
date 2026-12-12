@@ -64,7 +64,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: pip-audit を入れる(ハッシュの合う wheel だけ)
-        run: python -m pip install --require-hashes --only-binary :all: --no-deps -r sync/requirements-audit.txt
+        run: |
+          python -m pip install --require-hashes --only-binary :all: --no-deps -r sync/requirements-audit.txt
       - name: pip-audit(本番の依存)
         run: python -m pip_audit --disable-pip --require-hashes --progress-spinner off -r sync/requirements.txt
       - name: pip-audit(試験用の依存、表示だけ)
