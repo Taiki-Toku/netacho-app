@@ -356,6 +356,43 @@ describe('Supabase モード:ログアウト', () => {
     window.location.hash = ''
   })
 
+  it('右上のアカウントのメニュー:メールアドレスと Account・Settings・Saved・Weekly digest・Sign out。Esc で閉じる', async () => {
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
+    renderSupabase(backend, '')
+    await waitForHeading('今日のニュース')
+    expect(screen.queryByRole('link', { name: '設定' })).not.toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'アカウント' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    const panel = () => document.getElementById(button.getAttribute('aria-controls') ?? '')!
+    expect(within(panel()).getByText('owner@example.com')).toBeInTheDocument()
+    expect(within(panel()).getByRole('link', { name: 'Account' })).toHaveAttribute('href', '#/settings/security')
+    expect(within(panel()).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/settings')
+    expect(within(panel()).getByRole('link', { name: 'Saved' })).toHaveAttribute('href', '#/saved')
+    expect(within(panel()).getByRole('link', { name: 'Weekly digest' })).toHaveAttribute('href', '#/weekly')
+    within(panel()).getByRole('link', { name: 'Account' }).focus()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveFocus()
+
+    // 項目を選んで画面が変わると閉じる
+    fireEvent.click(button)
+    window.location.hash = '#/settings/security'
+    expect(await waitForHeading('ログインとセキュリティ')).toBeInTheDocument()
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+
+    // 外を押すと閉じる。ログアウトはログイン画面へ
+    fireEvent.click(button)
+    fireEvent.pointerDown(document.body)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(button)
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Sign out' }))
+    expect(await waitForHeading('ログイン')).toBeInTheDocument()
+    expect(backend.auth.signOut).toHaveBeenCalledTimes(1)
+    window.location.hash = ''
+  })
+
   it('TST-PREF-08 ログアウトで端末の nodal-user と nodal-feed-seen を消す', async () => {
     const firstId = fullSample.items[0]?.id ?? ''
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), accountSaved: [firstId] })

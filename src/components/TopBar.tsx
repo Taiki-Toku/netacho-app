@@ -1,7 +1,10 @@
-// 上のバー:印と名前(ホームへのリンク)、日付、さがす(欄と候補は SearchBox)、設定(歯車。仕様 4 章の 8)
+// 上のバー:印と名前(ホームへのリンク)、日付、さがす(欄と候補は SearchBox)、設定(歯車。仕様 4 章の 8)。
+// ログイン中は歯車の代わりにアカウントのメニュー(ログインとセキュリティ・設定・ログアウト。詳細設計 9.3)
 import type { Route } from '../app/router.ts'
 import { hrefFor } from '../app/router.ts'
+import { useAccount } from '../app/session.ts'
 import type { LoadedData } from '../data/source.ts'
+import { AccountMenu } from './AccountMenu.tsx'
 import { BrandMark } from './BrandMark.tsx'
 import { Icon } from './Icon.tsx'
 import { SearchBox } from './SearchBox.tsx'
@@ -16,6 +19,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ route, dateLabel, data }: TopBarProps) {
+  const account = useAccount()
   return (
     <header className={styles.topbar}>
       <a className={styles.brand} href={hrefFor({ name: 'home' })} aria-label="NODAL ホーム">
@@ -25,14 +29,18 @@ export function TopBar({ route, dateLabel, data }: TopBarProps) {
       <div className={styles.right}>
         {dateLabel !== '' ? <span className={styles.date}>{dateLabel}</span> : null}
         <SearchBox route={route} data={data} />
-        <a
-          className={styles.settings}
-          href={hrefFor({ name: 'settings' })}
-          aria-label="設定"
-          aria-current={route.name === 'settings' ? 'page' : undefined}
-        >
-          <Icon name="gear" />
-        </a>
+        {account !== null ? (
+          <AccountMenu account={account} route={route} />
+        ) : (
+          <a
+            className={styles.settings}
+            href={hrefFor({ name: 'settings' })}
+            aria-label="設定"
+            aria-current={route.name === 'settings' ? 'page' : undefined}
+          >
+            <Icon name="gear" />
+          </a>
+        )}
       </div>
     </header>
   )

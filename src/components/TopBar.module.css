@@ -26,6 +26,11 @@
   z-index: var(--z-suggest);
 }
 
+/* アカウントのメニューが開いている間も、同じ理由で上のバーごと上げる */
+.topbar:has([data-account-menu][aria-expanded='true']) {
+  z-index: var(--z-suggest);
+}
+
 .brand {
   display: flex;
   align-items: center;
