@@ -1,0 +1,103 @@
+/* 上のバーのアカウントのメニュー。値はすべて既存のトークン */
+
+.root {
+  position: relative;
+  flex: none;
+}
+
+/* ボタン:歯車と同じ大きさと動き(押せる範囲は 44px) */
+.button {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: var(--line-thin) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .button:hover {
+    color: var(--ink);
+    border-color: var(--line);
+  }
+}
+
+.button[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.button[data-current='true'] {
+  color: var(--accent-strong);
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: var(--z-suggest);
+  min-width: var(--menu-min-w);
+  max-width: var(--menu-max-w);
+  background: var(--surface);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.head {
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.caption,
+.version {
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-label);
+  color: var(--muted);
+}
+
+.version {
+  padding: var(--sp-2) var(--sp-4) var(--sp-3);
+  border-top: var(--line-thin) solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.email {
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list {
+  margin: 0;
+  padding: var(--sp-2) 0;
+  border-top: var(--line-thin) solid var(--line);
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--sp-4);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-14);
+  color: var(--ink-soft);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .item:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+}

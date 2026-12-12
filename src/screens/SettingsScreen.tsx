@@ -123,24 +123,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
         </Part>
         {account !== null ? (
           <Part id="settings-signin" eyebrow="SECURITY / 02" title="ログインとセキュリティ" badge="ACCOUNT" href={hrefFor({ name: 'settings', page: 'security' })}>
-            <div className={styles.securityCards}>
-              <a className={styles.securityCard} href={hrefFor({ name: 'settings', page: 'password' })}>
-                <span className={styles.securityNumber}>01</span>
-                <span className={styles.securityTitle}>パスワード</span>
-                <span className={styles.securityText}>アカウントのパスワードを再設定します。</span>
-                <span className={styles.securityAction}>
-                  パスワードを再設定 <span aria-hidden="true">→</span>
-                </span>
-              </a>
-              <a className={styles.securityCard} href={hrefFor({ name: 'settings', page: 'security' })}>
-                <span className={styles.securityNumber}>02</span>
-                <span className={styles.securityTitle}>二段階認証</span>
-                <span className={styles.securityText}>認証アプリを登録して、ログインを保護します。</span>
-                <span className={styles.securityAction}>
-                  認証アプリを管理 <span aria-hidden="true">→</span>
-                </span>
-              </a>
-            </div>
+            <p className={styles.text}>パスワードと二段階認証を管理します。</p>
           </Part>
         ) : null}
         <Part
