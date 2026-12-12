@@ -199,6 +199,8 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
         const userId = current.session?.user.id
         if (userId === undefined) return null
         const { data, error } = await client.from('app_users').select('is_owner, mfa_required').eq('user_id', userId).limit(1)
+        // 42703(列が無い):本番に 0009 を流す前。今までどおり行なしとして扱い、画面は出す(画面を先に配っても止めない)
+        if (error?.code === '42703') return null
         if (error !== null) throw invitesError(error.code)
         const row = Array.isArray(data) ? record(data[0]) : {}
         if (typeof row.is_owner !== 'boolean' || typeof row.mfa_required !== 'boolean') return null

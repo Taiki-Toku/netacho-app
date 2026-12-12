@@ -35,7 +35,7 @@ const rpc = vi.fn((name: string, args: unknown) => {
 })
 
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ auth: { signOut }, from, rpc }),
+  createClient: () => ({ auth: { signOut, getSession: () => Promise.resolve({ data: { session: { user: { id: 'u1' } } } }) }, from, rpc }),
 }))
 
 const { createSupabaseBackend } = await import('./supabaseBackend.ts')
@@ -222,5 +222,27 @@ describe('enrollmentOf(詳細設計 9.3)', () => {
     expect(enrollmentOf('f', 'S', 'otpauth://totp/NODAL:a?secret=S').uri).toBe('otpauth://totp/NODAL:a?secret=S')
     expect(enrollmentOf('f', 'S', 'https://example.com/').uri).toBeNull()
     expect(enrollmentOf('f', 'S', 'javascript:alert(1)')).toEqual({ id: 'f', secret: 'S', uri: null, qr: null })
+  })
+})
+
+describe('本人の行(知人の招待)', () => {
+  const config = { url: 'https://example.supabase.co', publishableKey: 'k' }
+
+  beforeEach(() => {
+    queryCalls = []
+    queryResult = { data: [], error: null }
+  })
+
+  it('本人の行の is_owner と mfa_required を読む', async () => {
+    queryResult = { data: [{ is_owner: true, mfa_required: false }], error: null }
+    await expect(createSupabaseBackend(config).auth.membership()).resolves.toEqual({ isOwner: true, mfaRequired: false })
+    expect(queryCalls).toContainEqual(['eq', ['user_id', 'u1']])
+  })
+
+  it('列が無い(0009 を流す前)ときは行なしとして扱い、ほかのエラーは例外にする', async () => {
+    queryResult = { data: null, error: { code: '42703' } }
+    await expect(createSupabaseBackend(config).auth.membership()).resolves.toBeNull()
+    queryResult = { data: null, error: { code: '08006' } }
+    await expect(createSupabaseBackend(config).auth.membership()).rejects.toThrow()
   })
 })
