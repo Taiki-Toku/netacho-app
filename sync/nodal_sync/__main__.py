@@ -53,6 +53,7 @@ MESSAGES = {
     "E-DB-CA": "DB の CA 証明書がありません",
     "E-DB-CONNECT": "DB に接続できませんでした",
     "E-DB-READ": "DB を読めませんでした",
+    "E-NOTIFY": "重要な速報のメールを送れませんでした(取得と保存は済んでいます)",
     "E-DB-WRITE": "DB に書き込めませんでした",
     "E-GIT-RUN": "git を実行できませんでした",
     "E-GIT-HEAD": "HEAD のコミットを読めませんでした",
@@ -72,6 +73,7 @@ MESSAGES = {
     "E-FEED-CONFIG-KEYS": "フィードの設定のキーが正しくありません",
     "E-FEED-CONFIG-WATCH": "フィードの設定の watch_products が正しくありません",
     "E-FEED-CONFIG-TIERS": "フィードの設定の watch_tiers が正しくありません",
+    "E-FEED-CONFIG-NOTIFY": "フィードの設定の notify が正しくありません",
     "E-FEED-CONFIG-SOURCES": "フィードの設定の sources の数が正しくありません",
     "E-FEED-CONFIG-SOURCE-KEYS": "フィードの取得先のキーが正しくありません",
     "E-FEED-CONFIG-ID": "フィードの取得先の id が正しくないか、重なっています",
@@ -140,6 +142,7 @@ def build_parser() -> argparse.ArgumentParser:
     feed.add_argument("--ca")
     feed.add_argument("--dry-run", action="store_true")
     feed.add_argument("--no-translate", action="store_true")
+    feed.add_argument("--no-notify", action="store_true")
     fb = sub.add_parser("feed-backup")
     fb.add_argument("--out", required=True)
     fb.add_argument("--ca")
@@ -153,6 +156,7 @@ def build_parser() -> argparse.ArgumentParser:
     fd.add_argument("--dry-run", action="store_true")
     fd.add_argument("--commit-db", action="store_true")
     fd.add_argument("--date", dest="digest_date")
+    sub.add_parser("notify-test")  # 重要な速報のメールの試し送り(詳細設計 3.16.6。DB は使わない)
     fdb = sub.add_parser("feed-digest-backlog")
     fdb.add_argument("--before", required=True)
     fdb.add_argument("--ca")
@@ -400,8 +404,64 @@ def _translate(args: argparse.Namespace, cfg: Any, env: Mapping[str, str], out: 
     return tr.exit_code
 
 
+def _notify(args: argparse.Namespace, cfg: Any, env: Mapping[str, str], url: str, connect: Any,
+            ids: list[str], send: Any, ns: report.NotifySummary) -> None:
+    """重要な速報のメール(詳細設計 3.16)。訳の後に動く。送れなくても feed の終了コードは変えない(何も返さない)。"""
+    from . import notify
+    if args.dry_run:
+        ns.state = "dry-run"
+        return
+    if cfg.notify is None:
+        ns.state = "no-config"
+        return
+    creds = notify.read_credentials(env)
+    if creds is None and not args.no_notify:
+        ns.state = "no-creds"
+        return
+    ns.candidates = len(ids)
+    if not ids:
+        ns.state = "none"
+        return
+    from . import db, feeddb
+    open_db = connect if connect is not None else feeddb.connect
+    try:
+        conn = open_db(url, args.ca)
+        try:
+            rows = feeddb.read_notify_rows(conn, ids)
+        finally:
+            conn.close()
+    except db.DbError as err:
+        ns.state = "skipped"
+        ns.stop = err.code
+        return
+    if args.no_notify or creds is None:
+        ns.state = "no-notify"
+        ns.matched = sum(1 for r in rows if notify.matches(r, cfg.notify))
+        return
+    notify.run(rows, cfg.notify, creds, send if send is not None else notify.ResendSender(), ns)
+
+
+def _notify_test(env: Mapping[str, str], out: TextIO, send: Any) -> int:
+    """試し送り:決まった架空の2件で1通だけ送る(DB には接続しない)。送れたら 0、送れなければ 1、設定なしは 2。"""
+    from . import notify
+    ns = report.NotifySummary()
+    creds = notify.read_credentials(env)
+    if creds is None:
+        ns.state = "no-creds"
+        report.emit_summary("## nodal-sync notify-test\n\n" + ns.render() + "\n", env, out)
+        return 2
+    notify.run(notify.sample_rows(), notify.SAMPLE_RULE, creds,
+               send if send is not None else notify.ResendSender(), ns, test=True)
+    report.emit_summary("## nodal-sync notify-test\n\n" + ns.render() + "\n", env, out)
+    if ns.state != "sent":
+        _say(out, "E-NOTIFY")
+        return 1
+    report.log(out, "notify-test を終えました(終了コード 0)")
+    return 0
+
+
 def _feed(args: argparse.Namespace, env: Mapping[str, str], out: TextIO, fetcher: Any,
-          now: dt.datetime, connect: Any, translate_send: Any = None) -> int:
+          now: dt.datetime, connect: Any, translate_send: Any = None, notify_send: Any = None) -> int:
     """取得 → 解析 → 検査 → 保存(詳細設計 3.4〜3.7)。外との通信を全部終えてから DB に書く。"""
     from . import feedparse
     from .feedconfig import FeedConfigError, load_feed_config
@@ -500,6 +560,18 @@ def _feed(args: argparse.Namespace, env: Mapping[str, str], out: TextIO, fetcher
     # 5. 翻訳(原文の書き込みのトランザクションは、ここまでに終わっている)
     summary.translate = report.TranslateSummary()
     code = max(code, _translate(args, cfg, env, out, url, connect, translate_send, now, summary.translate))
+
+    # 6. 重要な速報のメール(訳の後。終了コードは変えない)
+    summary.notify = report.NotifySummary()
+    notify_ids = [] if stats is None else [i for st in stats.values() for i in st.notify_ids]
+    try:
+        _notify(args, cfg, env, url, connect, list(dict.fromkeys(notify_ids)), notify_send, summary.notify)
+    except Exception:
+        # 想定外の例外でも、取得と保存は済んでいるので終了コードと要約を守る(例外の中身は出さない)
+        summary.notify.state = "failed"
+        summary.notify.stop = "E-NOTIFY"
+    if summary.notify.stop:
+        _say(out, "E-NOTIFY")  # 何が起きたかは要約の行(番号と HTTP の状態だけ)
     report.emit_summary(summary.render(), env, out)
     report.log(out, f"feed を終えました(終了コード {code})")
     return code
@@ -684,8 +756,9 @@ def _feed_digest_backlog(args: argparse.Namespace, env: Mapping[str, str], out: 
 def main(argv: list[str] | None = None, *, today: dt.date | None = None,
          env: Mapping[str, str] | None = None, out: TextIO | None = None,
          fetcher: Fetcher | None = None, gh_get: Any = None, feed_fetcher: Any = None,
-         now: dt.datetime | None = None, feed_connect: Any = None, translate_send: Any = None) -> int:
-    """today・env・out・fetcher・gh_get・feed_fetcher・now・feed_connect・translate_send は試験から差し替える。"""
+         now: dt.datetime | None = None, feed_connect: Any = None, translate_send: Any = None,
+         notify_send: Any = None) -> int:
+    """today・env・out・fetcher・gh_get・feed_fetcher・now・feed_connect・translate_send・notify_send は試験から差し替える。"""
     o: TextIO = out if out is not None else sys.stdout
     e: Mapping[str, str] = env if env is not None else os.environ
     token = secrets.token_hex(16)
@@ -709,7 +782,9 @@ def main(argv: list[str] | None = None, *, today: dt.date | None = None,
             code = _run(args, d, e, o, fetcher)
         elif args.command == "feed":
             n = now if now is not None else dt.datetime.now(dt.timezone.utc)
-            code = _feed(args, e, o, feed_fetcher, n, feed_connect, translate_send)
+            code = _feed(args, e, o, feed_fetcher, n, feed_connect, translate_send, notify_send)
+        elif args.command == "notify-test":
+            code = _notify_test(e, o, notify_send)
         elif args.command == "feed-backup":
             code = _feed_backup(args, e, o, feed_connect)
         elif args.command == "feed-restore":

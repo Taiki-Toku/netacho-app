@@ -1,0 +1,38 @@
+/*
+  公式フィードの説明文(詳細設計 5.12.1)。改行は元のまま出す(pre-line。連続する空白は1つにまとめる)。
+  一覧の行は2行で切り、はみ出す分は見た目だけ省略する(全文は DOM に残る)。
+*/
+.clamp,
+.full {
+  margin: var(--sp-1h) 0 0;
+  color: var(--ink-soft);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.clamp {
+  font-size: var(--fs-13);
+  line-height: var(--lh-title);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.full {
+  font-size: var(--fs-15);
+  line-height: var(--lh-body);
+}
+
+.label {
+  margin-right: var(--sp-1h);
+  font-size: var(--fs-12);
+  color: var(--muted);
+}
+
+.note {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-12);
+  color: var(--muted);
+}

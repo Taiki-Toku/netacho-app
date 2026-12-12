@@ -3,6 +3,7 @@ import { hrefFor, type SeverityFilter } from '../app/router.ts'
 import { PUBLISHED_UNKNOWN } from '../data/labels.ts'
 import type { FeedEntry } from '../data/types.ts'
 import { formatCvss, formatJstDate } from '../lib/format.ts'
+import { NewMark } from './NewMark.tsx'
 import { SeverityPill } from './SeverityPill.tsx'
 import { TranslationLine } from './TranslationLine.tsx'
 import styles from './VulnCard.module.css'
@@ -17,16 +18,22 @@ interface VulnCardProps {
   headingLevel?: 2 | 3
   /** 一覧で絞っていた深刻度。詳細のリンクに ?sev= を付け、詳細の前後をその絞りの中で決める(トップ・さがすは「すべて」) */
   severity?: SeverityFilter
+  /** 前に見た後に入った脆弱性なら true(「新着」の印。詳細設計 5.12.3) */
+  isNew?: boolean
 }
 
 // リンクは CVE 番号の <a> 1つだけ(読み上げの名前は CVE 番号)。CSS でリンクの ::after をカードいっぱいに広げ、
 // カードのどこを押しても開く(詳細設計 5.6.1)。訳の行はリンクの外のまま
-export function VulnCard({ entry, headingLevel = 3, severity = 'all' }: VulnCardProps) {
+export function VulnCard({ entry, headingLevel = 3, severity = 'all', isNew = false }: VulnCardProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return (
     <li className={styles.card}>
       <div className={styles.top}>
-        <SeverityPill severity={entry.severity} />
+        {/* 新着の札は深刻度の札と1組にして左に寄せる(公開日は右のまま) */}
+        <span className={styles.marks}>
+          {isNew ? <NewMark /> : null}
+          <SeverityPill severity={entry.severity} />
+        </span>
         {/* 公開日が分からないときは「公開 」を付けずに「公開日不明」だけ */}
         <span>{entry.publishedAt === '' ? PUBLISHED_UNKNOWN : `公開 ${formatJstDate(entry.publishedAt)}`}</span>
       </div>

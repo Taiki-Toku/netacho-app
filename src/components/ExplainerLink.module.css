@@ -1,0 +1,47 @@
+/* 翌朝のニュースの解説へのリンク(詳細設計 5.12.2)。番組の「詳しくはこのあと」の札のように、札+見出しの1行 */
+.wrap {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-13);
+  line-height: var(--lh-title);
+  min-width: 0;
+}
+
+.link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-1h);
+  max-width: 100%;
+  color: var(--accent-strong);
+  /* 一覧の行の上に広げたリンク(VulnCard の ::after)より手前に出す */
+  position: relative;
+  z-index: 1;
+}
+
+.label {
+  flex: none;
+  font-size: var(--fs-12);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--ls-label);
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: var(--line-thin);
+}
+
+.none {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-13);
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .link:hover {
+    color: var(--accent);
+  }
+}

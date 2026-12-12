@@ -53,6 +53,25 @@ function asTitleJa(value: unknown): string | undefined {
   return Array.from(value).length <= TITLE_JA_MAX ? value : undefined
 }
 
+/** 公式フィードの id の形(feed_entries.id と items.related_feed_ids の検査と同じ。0002_feed_and_items.sql) */
+const FEED_ID_PATTERN = /^[0-9a-f]{32}$/
+
+/** 説明文の長さの上限(字。詳細設計 5.12.1。取得の側の MAX_SUMMARY と同じ) */
+export const SUMMARY_MAX = 2000
+/** 説明文の訳の長さの上限(字。翻訳の側で summary_ja を切る長さと同じ) */
+export const SUMMARY_JA_MAX = 4000
+
+/** 説明文・説明文の訳。空白だけでない文字列で、上限の字数以内のものだけ。それ以外は undefined(項目を作らない) */
+function asSummary(value: unknown, max: number): string | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  return Array.from(value).length <= max ? value : undefined
+}
+
+/** 最初に取った時刻。読める日時の文字列だけ。それ以外は undefined(新着に数えない) */
+function asFirstSeenAt(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' && !Number.isNaN(Date.parse(value)) ? value : undefined
+}
+
 /** 記事の公開日。暦に実在する "YYYY-MM-DD" だけを通し、それ以外(null・空・時刻つき・形の違う値)は空 */
 function asPublishedAt(value: unknown): string {
   return typeof value === 'string' && isCalendarDate(value) ? value : ''
@@ -72,6 +91,8 @@ export function parseItem(value: unknown): Item | null {
   const stars = isRecord(value.stars) ? value.stars : {}
   const order = typeof value.order === 'number' && Number.isFinite(value.order) ? value.order : Number.MAX_SAFE_INTEGER
   const imageUrl = asString(value.imageUrl)
+  // もとにした公式フィードの id。形(32 桁の 16 進)に合うものだけ。無ければ項目ごと持たない
+  const relatedFeedIds = asStringList(value.relatedFeedIds).filter((feedId) => FEED_ID_PATTERN.test(feedId))
 
   return {
     id,
@@ -101,6 +122,7 @@ export function parseItem(value: unknown): Item | null {
     publishedAt: asPublishedAt(value.publishedAt),
     // 画像は無いことが普通なので、空のときは項目ごと持たない。URL の中身はここでは見ない(表示の直前に imageHref で検査する)
     ...(imageUrl !== '' ? { imageUrl } : {}),
+    ...(relatedFeedIds.length > 0 ? { relatedFeedIds } : {}),
   }
 }
 
@@ -144,6 +166,9 @@ export function parseFeedEntry(value: unknown): FeedEntry | null {
   if (publishedAt !== '' && Number.isNaN(Date.parse(publishedAt))) return null
   const isVuln = kind === 'vuln'
   const titleJa = asTitleJa(value.titleJa)
+  const summary = asSummary(value.summary, SUMMARY_MAX)
+  const summaryJa = asSummary(value.summaryJa, SUMMARY_JA_MAX)
+  const firstSeenAt = asFirstSeenAt(value.firstSeenAt)
   return {
     id,
     kind,
@@ -160,6 +185,10 @@ export function parseFeedEntry(value: unknown): FeedEntry | null {
     cvss: isVuln ? asCvss(value.cvss) : null,
     // 訳は無いのが普通なので、形にならないときは項目ごと持たない(行は捨てない)。中身は解釈しない
     ...(titleJa !== undefined ? { titleJa } : {}),
+    // 説明文・その訳・最初に取った時刻も、無いのが普通なので、形にならないときは項目ごと持たない(行は捨てない)
+    ...(summary !== undefined ? { summary } : {}),
+    ...(summaryJa !== undefined ? { summaryJa } : {}),
+    ...(firstSeenAt !== undefined ? { firstSeenAt } : {}),
   }
 }
 

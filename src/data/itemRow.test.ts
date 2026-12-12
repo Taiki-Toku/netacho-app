@@ -90,4 +90,13 @@ describe('items の行の変換', () => {
   it('TST-PUB-01 items の問い合わせの select に渡す列に published_at が入っている', () => {
     expect(ITEM_COLUMNS.split(',')).toContain('published_at')
   })
+
+  it('TST-FX-03 related_feed_ids は 32 桁の 16 進だけを relatedFeedIds に入れ、無い・空・形の違う値だけなら項目が無い', () => {
+    const id = 'a'.repeat(32)
+    expect(rowToItem({ ...row, related_feed_ids: [id, 'not-a-feed-id', 7] })?.relatedFeedIds).toEqual([id])
+    expect(rowToItem({ ...row, related_feed_ids: [] })).not.toHaveProperty('relatedFeedIds')
+    expect(rowToItem({ ...row, related_feed_ids: null })).not.toHaveProperty('relatedFeedIds')
+    expect(rowToItem({ ...row, related_feed_ids: ['XYZ'] })).not.toHaveProperty('relatedFeedIds')
+    expect(ITEM_COLUMNS.split(',')).toContain('related_feed_ids')
+  })
 })

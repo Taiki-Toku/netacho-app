@@ -187,6 +187,48 @@ export function redirectLegacyHash(): boolean {
   return true
 }
 
+/** 設定の画面の履歴の項目に、開く前の画面のハッシュを持たせる鍵(history.state の中) */
+const SETTINGS_FROM_KEY = 'nodalSettingsFrom'
+
+function isStateRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * 設定の画面に移ったとき(hashchange)、その履歴の項目に、移る前の画面のハッシュを書き込む。
+ * 設定の「戻る」はこれを見て、最後に見ていた画面へ戻る(トップ固定にしない)。
+ * 戻る/進むで設定の項目に来たときは、項目に書いた値(作ったときの前の画面)をそのまま使い、上書きしない。
+ * 再読み込みしても history.state は残るので、同じ戻り先を使える。
+ * 置き換えるのは今の項目の state だけで、URL は変えない(hashchange は起きない)
+ */
+export function rememberSettingsOrigin(oldUrl: string, newUrl: string) {
+  // 届いた知らせが今の項目への移動のときだけ(続けて移ったとき、前の移動の知らせが遅れて届くことがあるため)
+  if (newUrl !== window.location.href || parseHash(window.location.hash).name !== 'settings') return
+  const state: unknown = window.history.state
+  if (isStateRecord(state) && typeof state[SETTINGS_FROM_KEY] === 'string') return
+  let oldHash: string
+  try {
+    oldHash = new URL(oldUrl).hash
+  } catch {
+    return
+  }
+  if (parseHash(oldHash).name === 'settings') return
+  window.history.replaceState({ ...(isStateRecord(state) ? state : {}), [SETTINGS_FROM_KEY]: oldHash }, '', window.location.href)
+}
+
+/**
+ * 今の履歴の項目(設定の画面)に書いた、移る前の画面。無ければ null(設定を直接開いた・ブックマークから開いたなど)。
+ * 値はアプリが自分で書いたハッシュだが、parseHash → Route にしてから使う(読めないものはトップになる)
+ */
+export function settingsOrigin(): Route | null {
+  const state: unknown = window.history.state
+  if (!isStateRecord(state)) return null
+  const from = state[SETTINGS_FROM_KEY]
+  if (typeof from !== 'string') return null
+  const route = parseHash(from)
+  return route.name === 'settings' ? null : route
+}
+
 /** replaceRoute で URL を変えたことを useRoute に知らせる先(replaceState は hashchange を起こさないため) */
 const replaceListeners = new Set<() => void>()
 
@@ -200,8 +242,9 @@ export function replaceRoute(route: Route) {
 }
 
 function subscribe(onChange: () => void): () => void {
-  function handle() {
+  function handle(event: HashChangeEvent) {
     redirectLegacyHash()
+    rememberSettingsOrigin(event.oldURL, event.newURL)
     onChange()
   }
   window.addEventListener('hashchange', handle)

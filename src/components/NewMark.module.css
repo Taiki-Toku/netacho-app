@@ -1,0 +1,12 @@
+/* 新着の札。番組のテロップの小さな札(背景を塗った四角に太字) */
+.mark {
+  display: inline-block;
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-xs);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-12);
+  font-weight: var(--weight-bold);
+  line-height: var(--lh-title);
+  letter-spacing: var(--ls-label);
+}
