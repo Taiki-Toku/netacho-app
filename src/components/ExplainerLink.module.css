@@ -1,8 +1,8 @@
-/* 翌朝のニュースの解説へのリンク(詳細設計 5.12.2)。番組の「詳しくはこのあと」の札のように、札+見出しの1行 */
+/* 翌朝のニュースの解説へのリンク(詳細設計 5.12.2)。番組の「詳しくはこのあと」の札のように、札+見出し。見出しは途中で切らずに折り返す */
 .wrap {
   margin: var(--sp-2) 0 0;
   font-size: var(--fs-13);
-  line-height: var(--lh-title);
+  line-height: var(--lh-row);
   min-width: 0;
 }
 
@@ -26,9 +26,7 @@
 
 .title {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-underline-offset: var(--underline-offset);
   text-decoration-thickness: var(--line-thin);
