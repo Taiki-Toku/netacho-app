@@ -36,6 +36,7 @@ import { ItemScreen } from './screens/ItemScreen.tsx'
 import { LoginScreen } from './screens/LoginScreen.tsx'
 import { SavedScreen } from './screens/SavedScreen.tsx'
 import { SearchScreen } from './screens/SearchScreen.tsx'
+import { HelpScreen } from './screens/HelpScreen.tsx'
 import { SettingsScreen } from './screens/SettingsScreen.tsx'
 import { TimelineScreen } from './screens/TimelineScreen.tsx'
 import { AccountScreen } from './screens/account/AccountScreen.tsx'
@@ -77,6 +78,8 @@ function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: bo
       return <WeeklyScreen data={data} end={route.end} />
     case 'settings':
       return <SettingsScreen loadedAt={loadedAt} />
+    case 'help':
+      return <HelpScreen />
     case 'account':
       return <AccountRoute page={route.page} loadedAt={loadedAt} />
   }
@@ -107,6 +110,7 @@ function isListHash(hash: string): boolean {
     case 'item':
     case 'vuln-detail':
     case 'settings':
+    case 'help':
     case 'account':
       return false
   }

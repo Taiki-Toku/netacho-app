@@ -2,7 +2,7 @@
 import type { SVGProps } from 'react'
 import styles from './Icon.module.css'
 
-export type IconName = 'search' | 'back' | 'forward' | 'bookmark' | 'home' | 'feed' | 'shield' | 'close' | 'up' | 'gear' | 'calendar' | 'account'
+export type IconName = 'search' | 'back' | 'forward' | 'bookmark' | 'home' | 'feed' | 'shield' | 'close' | 'up' | 'gear' | 'calendar' | 'account' | 'help'
 
 const PATHS: Record<IconName, string> = {
   // さがす:虫めがね
@@ -28,6 +28,8 @@ const PATHS: Record<IconName, string> = {
   account: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0',
   // バックナンバー:暦(枠と上の綴じ目、日付の区切りの線)
   calendar: 'M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm-1 5h16M8 3v4m8-4v4',
+  // 使い方:丸の中の疑問符
+  help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6m0 3v.01',
 }
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

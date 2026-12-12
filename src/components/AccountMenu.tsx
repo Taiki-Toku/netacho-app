@@ -92,6 +92,7 @@ export function AccountMenu({ account, route }: AccountMenuProps) {
           <ul className={styles.list}>
             <MenuLink href={hrefFor({ name: 'account', page: 'profile' })} icon="account" label="Account" />
             <MenuLink href={hrefFor({ name: 'settings' })} icon="gear" label="About" />
+            <MenuLink href={hrefFor({ name: 'help' })} icon="help" label="Help" />
           </ul>
           <ul className={styles.list}>
             <MenuLink href={hrefFor({ name: 'weekly', end: null })} icon="calendar" label="Weekly digest" />

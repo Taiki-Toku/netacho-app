@@ -117,6 +117,8 @@
   --topbar-h-mobile: 60px;
   --sidebar-w: 232px;
   --rail-w: 280px;
+  /* 使い方の本文の1行の長さ(全角で約40字) */
+  --measure-help: 40em;
   --main-max: 820px;
   --content-max: 1320px;
   --workspace-max: 1680px;
