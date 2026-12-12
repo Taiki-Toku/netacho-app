@@ -261,10 +261,12 @@ type SessionState = 'checking' | 'signedOut' | 'secondStep' | 'signedIn'
  * 形が違えば null。docs/design-review/2026-12-13-invite.md
  */
 export function takeInviteCode(): string | null {
-  const match = /^#\/invite\/([^/?]*)$/.exec(window.location.hash)
-  if (match === null) return null
+  const hash = window.location.hash
+  if (!hash.startsWith('#/invite/')) return null
+  // 形が違う招待のパス(末尾の / や ? 付きなど)も URL から消す(残すとコードの一部が履歴に残り、hashchange の知らせも繰り返しうる)
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#/home`)
-  const code = (match[1] ?? '').toLowerCase()
+  const match = /^#\/invite\/([^/?]*)$/.exec(hash)
+  const code = (match?.[1] ?? '').toLowerCase()
   return INVITE_CODE_PATTERN.test(code) ? code : null
 }
 
@@ -327,8 +329,9 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
       const code = takeInviteCode()
       // ログイン中は受け取らない(URL から消すだけ)。ログアウトの後に作成の画面を出さないため
       if (code !== null && session !== 'signedIn') setInviteCode(code)
-      // URL は #/home に置き換えた(replaceState は hashchange を出さない)ので、画面の行き先にも知らせる
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      // URL は #/home に置き換えた(replaceState は hashchange を出さない)ので、画面の行き先にも知らせる。
+      // 置き換えられたときだけ送る(送った知らせでここへ戻っても、招待のパスでなければすぐ抜ける)
+      if (!window.location.hash.startsWith('#/invite/')) window.dispatchEvent(new HashChangeEvent('hashchange'))
     }
     window.addEventListener('hashchange', onHash)
     return () => {

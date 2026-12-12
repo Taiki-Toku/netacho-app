@@ -135,6 +135,19 @@ describe('招待とログインの確かめの例外', () => {
     expect(window.location.hash).toBe('#/home')
   })
 
+  it('形の違う招待のパス(末尾の / や ? 付き)に移っても、作成の画面は出さずに URL から消す', async () => {
+    const backend = mockBackend({ membership: null })
+    renderSupabase(backend)
+    await waitForHeading('ログイン')
+    for (const hash of [`#/invite/${MOCK_INVITE_CODE}/`, `#/invite/${MOCK_INVITE_CODE}?x=1`]) {
+      window.location.hash = hash
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+      expect(window.location.hash).toBe('#/home')
+    }
+    expect(await waitForHeading('ログイン')).toBeInTheDocument()
+    expect(screen.queryByLabelText('アカウント名')).not.toBeInTheDocument()
+  })
+
   it('本人の行を読めないときは、行なしと同じに進めず、読み直しとログアウトを出す。読み直すとオーナーの Invites が出る', async () => {
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
     backend.member.fail = true
