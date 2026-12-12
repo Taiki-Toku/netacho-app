@@ -2,6 +2,7 @@
 // 本物は supabaseBackend.ts が作る。試験ではこの形のモックを渡す(ネットワークを使わない)。
 // このファイルは supabase-js を import しない(モードの判定とエラーの分類を、通信なしで試験するため)。
 import type { FeedEntry, Item } from './types.ts'
+import type { QrPath } from '../lib/qrSvg.ts'
 
 export type AuthFailure =
   | 'invalid-code'
@@ -34,6 +35,8 @@ export interface TotpEnrollment {
   id: string
   secret: string
   uri: string | null
+  /** QR コード(黒いマスの位置だけ。読めなければ null) */
+  qr: QrPath | null
 }
 
 export interface AuthApi {

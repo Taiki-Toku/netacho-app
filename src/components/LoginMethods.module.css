@@ -109,3 +109,22 @@
   font-size: var(--fs-12);
   color: var(--muted);
 }
+
+/* QR コード:読み取りやすさのため、暗い画面でも白地に黒で出す */
+.qrFigure {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.qr {
+  width: var(--qr-size);
+  height: var(--qr-size);
+}
+
+.qrLight {
+  fill: var(--qr-light);
+}
+
+.qrDark {
+  fill: var(--qr-dark);
+}

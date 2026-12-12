@@ -119,7 +119,7 @@ export function mockBackend({
         totp.factors = totp.factors.filter((factor) => factor.verified)
         const id = `factor-${totp.factors.length + 1}`
         totp.factors.push({ id, name, verified: false })
-        return Promise.resolve({ id, secret: 'JBSWY3DPEHPK3PXP', uri: `otpauth://totp/NODAL:${encodeURIComponent(email)}?secret=JBSWY3DPEHPK3PXP` })
+        return Promise.resolve({ id, secret: 'JBSWY3DPEHPK3PXP', uri: `otpauth://totp/NODAL:${encodeURIComponent(email)}?secret=JBSWY3DPEHPK3PXP`, qr: { size: 12, path: 'M3 3h3v3h-3z' } })
       }),
       confirmTotp: vi.fn<AuthApi['confirmTotp']>((id, code) => {
         const factor = totp.factors.find((other) => other.id === id)

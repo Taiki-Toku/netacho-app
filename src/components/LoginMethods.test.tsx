@@ -5,8 +5,12 @@ import { PASSWORD_MIN_LENGTH } from '../data/backend.ts'
 import { MOCK_TOTP, mockBackend } from '../test/mockBackend.ts'
 import { LoginMethods } from './LoginMethods.tsx'
 
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+
 afterEach(() => {
   vi.restoreAllMocks()
+  if (originalClipboard === undefined) Reflect.deleteProperty(navigator, 'clipboard')
+  else Object.defineProperty(navigator, 'clipboard', originalClipboard)
 })
 
 describe('LoginMethods', () => {
@@ -16,7 +20,8 @@ describe('LoginMethods', () => {
     expect(await screen.findByText(/まだありません/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/追加する認証アプリの名前/), { target: { value: ' iPhone ' } })
     fireEvent.click(screen.getByRole('button', { name: '認証アプリを追加' }))
-    const link = await screen.findByRole('link', { name: '認証アプリで開く' })
+    const link = await screen.findByRole('link', { name: /この端末で開く/ })
+    expect(screen.getByRole('img', { name: '認証アプリで読み取る QR コード' }).querySelector('path')?.getAttribute('d')).toBe('M3 3h3v3h-3z')
     expect(link.getAttribute('href')).toMatch(/^otpauth:\/\/totp\//)
     expect(backend.auth.enrollTotp).toHaveBeenCalledWith('iPhone')
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
@@ -33,12 +38,29 @@ describe('LoginMethods', () => {
 
   it('TST-AUTH2-07 otpauth://totp/ でない URI はリンクにしない(秘密の文字列だけ)', async () => {
     const backend = mockBackend({ signedIn: true })
-    backend.auth.enrollTotp.mockResolvedValueOnce({ id: 'f', secret: 'ABC', uri: 'javascript:alert(1)' })
+    backend.auth.enrollTotp.mockResolvedValueOnce({ id: 'f', secret: 'ABC', uri: 'javascript:alert(1)', qr: null })
     render(<LoginMethods auth={backend.auth} />)
     fireEvent.change(await screen.findByLabelText(/追加する認証アプリの名前/), { target: { value: 'PC' } })
     fireEvent.click(screen.getByRole('button', { name: '認証アプリを追加' }))
     expect(await screen.findByText('ABC')).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('TST-AUTH2-07 秘密の文字列をコピーでき、失敗したら長押しを案内する(QR が読めないときは QR を出さない)', async () => {
+    const backend = mockBackend({ signedIn: true })
+    backend.auth.enrollTotp.mockResolvedValueOnce({ id: 'f', secret: 'ABC', uri: null, qr: null })
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<LoginMethods auth={backend.auth} />)
+    fireEvent.change(await screen.findByLabelText(/追加する認証アプリの名前/), { target: { value: 'PC' } })
+    fireEvent.click(screen.getByRole('button', { name: '認証アプリを追加' }))
+    const copy = await screen.findByRole('button', { name: '秘密の文字列をコピー' })
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    fireEvent.click(copy)
+    expect(await screen.findByText(/コピーしました/)).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith('ABC')
+    fireEvent.click(copy)
+    expect(await screen.findByText(/長押しして選んでください/)).toBeInTheDocument()
   })
 
   it('TST-AUTH2-07 外す:確かめてから外し、一覧から消える', async () => {
