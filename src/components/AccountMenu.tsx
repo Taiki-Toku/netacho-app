@@ -1,5 +1,5 @@
 // 上のバーのアカウントのメニュー(ログイン中だけ。Supabase・GitHub などの右上のアカウントのメニューと同じ形)。
-// ボタンで開く一覧:ログイン中のメールアドレス、Account(ログインとセキュリティ)、Settings、Saved、Weekly digest、Sign out、版。
+// ボタンで開く一覧:ログイン中のメールアドレス、Account(プロフィールとセキュリティ)、Settings、Saved、Weekly digest、Sign out、版。
 // 項目の名前は英語(2026-12-12 オーナー)。
 // 開閉はボタンの aria-expanded で伝える(ナビゲーションの一覧なので role="menu" は使わない)。
 // Esc・外を押す・項目を選ぶ・画面が変わると閉じる。Esc で閉じたときはボタンに戻る
@@ -65,7 +65,7 @@ export function AccountMenu({ account, route }: AccountMenuProps) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         data-account-menu=""
-        data-current={route.name === 'settings' ? 'true' : undefined}
+        data-current={route.name === 'settings' || route.name === 'account' ? 'true' : undefined}
         onClick={() => {
           setOpen((value) => !value)
         }}
@@ -79,7 +79,7 @@ export function AccountMenu({ account, route }: AccountMenuProps) {
             <p className={styles.email}>{account.email ?? '—'}</p>
           </div>
           <ul className={styles.list}>
-            <MenuLink href={hrefFor({ name: 'settings', page: 'security' })} icon="account" label="Account" />
+            <MenuLink href={hrefFor({ name: 'account', page: 'profile' })} icon="account" label="Account" />
             <MenuLink href={hrefFor({ name: 'settings' })} icon="gear" label="Settings" />
           </ul>
           <ul className={styles.list}>

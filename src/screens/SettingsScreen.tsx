@@ -1,4 +1,5 @@
-// 設定(仕様 4 章の 8):アカウント(ログアウト)、ログインとセキュリティ(ログイン中だけ。パスワードと二段階認証のページへの入口。詳細設計 9.3)、保存(件数、残っていれば前の版の評価・メモの件数、削除)、このアプリについて(版と最後に読み込んだ時刻)
+// 設定(仕様 4 章の 8):アプリの設定。ログイン中は、アカウントの項目を Account(#/account、詳細設計 9.3)に移し、入口だけを置く。
+// ログインしていない(見本のデータ)ときは、この端末のデータ(件数、残っていれば前の版の評価・メモの件数、削除)。どちらも、このアプリについて(版と最後に読み込んだ時刻)
 // Supabase モード(ログインあり)では保存はアカウントにあり、ログアウトで端末のデータが消える(詳細設計 7.4)
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { hrefFor, settingsOrigin } from '../app/router.ts'
@@ -11,7 +12,6 @@ import pageStyles from '../components/page.module.css'
 import styles from './SettingsScreen.module.css'
 
 const CONFIRM_TEXT = 'この端末の NODAL のデータ(保存と、前の版の評価・メモ)をすべて削除します。元に戻せません。'
-const CONFIRM_TEXT_ACCOUNT = 'アカウントの保存と開いた記事の記録、この端末に残っている前の版の評価・メモをすべて削除します。元に戻せません。'
 
 interface PartProps {
   id: string
@@ -81,9 +81,9 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
   const signedIn = account !== null
 
   function clearDeviceData() {
-    if (!window.confirm(signedIn ? CONFIRM_TEXT_ACCOUNT : CONFIRM_TEXT)) return
+    if (!window.confirm(CONFIRM_TEXT)) return
     store.clear()
-    setNotice(signedIn ? '保存と記録を削除しました' : 'この端末のデータを削除しました')
+    setNotice('この端末のデータを削除しました')
   }
 
   // 「戻る」は、設定を開く前に見ていた画面へ(ジャンルのタブ・絞り込み・開いていた詳細は URL に入っている)。
@@ -109,28 +109,21 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
         設定
       </h1>
       <div className={styles.card}>
-        <Part id="settings-account" eyebrow="ACCOUNT / 01" title="アカウント">
-          {account === null ? (
+        {account === null ? (
+          <Part id="settings-account" eyebrow="ACCOUNT / 01" title="アカウント">
             <p className={styles.text}>ログインしていません。見本のデータを表示しています。</p>
-          ) : (
-            <>
-              <Rows rows={[{ label: 'メールアドレス', value: account.email ?? '—' }]} />
-              <button type="button" className={pageStyles.textLink} onClick={account.signOut}>
-                ログアウト
-              </button>
-            </>
-          )}
-        </Part>
-        {account !== null ? (
-          <Part id="settings-signin" eyebrow="SECURITY / 02" title="ログインとセキュリティ" badge="ACCOUNT" href={hrefFor({ name: 'settings', page: 'security' })}>
-            <p className={styles.text}>パスワードと二段階認証を管理します。</p>
           </Part>
-        ) : null}
+        ) : (
+          <Part id="settings-account" eyebrow="ACCOUNT / 01" title="アカウント" badge="ACCOUNT" href={hrefFor({ name: 'account', page: 'profile' })}>
+            <p className={styles.text}>メールアドレス、ログアウト、保存の削除、パスワードと二段階認証は Account で管理します。</p>
+          </Part>
+        )}
+        {signedIn ? null : (
         <Part
           id="settings-device"
-          eyebrow={signedIn ? 'SAVED / 03' : 'THIS DEVICE / 02'}
-          title={signedIn ? '保存' : 'この端末のデータ'}
-          badge={signedIn ? 'ACCOUNT' : 'DEVICE ONLY'}
+          eyebrow="THIS DEVICE / 02"
+          title="この端末のデータ"
+          badge="DEVICE ONLY"
         >
           {/* 前の版で付けた評価・メモは画面では使わないが、メモには会社の情報が入りうるため、残っているときだけ件数を出し、
               下の「すべて削除」で消せることが分かるようにする(詳細設計 5.7.1、REQ-F-17) */}
@@ -141,23 +134,24 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
                 ? [
                     {
                       label: '前の版の評価・メモ',
-                      value: signedIn ? `${counts.legacyFeedback}件。この端末だけに残り、ログアウトで消えます` : `${counts.legacyFeedback}件。今は使っていません`,
+                      value: `${counts.legacyFeedback}件。今は使っていません`,
                     },
                   ]
                 : []),
             ]}
           />
           <button type="button" className={styles.danger} onClick={clearDeviceData}>
-            {signedIn ? '保存と記録をすべて削除' : 'この端末の NODAL データをすべて削除'}
+            この端末の NODAL データをすべて削除
           </button>
           <p className={styles.status} aria-live="polite">
             {notice}
           </p>
           <p className={styles.note}>
-            {signedIn ? '保存はアカウントに残り、ほかの端末でも見られます。ログアウトすると、この端末に残した記録は消えます。' : 'このデータは、この端末にだけあります。'}
+            このデータは、この端末にだけあります。
           </p>
         </Part>
-        <Part id="settings-about" eyebrow={signedIn ? 'ABOUT / 04' : 'ABOUT / 03'} title="このアプリについて">
+        )}
+        <Part id="settings-about" eyebrow={signedIn ? 'ABOUT / 02' : 'ABOUT / 03'} title="このアプリについて">
           <div className={styles.brand}>
             <BrandMark />
             <span className={styles.brandName}>NODAL</span>

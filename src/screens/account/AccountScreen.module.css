@@ -1,0 +1,135 @@
+/* アカウント(詳細設計 9.3):区分の一覧(PC は左の列、スマホは上の横並び)と中身。値はすべて既存のトークン */
+
+.layout {
+  display: grid;
+  grid-template-columns: var(--account-nav-w) minmax(0, var(--security-max-w));
+  gap: var(--sp-8);
+  align-items: start;
+}
+
+.nav {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--sp-4));
+}
+
+.back {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  color: var(--muted);
+  font-size: var(--fs-13);
+  margin-bottom: var(--sp-3);
+}
+
+@media (hover: hover) {
+  .back:hover {
+    color: var(--accent);
+  }
+}
+
+.navLabel {
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-nav-label);
+  color: var(--muted);
+  margin-bottom: var(--sp-2);
+}
+
+.navList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-14);
+  color: var(--ink-soft);
+}
+
+.navItem[aria-current='page'] {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+@media (hover: hover) {
+  .navItem:hover {
+    color: var(--ink);
+  }
+}
+
+.content {
+  min-width: 0;
+}
+
+.rows {
+  margin: var(--sp-2) 0 var(--sp-3);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sp-4);
+  padding: var(--sp-2h) 0;
+  font-size: var(--fs-14);
+}
+
+.row + .row {
+  border-top: var(--line-thin) solid var(--line-row);
+}
+
+.row dt {
+  color: var(--muted);
+  font-size: var(--fs-13);
+}
+
+.row dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.danger {
+  margin-top: var(--sp-3);
+  min-height: var(--tap);
+  padding: 0 var(--sp-4);
+  border: var(--line-thin) solid var(--sev-critical);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--sev-critical);
+  font-size: var(--fs-14);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+/* スマホ:区分を上に横並び */
+@media (--bp-mobile) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+
+  .nav {
+    position: static;
+  }
+
+  .navLabel {
+    display: none;
+  }
+
+  .navList {
+    display: flex;
+    gap: var(--sp-2);
+    border-bottom: var(--line-thin) solid var(--line);
+    padding-bottom: var(--sp-2);
+  }
+}

@@ -1,7 +1,7 @@
 // 上のバー:印と名前(ホームへのリンク)、日付、さがす(欄と候補は SearchBox)、設定(歯車。仕様 4 章の 8)。
 // ログイン中は歯車の代わりにアカウントのメニュー(ログインとセキュリティ・設定・ログアウト。詳細設計 9.3)
 import type { Route } from '../app/router.ts'
-import { hrefFor } from '../app/router.ts'
+import { hrefFor, isSettingsLike } from '../app/router.ts'
 import { useAccount } from '../app/session.ts'
 import type { LoadedData } from '../data/source.ts'
 import { AccountMenu } from './AccountMenu.tsx'
@@ -36,7 +36,7 @@ export function TopBar({ route, dateLabel, data }: TopBarProps) {
             className={styles.settings}
             href={hrefFor({ name: 'settings' })}
             aria-label="設定"
-            aria-current={route.name === 'settings' ? 'page' : undefined}
+            aria-current={isSettingsLike(route) ? 'page' : undefined}
           >
             <Icon name="gear" />
           </a>

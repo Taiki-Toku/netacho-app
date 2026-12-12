@@ -23,7 +23,7 @@ export function AuthenticatorScreen({ auth, now = () => new Date() }: { auth: Au
   const [notice, setNotice] = useState('')
   // 開発時の StrictMode で effect が2回走っても、登録を2回始めない
   const started = useRef(false)
-  const securityHref = hrefFor({ name: 'settings', page: 'security' })
+  const securityHref = hrefFor({ name: 'account', page: 'security' })
 
   useEffect(() => {
     if (started.current) return

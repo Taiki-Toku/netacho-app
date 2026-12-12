@@ -33,11 +33,12 @@ export type Route =
   | { name: 'timeline'; tag: string }
   /** 週刊のまとめ(FUT-04、詳細設計 12章)。end は週の最後の配信日。null は日付なし(最新の配信日)、'' は形の違う日付 */
   | { name: 'weekly'; end: string | null }
-  /** 設定。page は設定の中のページ(無ければ設定のトップ。詳細設計 9.3) */
-  | { name: 'settings'; page?: SettingsPage }
+  /** 設定(アプリの設定) */
+  | { name: 'settings' }
+  /** アカウント(ログイン中だけ。詳細設計 9.3):Profile、Security(ログインとセキュリティ)と、その中のパスワードの再設定・認証アプリの登録 */
+  | { name: 'account'; page: AccountPage }
 
-/** 設定の中のページ:ログインとセキュリティ、パスワードの再設定、認証アプリの登録 */
-export type SettingsPage = 'security' | 'password' | 'authenticator'
+export type AccountPage = 'profile' | 'security' | 'password' | 'authenticator'
 
 const HOME: Route = { name: 'home' }
 
@@ -129,15 +130,19 @@ export function parseHash(hash: string): Route {
       return { name: 'timeline', tag: (query.get('tag') ?? '').trim() }
     case 'weekly':
       return { name: 'weekly', end: asArchiveDate(second) }
-    case 'settings': {
-      if (second !== 'security') return { name: 'settings' }
-      const third = parts[2]
-      if (third === undefined) return { name: 'settings', page: 'security' }
-      return third === 'password' || third === 'authenticator' ? { name: 'settings', page: third } : { name: 'settings', page: 'security' }
-    }
+    case 'account':
+      return { name: 'account', page: asAccountPage(second, parts[2]) }
+    case 'settings':
+      // 前の版の #/settings/security… は、アカウントの同じページへ(ブックマーク・開いたままの画面のため)
+      return second === 'security' ? { name: 'account', page: asAccountPage(second, parts[2]) } : { name: 'settings' }
     default:
       return HOME
   }
+}
+
+function asAccountPage(second: string | undefined, third: string | undefined): AccountPage {
+  if (second !== 'security') return 'profile'
+  return third === 'password' || third === 'authenticator' ? third : 'security'
 }
 
 function withQuery(path: string, params: Record<string, string>): string {
@@ -173,14 +178,16 @@ export function hrefFor(route: Route): string {
     case 'weekly':
       return route.end === null || route.end === '' ? '#/weekly' : `#/weekly/${encodeURIComponent(route.end)}`
     case 'settings':
+      return '#/settings'
+    case 'account':
       switch (route.page) {
-        case undefined:
-          return '#/settings'
+        case 'profile':
+          return '#/account'
         case 'security':
-          return '#/settings/security'
+          return '#/account/security'
         case 'password':
         case 'authenticator':
-          return `#/settings/security/${route.page}`
+          return `#/account/security/${route.page}`
       }
   }
 }
@@ -202,7 +209,9 @@ export function screenKey(route: Route): string {
     case 'timeline':
       return `timeline:${route.tag}`
     case 'settings':
-      return route.page === undefined ? 'settings' : `settings:${route.page}`
+      return 'settings'
+    case 'account':
+      return `account:${route.page}`
     default:
       return route.name
   }
@@ -235,7 +244,7 @@ function isStateRecord(value: unknown): value is Record<string, unknown> {
  */
 export function rememberSettingsOrigin(oldUrl: string, newUrl: string) {
   // 届いた知らせが今の項目への移動のときだけ(続けて移ったとき、前の移動の知らせが遅れて届くことがあるため)
-  if (newUrl !== window.location.href || parseHash(window.location.hash).name !== 'settings') return
+  if (newUrl !== window.location.href || !isSettingsLike(parseHash(window.location.hash))) return
   const state: unknown = window.history.state
   if (isStateRecord(state) && typeof state[SETTINGS_FROM_KEY] === 'string') return
   let oldHash: string
@@ -244,7 +253,7 @@ export function rememberSettingsOrigin(oldUrl: string, newUrl: string) {
   } catch {
     return
   }
-  if (parseHash(oldHash).name === 'settings') return
+  if (isSettingsLike(parseHash(oldHash))) return
   window.history.replaceState({ ...(isStateRecord(state) ? state : {}), [SETTINGS_FROM_KEY]: oldHash }, '', window.location.href)
 }
 
@@ -258,7 +267,12 @@ export function settingsOrigin(): Route | null {
   const from = state[SETTINGS_FROM_KEY]
   if (typeof from !== 'string') return null
   const route = parseHash(from)
-  return route.name === 'settings' ? null : route
+  return isSettingsLike(route) ? null : route
+}
+
+/** 設定とアカウント:戻り先(前に見ていた画面)を覚える側の画面 */
+export function isSettingsLike(route: Route): boolean {
+  return route.name === 'settings' || route.name === 'account'
 }
 
 /** replaceRoute で URL を変えたことを useRoute に知らせる先(replaceState は hashchange を起こさないため) */
