@@ -268,10 +268,10 @@ export function takeInviteCode(): string | null {
   return INVITE_CODE_PATTERN.test(code) ? code : null
 }
 
-/** ログインの後の確かめ:checking(読んでいる)/setup(認証アプリの登録が要る。招待で入った人)/ready */
-type GateState = 'checking' | 'setup' | 'ready'
+/** ログインの後の確かめ:checking(読んでいる)/setup(認証アプリの登録が要る。招待で入った人)/error(通信などで読めない)/ready */
+type GateState = 'checking' | 'setup' | 'error' | 'ready'
 
-/** app_users の本人の行と、次に出す画面。読めなければ行なしで ready(今までどおり) */
+/** app_users の本人の行と、次に出す画面。行が無いのは ready(許可の無い人は RLS で 0 行)。読めなければ error(行なしと区別して再試行させる) */
 async function gateOf(backend: Backend): Promise<[Membership | null, GateState]> {
   try {
     const row = await backend.auth.membership()
@@ -279,7 +279,7 @@ async function gateOf(backend: Backend): Promise<[Membership | null, GateState]>
     const factors = await backend.auth.listTotp()
     return [row, factors.some((factor) => factor.verified) ? 'ready' : 'setup']
   } catch {
-    return [null, 'ready']
+    return [null, 'error']
   }
 }
 
@@ -320,6 +320,21 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   // app_users の本人の行と、認証アプリの登録が要るか
   const [membership, setMembership] = useState<Membership | null>(null)
   const [gate, setGate] = useState<GateState>('checking')
+  // 起動の後に招待の URL へ移ったとき(開いているタブのアドレス欄に貼ったときなど)も受け取り、URL から消す
+  useEffect(() => {
+    const onHash = () => {
+      if (!window.location.hash.startsWith('#/invite/')) return
+      const code = takeInviteCode()
+      // ログイン中は受け取らない(URL から消すだけ)。ログアウトの後に作成の画面を出さないため
+      if (code !== null && session !== 'signedIn') setInviteCode(code)
+      // URL は #/home に置き換えた(replaceState は hashchange を出さない)ので、画面の行き先にも知らせる
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+    }
+  }, [session])
 
   // 端末に残したデータを消す(ASVS V14.3.1。詳細設計 7.4)。ログアウトのボタンでも、セッションが無い・切れた・ほかのタブで
   // ログアウトした(ログイン画面を出す)ときでも同じに消す(閉じている間に切れたときも、次に開いたときに消える)。
@@ -430,6 +445,24 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
     return (
       <main id="main" className={styles.main}>
         <LoadingState />
+      </main>
+    )
+  }
+  if (gate === 'error') {
+    // 本人の行を読めないまま画面を出すと、オーナーの Invites などが理由なく消える。読み直しとログアウトを出す
+    return (
+      <main id="main" className={`${styles.main} ${styles.setup}`}>
+        <div className={styles.setupBar}>
+          <button type="button" className={styles.setupSignOut} onClick={signOut}>
+            ログアウト
+          </button>
+        </div>
+        <ErrorState
+          onRetry={() => {
+            setGate('checking')
+            setGateRun((n) => n + 1)
+          }}
+        />
       </main>
     )
   }

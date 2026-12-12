@@ -124,6 +124,31 @@ describe('アカウント名でのログイン', () => {
   })
 })
 
+describe('招待とログインの確かめの例外', () => {
+  it('ログイン画面を開いたまま招待の URL に移っても、作成の画面になり URL からコードが消える', async () => {
+    const backend = mockBackend({ membership: null })
+    renderSupabase(backend)
+    await waitForHeading('ログイン')
+    window.location.hash = `#/invite/${MOCK_INVITE_CODE}`
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    expect(await screen.findByLabelText('アカウント名')).toBeInTheDocument()
+    expect(window.location.hash).toBe('#/home')
+  })
+
+  it('本人の行を読めないときは、行なしと同じに進めず、読み直しとログアウトを出す。読み直すとオーナーの Invites が出る', async () => {
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
+    backend.member.fail = true
+    renderSupabase(backend, '#/account')
+    expect(await screen.findByRole('alert')).toHaveTextContent('データを読み込めませんでした')
+    expect(backend.loadItems).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'ログアウト' })).toBeInTheDocument()
+    backend.member.fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'もう一度読み込む' }))
+    expect(await waitForHeading('プロフィール')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Invites' })).toBeInTheDocument()
+  })
+})
+
 describe('オーナーの招待の画面', () => {
   it('オーナーには Invites が出て、招待を作ると QR とリンクのコピーが出る。一覧に未使用で並び、取り消せる', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)

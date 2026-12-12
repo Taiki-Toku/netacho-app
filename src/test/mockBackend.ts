@@ -47,7 +47,8 @@ export function mockBackend({
   membership = { isOwner: true, mfaRequired: false },
   signUpResult = { ok: true },
 }: MockOptions = {}) {
-  const member = { value: membership }
+  // fail:本人の行を読むと通信の失敗になる(試験の途中で切り替える)
+  const member = { value: membership, fail: false }
   // 招待と利用者(オーナーの画面の試験用)
   const roster = { invites: [] as InviteRow[], members: [{ userId: 'owner', account: null, isOwner: true, joinedAt: '2026-11-19T00:00:00Z' }] as MemberRow[], next: 1 }
   const invites = {
@@ -185,7 +186,9 @@ export function mockBackend({
         }
         return Promise.resolve(signUpResult)
       }),
-      membership: vi.fn<AuthApi['membership']>(() => Promise.resolve(member.value === null ? null : { ...member.value })),
+      membership: vi.fn<AuthApi['membership']>(() =>
+        member.fail ? Promise.reject(new Error('network')) : Promise.resolve(member.value === null ? null : { ...member.value }),
+      ),
     },
     saves,
     opens,
