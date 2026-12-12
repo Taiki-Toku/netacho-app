@@ -24,7 +24,19 @@ function intOf(value: string | null): number | null {
 /** 読めない形なら null(そのときは秘密の文字列だけで登録する) */
 export function qrPathOf(qrCode: string | null | undefined): QrPath | null {
   if (typeof qrCode !== 'string' || qrCode === '' || typeof DOMParser === 'undefined') return null
-  const text = qrCode.replace(DATA_PREFIX, '')
+  // 頭の data: の部分・XML 宣言・コメントは捨て、<svg から読む(版によって頭に付くものが違っても読めるように)。
+  // URL の形に符号化された文字列(%3Csvg…)なら戻してから読む
+  let raw = qrCode.replace(DATA_PREFIX, '')
+  if (!raw.includes('<svg') && /%3Csvg/i.test(raw)) {
+    try {
+      raw = decodeURIComponent(raw)
+    } catch {
+      return null
+    }
+  }
+  const at = raw.indexOf('<svg')
+  if (at < 0) return null
+  const text = raw.slice(at)
   let doc: Document
   try {
     doc = new DOMParser().parseFromString(text, 'image/svg+xml')

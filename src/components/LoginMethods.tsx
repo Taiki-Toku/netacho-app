@@ -2,7 +2,6 @@
 // パスワードと秘密の文字列は画面の欄にだけ置き、保存・ログには出さない。秘密の文字列は追加の途中だけ出し、確定したら手放す
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { PASSWORD_MIN_LENGTH, type AuthApi, type AuthResult, type TotpEnrollment, type TotpFactor } from '../data/backend.ts'
-import { otpauthHref } from '../lib/safeUrl.ts'
 import pageStyles from './page.module.css'
 import styles from './LoginMethods.module.css'
 
@@ -11,6 +10,11 @@ const NAME_MAX = 32
 
 function digitsOnly(value: string): string {
   return value.normalize('NFKC').replace(/\D/g, '').slice(0, CODE_LENGTH)
+}
+
+/** セットアップキーを4文字ずつ区切って見せる(写し間違いを減らす。コピーは区切らない元の値) */
+function groupKey(secret: string): string {
+  return secret.match(/.{1,4}/g)?.join(' ') ?? secret
 }
 
 function failureText(result: AuthResult & { ok: false }): string {
@@ -106,7 +110,7 @@ export function LoginMethods({ auth, email }: { auth: AuthApi; email: string | n
     try {
       await navigator.clipboard.writeText(secret)
       // コピーした秘密は、ユニバーサルクリップボードでほかの端末に渡ることがあるため、上書きを勧める
-      setNotice('セットアップキーをコピーしました。認証アプリに貼り付けたあと、別の文字をコピーしてクリップボードから消してください。')
+      setNotice('キーをコピーしました。認証アプリに貼り付けたあと、別の文字をコピーしてクリップボードから消してください。')
     } catch {
       setNotice('コピーできませんでした。セットアップキーを長押しして選択してください。')
     }
@@ -139,7 +143,6 @@ export function LoginMethods({ auth, email }: { auth: AuthApi; email: string | n
     if (result.ok) await reload()
   }
 
-  const href = enrollment?.uri != null ? otpauthHref(enrollment.uri) : null
   const inputType = reveal ? 'text' : 'password'
 
   return (
@@ -251,37 +254,32 @@ export function LoginMethods({ auth, email }: { auth: AuthApi; email: string | n
         </form>
       ) : (
         <form className={styles.form} onSubmit={(event) => void confirm(event)}>
-          <p className={styles.text}>認証アプリでこのアカウントを追加し、表示された6桁のコードを入力してください。</p>
+          <p className={styles.step}>1. 認証アプリで、この QR コードをスキャンしてください。</p>
           {enrollment.qr !== null ? (
-            <figure className={styles.qrFigure}>
-              <svg
-                className={styles.qr}
-                role="img"
-                aria-label="認証アプリで読み取る QR コード"
-                viewBox={`0 0 ${enrollment.qr.size} ${enrollment.qr.size}`}
-                shapeRendering="crispEdges"
-              >
-                <rect className={styles.qrLight} width={enrollment.qr.size} height={enrollment.qr.size} />
-                <path className={styles.qrDark} d={enrollment.qr.path} />
-              </svg>
-              <figcaption className={styles.note}>別の端末の認証アプリで QR コードをスキャンします。</figcaption>
-            </figure>
-          ) : null}
-          {href !== null ? (
-            <>
-              <a className={styles.button} href={href}>
-                認証アプリで開く
-              </a>
-              <p className={styles.note}>開くアプリは端末の設定で決まります。目的のアプリが開かない場合は、セットアップキーを使ってください。</p>
-            </>
-          ) : null}
+            <svg
+              className={styles.qr}
+              role="img"
+              aria-label="認証アプリで読み取る QR コード"
+              viewBox={`0 0 ${enrollment.qr.size} ${enrollment.qr.size}`}
+              shapeRendering="crispEdges"
+            >
+              <rect className={styles.qrLight} width={enrollment.qr.size} height={enrollment.qr.size} />
+              <path className={styles.qrDark} d={enrollment.qr.path} />
+            </svg>
+          ) : (
+            <p className={styles.text}>QR コードを表示できませんでした。下のセットアップキーで登録してください。</p>
+          )}
+          <p className={styles.text}>スキャンできない場合は、認証アプリでキーを手動で入力してください。</p>
           <p className={styles.label}>セットアップキー</p>
-          <code className={styles.secret}>{enrollment.secret}</code>
+          <code className={styles.secret}>
+            {groupKey(enrollment.secret)}
+          </code>
           <button type="button" className={styles.button} onClick={() => void copySecret(enrollment.secret)}>
-            セットアップキーをコピー
+            キーをコピー
           </button>
+          <p className={styles.step}>2. 認証アプリに表示された6桁のコードを入力してください。</p>
           <label className={styles.label} htmlFor="settings-totp-code">
-            6桁のコード
+            確認コード
           </label>
           <input
             id="settings-totp-code"
