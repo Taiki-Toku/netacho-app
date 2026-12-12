@@ -10,6 +10,7 @@ import {
   genreLabelOf,
   searchFeed,
   searchGenres,
+  itemsWithTag,
   searchItems,
   vulnerabilities,
 } from '../data/queries.ts'
@@ -39,12 +40,19 @@ export function SearchScreen({ data, q }: SearchScreenProps) {
   const feed = searchFeed(announcements(data.feed), q)
   const vulns = searchFeed(vulnerabilities(data.feed), q)
   const genres = searchGenres(data.genres, q)
+  const tagCount = itemsWithTag(data.items, q).length
 
   return (
     <section aria-labelledby="search-title">
       <h1 id="search-title" className={pageStyles.heading} tabIndex={-1}>
         「{q}」の結果
       </h1>
+      {/* 検索語がタグと一致するときは、そのタグの年表への入口(FUT-04、詳細設計 11章) */}
+      {tagCount > 0 ? (
+        <a className={pageStyles.textLink} href={hrefFor({ name: 'timeline', tag: q })}>
+          「{q}」の年表を見る({tagCount}件)
+        </a>
+      ) : null}
       <div className={pageStyles.sectionHead}>
         <h2 className={pageStyles.sectionTitle}>ニュース</h2>
         <span className={pageStyles.caption}>{items.length}件</span>

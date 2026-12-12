@@ -245,3 +245,29 @@ export function isNewEntry(entry: FeedEntry, seenAt: string | null): boolean {
 export function countNew(entries: readonly FeedEntry[], seenAt: string | null): number {
   return entries.filter((entry) => isNewEntry(entry, seenAt)).length
 }
+
+/** タグを比べる形(前後の空白を外し、NFKC と小文字にそろえる) */
+function tagKey(tag: string): string {
+  return tag.normalize('NFKC').trim().toLowerCase()
+}
+
+/** そのタグが付いたニュース(系譜タイムライン、FUT-04)。配信日の古い順、同じ日は id の順 */
+export function itemsWithTag(items: readonly Item[], tag: string): Item[] {
+  const key = tagKey(tag)
+  if (key === '') return []
+  return items
+    .filter((item) => item.tags.some((other) => tagKey(other) === key))
+    .sort((a, b) => (a.date === b.date ? a.id.localeCompare(b.id) : a.date.localeCompare(b.date)))
+}
+
+/** 配信日の月(YYYY-MM)ごとに分ける。並びは渡した順のまま */
+export function groupByMonth(items: readonly Item[]): { month: string; items: Item[] }[] {
+  const groups: { month: string; items: Item[] }[] = []
+  for (const item of items) {
+    const month = item.date.slice(0, 7)
+    const last = groups.at(-1)
+    if (last?.month === month) last.items.push(item)
+    else groups.push({ month, items: [item] })
+  }
+  return groups
+}

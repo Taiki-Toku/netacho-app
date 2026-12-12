@@ -37,6 +37,7 @@ import { LoginScreen } from './screens/LoginScreen.tsx'
 import { SavedScreen } from './screens/SavedScreen.tsx'
 import { SearchScreen } from './screens/SearchScreen.tsx'
 import { SettingsScreen } from './screens/SettingsScreen.tsx'
+import { TimelineScreen } from './screens/TimelineScreen.tsx'
 import { VulnDetailScreen } from './screens/VulnDetailScreen.tsx'
 import { VulnScreen } from './screens/VulnScreen.tsx'
 import styles from './App.module.css'
@@ -68,6 +69,8 @@ function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: bo
       return <ArchiveScreen data={data} date={route.date} today={tokyoToday(new Date())} />
     case 'search':
       return <SearchScreen data={data} q={route.q} />
+    case 'timeline':
+      return <TimelineScreen data={data} tag={route.tag} />
     case 'settings':
       return <SettingsScreen loadedAt={loadedAt} />
   }
@@ -84,6 +87,7 @@ function isListHash(hash: string): boolean {
     case 'saved':
     case 'archive':
     case 'search':
+    case 'timeline':
     case 'feed':
     case 'vuln':
       return true
@@ -110,7 +114,8 @@ function hasRail(route: Route): boolean {
     route.name === 'feed' ||
     route.name === 'saved' ||
     route.name === 'archive' ||
-    route.name === 'search'
+    route.name === 'search' ||
+    route.name === 'timeline'
   )
 }
 

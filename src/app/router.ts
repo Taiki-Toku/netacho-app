@@ -29,6 +29,8 @@ export type Route =
   /** バックナンバー。date は配信日。null は日付なし(#/archive)、'' は形の違う・暦に無い日付(空の状態を出す) */
   | { name: 'archive'; date: string | null }
   | { name: 'search'; q: string }
+  /** 系譜タイムライン(FUT-04、詳細設計 11章)。tag はタグの文字そのまま(大文字・小文字は区別しない) */
+  | { name: 'timeline'; tag: string }
   | { name: 'settings' }
 
 const HOME: Route = { name: 'home' }
@@ -117,6 +119,8 @@ export function parseHash(hash: string): Route {
       return { name: 'archive', date: asArchiveDate(second) }
     case 'search':
       return { name: 'search', q: (query.get('q') ?? '').trim() }
+    case 'timeline':
+      return { name: 'timeline', tag: (query.get('tag') ?? '').trim() }
     case 'settings':
       return { name: 'settings' }
     default:
@@ -152,6 +156,8 @@ export function hrefFor(route: Route): string {
       return route.date === null || route.date === '' ? '#/archive' : `#/archive/${encodeURIComponent(route.date)}`
     case 'search':
       return withQuery('#/search', { q: route.q })
+    case 'timeline':
+      return withQuery('#/timeline', { tag: route.tag })
     case 'settings':
       return '#/settings'
   }
@@ -171,6 +177,8 @@ export function screenKey(route: Route): string {
       return `${route.name}:${route.id}`
     case 'search':
       return `search:${route.q}`
+    case 'timeline':
+      return `timeline:${route.tag}`
     default:
       return route.name
   }
