@@ -314,12 +314,12 @@ describe('Supabase モード:ログアウト', () => {
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
   })
 
-  it('設定の画面にメールアドレスと読み込み元を出し、ログアウトで、ネタを手放してログイン画面に戻る', async () => {
+  it('設定の画面にメールアドレスを出し(基盤の名前は出さない)、ログアウトで、ネタを手放してログイン画面に戻る', async () => {
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
     renderSupabase(backend, '#/settings')
     await waitForHeading('設定')
     expect(screen.getByText('owner@example.com')).toBeInTheDocument()
-    expect(screen.getByText('Supabase')).toBeInTheDocument()
+    expect(screen.queryByText(/Supabase/)).not.toBeInTheDocument()
     expect(screen.queryByText('ログインなし(見本のデータ)')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }))
     expect(await waitForHeading('ログイン')).toBeInTheDocument()

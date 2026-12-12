@@ -42,7 +42,7 @@ describe('設定', () => {
     await waitForHeading('設定')
     expect(screen.getByText('ログインなし(見本のデータ)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
-    expect(rowValue('ニュースの読み込み元')).toBe('見本')
+    expect(screen.queryByText('ニュースの読み込み元')).not.toBeInTheDocument()
   })
 
   it('TST-DETAIL-03 件数の行は「保存」だけ。前の版の評価・メモが無ければ、その行は出ない', async () => {
@@ -52,7 +52,7 @@ describe('設定', () => {
     renderApp('#/settings', sample, store)
     await waitForHeading('設定')
     const device = screen.getByRole('region', { name: 'この端末のデータ' })
-    expect(within(device).getAllByRole('term').map((term) => term.textContent)).toEqual(['保存', 'ニュースの読み込み元'])
+    expect(within(device).getAllByRole('term').map((term) => term.textContent)).toEqual(['保存'])
     expect(rowValue('保存')).toBe('2件')
     expect(screen.queryByText('前の版の評価・メモ')).not.toBeInTheDocument()
   })
@@ -74,7 +74,7 @@ describe('設定', () => {
     renderApp('#/settings', sample, store)
     await waitForHeading('設定')
     const device = screen.getByRole('region', { name: 'この端末のデータ' })
-    expect(within(device).getAllByRole('term').map((term) => term.textContent)).toEqual(['保存', '前の版の評価・メモ', 'ニュースの読み込み元'])
+    expect(within(device).getAllByRole('term').map((term) => term.textContent)).toEqual(['保存', '前の版の評価・メモ'])
     expect(rowValue('保存')).toBe('1件')
     expect(rowValue('前の版の評価・メモ')).toBe('2件(画面では使っていません)')
     // メモの中身は画面に出さない
