@@ -94,7 +94,7 @@ describe('ネタの詳細', () => {
     expect(within(article).getAllByText('1 / 7')).toHaveLength(2)
   })
 
-  it('並び:一覧に戻る(1行)→ジャンル名→見出し→出典と日付→保存→画像→要点→本文→AI の注記→抜粋→出典→このニュースについて→前後', async () => {
+  it('並び:一覧に戻る(1行)→ジャンル名→見出し→出典と日付→保存→要点→画像→本文→AI の注記→抜粋→出典→このニュースについて→前後', async () => {
     const article = await renderItem('2026-01-02-01')
     const back = within(article).getAllByRole('link', { name: '一覧に戻る' })[0]
     const order = [
@@ -103,8 +103,8 @@ describe('ネタの詳細', () => {
       within(article).getByRole('heading', { level: 1 }),
       within(article).getByText('2026年1月2日(金)'),
       within(article).getByRole('button', { name: '保存する' }),
-      article.querySelector('img'),
       within(article).getByRole('heading', { level: 2, name: '要点' }),
+      article.querySelector('img'),
       within(article).getByRole('heading', { level: 2, name: '本文' }),
       within(article).getByText('要点と本文は、元の記事をもとにAIがまとめたものです。'),
       within(article).getByRole('heading', { level: 2, name: '元記事の抜粋' }),
@@ -335,9 +335,9 @@ describe('ネタの詳細', () => {
     const article = await renderItem('2026-01-02-01')
     const button = within(article).getByRole('button', { name: '保存する' })
     fireEvent.click(button)
-    expect(within(article).getByRole('button', { name: '保存済み' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(article).getByRole('button', { name: '保存から外す' })).toHaveAttribute('aria-pressed', 'true')
     expect(JSON.parse(window.localStorage.getItem('nodal-user') ?? '{}')).toMatchObject({ saved: ['2026-01-02-01'] })
-    fireEvent.click(within(article).getByRole('button', { name: '保存済み' }))
+    fireEvent.click(within(article).getByRole('button', { name: '保存から外す' }))
     expect(within(article).getByRole('button', { name: '保存する' })).toHaveAttribute('aria-pressed', 'false')
     expect(JSON.parse(window.localStorage.getItem('nodal-user') ?? '{}')).toMatchObject({ saved: [] })
   })
@@ -351,7 +351,7 @@ describe('ネタの詳細', () => {
     expect(within(article).queryByText('架空のめも')).not.toBeInTheDocument()
     expect(within(article).queryByText(/評価/)).not.toBeInTheDocument()
     fireEvent.click(within(article).getByRole('button', { name: '保存する' }))
-    fireEvent.click(within(article).getByRole('button', { name: '保存済み' }))
+    fireEvent.click(within(article).getByRole('button', { name: '保存から外す' }))
     expect(JSON.parse(window.localStorage.getItem('nodal-user') ?? '{}')).toEqual({
       saved: [],
       feedback: { '2026-01-02-03': { rating: 'good', memo: '架空のめも' } },
