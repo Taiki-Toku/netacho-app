@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hostOf, httpsHref, imageHref } from './safeUrl.ts'
+import { hostOf, httpsHref, imageHref, otpauthHref } from './safeUrl.ts'
 
 describe('httpsHref(リンクにしてよい URL の判定)', () => {
   it('https: の URL だけを通す', () => {
@@ -92,5 +92,16 @@ describe('hostOf', () => {
   it('ホスト名を返す。読めなければ空', () => {
     expect(hostOf('https://example.com/a/b')).toBe('example.com')
     expect(hostOf('nonsense')).toBe('')
+  })
+})
+
+describe('otpauthHref(詳細設計 9.3)', () => {
+  it('otpauth://totp/ だけを通す', () => {
+    expect(otpauthHref('otpauth://totp/NODAL:a%40example.com?secret=ABC&issuer=NODAL')).toMatch(/^otpauth:\/\/totp\//)
+    expect(otpauthHref('otpauth://hotp/x?secret=ABC')).toBeNull()
+    expect(otpauthHref('javascript:alert(1)')).toBeNull()
+    expect(otpauthHref('https://example.com/')).toBeNull()
+    expect(otpauthHref('otpauth://user:pw@totp/x')).toBeNull()
+    expect(otpauthHref('')).toBeNull()
   })
 })

@@ -224,7 +224,8 @@ function Shell() {
   )
 }
 
-type SessionState = 'checking' | 'signedOut' | 'signedIn'
+// secondStep:1段目は済んだが、認証アプリの6桁がまだ(詳細設計 9.3)。データは読まず、ログインの画面の6桁の欄だけを出す
+type SessionState = 'checking' | 'signedOut' | 'secondStep' | 'signedIn'
 
 /** ログイン中だけ置く、保存の置き場と開いた記事の記録(アカウント。詳細設計 7.3・7.5)。ログインのたびに作り直す */
 function AccountSaves({ backend, localStore, children }: { backend: Backend; localStore: LocalUserStore; children: ReactNode }) {
@@ -269,10 +270,10 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
 
   useEffect(
     () =>
-      backend.auth.watchSession((signedIn, sessionEmail) => {
-        if (!signedIn) wipeDevice()
-        setSession(signedIn ? 'signedIn' : 'signedOut')
-        setEmail(signedIn ? sessionEmail : null)
+      backend.auth.watchSession((status, sessionEmail) => {
+        if (status === 'signed-out') wipeDevice()
+        setSession(status === 'signed-in' ? 'signedIn' : status === 'needs-second-step' ? 'secondStep' : 'signedOut')
+        setEmail(status === 'signed-in' ? sessionEmail : null)
       }),
     [backend, wipeDevice],
   )
@@ -308,7 +309,7 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
     })
   }, [backend, wipeDevice])
 
-  const account = useMemo<Account>(() => ({ email, signOut }), [email, signOut])
+  const account = useMemo<Account>(() => ({ email, signOut, auth: backend.auth }), [email, signOut, backend])
 
   if (session === 'checking') {
     return (
@@ -317,7 +318,10 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
       </main>
     )
   }
-  if (session === 'signedOut') return <LoginScreen auth={backend.auth} onSignedIn={onSignedIn} />
+  // 2段目待ちに変わったら key で作り直し、6桁の欄から始める
+  if (session === 'signedOut' || session === 'secondStep') {
+    return <LoginScreen key={session} auth={backend.auth} onSignedIn={onSignedIn} secondStep={session === 'secondStep'} />
+  }
   return (
     <AccountContext value={account}>
       <AccountSaves backend={backend} localStore={localStore}>

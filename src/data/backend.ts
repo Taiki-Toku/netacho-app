@@ -3,23 +3,71 @@
 // このファイルは supabase-js を import しない(モードの判定とエラーの分類を、通信なしで試験するため)。
 import type { FeedEntry, Item } from './types.ts'
 
-export type AuthFailure = 'invalid-code' | 'rate-limit' | 'not-allowed' | 'network' | 'unknown'
+export type AuthFailure =
+  | 'invalid-code'
+  | 'invalid-credentials'
+  | 'weak-password'
+  | 'reauth-needed'
+  | 'rate-limit'
+  | 'not-allowed'
+  | 'network'
+  | 'unknown'
 
 export type AuthResult = { ok: true } | { ok: false; reason: AuthFailure; code?: string }
+
+/**
+ * セッションの状態(詳細設計 9.3)。
+ * needs-second-step:パスワードかメールのコードで入ったが、登録済みの認証アプリの6桁がまだ(aal1 で、次の段が aal2)。
+ * この間はデータを読まない(読んでも RLS で 0 行。0007)
+ */
+export type SessionStatus = 'signed-out' | 'needs-second-step' | 'signed-in'
+
+/** 認証アプリ(TOTP)の要素。名前は利用者が付けたもの(画面に文字として出すだけ) */
+export interface TotpFactor {
+  id: string
+  name: string
+  verified: boolean
+}
+
+/** 認証アプリを追加するときに見せるもの。uri は otpauth://totp/ で始まるときだけ値がある(リンクにする) */
+export interface TotpEnrollment {
+  id: string
+  secret: string
+  uri: string | null
+}
 
 export interface AuthApi {
   /**
    * ログインの状態を見張る。登録した直後に今の状態を1回知らせ、以後は変わるたびに知らせる。戻り値で見張りをやめる。
-   * email はログイン中の人のメールアドレス(設定の画面に出す)。無ければ null
+   * email はログイン中の人のメールアドレス(設定の画面に出す)。ログアウト中は null
    */
-  watchSession(onChange: (signedIn: boolean, email: string | null) => void): () => void
-  /** メールに6桁のコードを送る(新しい利用者は作らない) */
+  watchSession(onChange: (status: SessionStatus, email: string | null) => void): () => void
+  /** メールに6桁のコードを送る(新しい利用者は作らない。非常時の予備) */
   sendCode(email: string): Promise<AuthResult>
-  /** 届いたコードでログインする */
+  /** 届いたコードでログインする(1段目) */
   verifyCode(email: string, token: string): Promise<AuthResult>
+  /** メールアドレスとパスワードでログインする(1段目) */
+  signInWithPassword(email: string, password: string): Promise<AuthResult>
+  /** 1段目のあと、認証アプリの6桁がまだ要るか(登録済みの要素があり、今のセッションが aal1)。分からなければ false */
+  needsSecondStep(): Promise<boolean>
+  /** 認証アプリの6桁で2段目を済ませる(登録済みの要素を順に試す) */
+  verifyTotp(code: string): Promise<AuthResult>
+  /** 認証アプリの要素の一覧。読めなければ例外を投げる */
+  listTotp(): Promise<TotpFactor[]>
+  /** 認証アプリを追加する(確定の前の段)。途中で止めた要素(unverified)は先に外す。失敗したら例外を投げる */
+  enrollTotp(name: string): Promise<TotpEnrollment>
+  /** 追加した要素を6桁で確定する(確定すると、このセッションは aal2 になる) */
+  confirmTotp(id: string, code: string): Promise<AuthResult>
+  /** 要素を外す(aal2 のセッションでだけ通る) */
+  removeTotp(id: string): Promise<AuthResult>
+  /** パスワードを決める・変える */
+  setPassword(password: string): Promise<AuthResult>
   /** ログアウトする。失敗しても例外は投げない(端末のセッションは消える) */
   signOut(): Promise<void>
 }
+
+/** パスワードの最短の長さ(詳細設計 9.3・9.4。Supabase の Minimum password length と同じ) */
+export const PASSWORD_MIN_LENGTH = 15
 
 /** 公式フィードを読む期間(今から何日前まで)。トップの脆弱性ウォッチの「Critical n件(90日)」もこの値を出す(詳細設計 5.10.6) */
 export const FEED_DAYS = 90
@@ -94,7 +142,10 @@ export function feedErrorMessage(error: unknown): string {
   return error instanceof FeedLoadError ? error.message : FEED_LOAD_FAILED
 }
 
-const INVALID_CODE = new Set(['otp_expired', 'invalid_credentials'])
+const INVALID_CODE = new Set(['otp_expired', 'mfa_verification_failed', 'mfa_challenge_expired'])
+const INVALID_CREDENTIALS = new Set(['invalid_credentials'])
+const WEAK_PASSWORD = new Set(['weak_password', 'same_password'])
+const REAUTH_NEEDED = new Set(['reauthentication_needed'])
 const RATE_LIMIT = new Set(['over_email_send_rate_limit', 'over_request_rate_limit', 'over_sms_send_rate_limit'])
 // shouldCreateUser: false で、登録されていないメールアドレスに送ったとき(新規登録の無効も含む)
 const NOT_ALLOWED = new Set(['otp_disabled', 'signup_disabled', 'user_not_found', 'email_address_not_authorized', 'email_address_invalid'])
@@ -106,6 +157,9 @@ export function classifyAuthError(error: unknown): AuthResult & { ok: false } {
   // 通信そのものが失敗した(supabase-js は AuthRetryableFetchError を返す。status は 0 のことがある)
   if (record.name === 'AuthRetryableFetchError' || record.status === 0) return { ok: false, reason: 'network', code }
   if (code !== undefined && INVALID_CODE.has(code)) return { ok: false, reason: 'invalid-code', code }
+  if (code !== undefined && INVALID_CREDENTIALS.has(code)) return { ok: false, reason: 'invalid-credentials', code }
+  if (code !== undefined && WEAK_PASSWORD.has(code)) return { ok: false, reason: 'weak-password', code }
+  if (code !== undefined && REAUTH_NEEDED.has(code)) return { ok: false, reason: 'reauth-needed', code }
   if ((code !== undefined && RATE_LIMIT.has(code)) || record.status === 429) return { ok: false, reason: 'rate-limit', code }
   if (code !== undefined && NOT_ALLOWED.has(code)) return { ok: false, reason: 'not-allowed', code }
   return { ok: false, reason: 'unknown', code }
