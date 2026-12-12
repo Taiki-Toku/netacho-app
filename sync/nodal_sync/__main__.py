@@ -768,8 +768,9 @@ def _pref_summary(args: argparse.Namespace, env: Mapping[str, str], out: TextIO,
         if not os.path.isdir(args.data_dir) or os.path.islink(args.data_dir):
             raise Stop("E-ARGS-DATA-DIR")
         conn = _open_digest_db(args, env, connect)
+        dropped = prefsummary.Dropped()
         try:
-            summary = prefsummary.fetch(conn)
+            summary = prefsummary.fetch(conn, dropped=dropped)
         except db.DbError as err:
             raise Stop(err.code) from None
         except prefsummary.PrefError as err:
@@ -789,6 +790,7 @@ def _pref_summary(args: argparse.Namespace, env: Mapping[str, str], out: TextIO,
     tags = sum(len(summary[g]["tags"]) for g in prefsummary.GROUPS)
     lines += [f"- 期間:{summary['until']} までの {summary['days']} 日",
               f"- ジャンル {genres}/タグ {tags}(保存と開いたの合計の種類の数)",
+              f"- 形に合わずに捨てたタグ:{dropped.tags}",
               f"- ファイル:{path or '同じ中身なので書いていない'}"]
     report.emit_summary("\n".join(lines) + "\n", env, out)
     report.log(out, "pref-summary を終えました(終了コード 0)")

@@ -53,6 +53,7 @@ begin
                from (select s.genre, count(*) as n from s where s.genre is not null group by s.genre) g),
     'tags',   (select coalesce(pg_catalog.jsonb_object_agg(t.tag, t.n), '{}'::jsonb)
                from (select tag, count(*) as n from s, pg_catalog.unnest(s.tags) as tag
+                     where tag is not null and tag <> ''
                      group by tag having count(*) >= 2 order by count(*) desc, tag limit 30) t)
   ) into saved_rows;
 
@@ -69,6 +70,7 @@ begin
                from (select o.genre, count(*) as n from o where o.genre is not null group by o.genre) g),
     'tags',   (select coalesce(pg_catalog.jsonb_object_agg(t.tag, t.n), '{}'::jsonb)
                from (select tag, count(*) as n from o, pg_catalog.unnest(o.tags) as tag
+                     where tag is not null and tag <> ''
                      group by tag having count(*) >= 2 order by count(*) desc, tag limit 30) t)
   ) into opened_rows;
 

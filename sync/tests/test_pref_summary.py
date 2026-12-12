@@ -66,6 +66,15 @@ def test_tst_pref_16_counts(pref_db: str) -> None:
         assert leak not in text
 
 
+def test_tst_pref_16_null_and_empty_tags(pref_db: str, admin_sql: Any) -> None:
+    """TST-PREF-16:null・空のタグは数えない(関数が止まらない)。"""
+    admin_sql("insert into public.items (id, date, title, genre, tags) values "
+              "('2026-12-03-01', '2026-12-03', 't', 'work', array[null, '', 'MCP']::text[])")
+    admin_sql("insert into public.user_saves (owner_id, item_id) values (%s, '2026-12-03-01')", (USER_A,))
+    [(result,)] = run_as(pref_db, "netacho_feed", None, SUMMARY)
+    assert result["saved"]["tags"] == {"MCP": 4}
+
+
 def test_tst_pref_16_tags_limit(pref_db: str, admin_sql: Any) -> None:
     """TST-PREF-16:tags は 30 個まで。"""
     tags = [f"t{i:02d}" for i in range(40)]
