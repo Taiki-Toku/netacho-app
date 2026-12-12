@@ -88,7 +88,7 @@ describe('feed_entries の行の変換', () => {
     expect(rowsToFeed({ id: 'x' })).toEqual([])
   })
 
-  it('TST-TRUI-02・TST-FX-01 読む列は決まった 17 列だけ(説明文とその訳、最初に取った時刻を足した。詳細設計 5.12.1)', () => {
+  it('TST-TRUI-02・TST-FX-01 読む列は決まった 18 列だけ(説明文とその訳、最初に取った時刻、悪用の印を足した。詳細設計 5.12.1・5.12.4)', () => {
     expect(FEED_COLUMNS.split(',')).toEqual([
       'id',
       'kind',
@@ -107,6 +107,7 @@ describe('feed_entries の行の変換', () => {
       'summary',
       'summary_ja',
       'first_seen_at',
+      'exploited',
     ])
   })
 })
@@ -147,6 +148,14 @@ describe('feed_entries の説明文と最初に取った時刻(詳細設計 5.12
     expect(entry?.summary).toBe('架空の説明の原文')
     expect(entry?.summaryJa).toBe('架空の説明の訳')
     expect(entry?.firstSeenAt).toBe('2026-12-10T01:00:00+00:00')
+  })
+
+  it('TST-FX-06 exploited は vuln でちょうど true のときだけ印になる', () => {
+    expect(rowToFeedEntry({ ...vulnRow, exploited: true })?.exploited).toBe(true)
+    expect(rowToFeedEntry({ ...vulnRow, exploited: false })).not.toHaveProperty('exploited')
+    expect(rowToFeedEntry({ ...vulnRow, exploited: 'true' })).not.toHaveProperty('exploited')
+    expect(rowToFeedEntry({ ...vulnRow, exploited: null })).not.toHaveProperty('exploited')
+    expect(rowToFeedEntry({ ...vulnRow, kind: 'release', exploited: true })).not.toHaveProperty('exploited')
   })
 
   it('TST-FX-01 pending の訳・空・上限を超える・文字列でない値・読めない時刻は項目を作らない(行は捨てない)', () => {

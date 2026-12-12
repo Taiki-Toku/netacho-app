@@ -45,7 +45,7 @@ describe('公式フィードの読み込み', () => {
     await createSupabaseBackend(config, now).loadFeed()
     expect(queryCalls).toEqual([
       ['from', ['feed_entries']],
-      ['select', ['id,kind,vendor,product,title,url,published_at,sort_at,severity,cvss,cve_ids,status,title_ja,translate_status,summary,summary_ja,first_seen_at']],
+      ['select', ['id,kind,vendor,product,title,url,published_at,sort_at,severity,cvss,cve_ids,status,title_ja,translate_status,summary,summary_ja,first_seen_at,exploited']],
       ['gte', ['sort_at', '2026-08-22T00:00:00.000Z']],
       ['order', ['sort_at', { ascending: false }]],
       ['limit', [1000]],

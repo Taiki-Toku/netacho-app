@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { hrefFor, navigate, type Route, type SeverityFilter } from '../app/router.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { ExplainerLink } from '../components/ExplainerLink.tsx'
+import { ExploitedMark } from '../components/ExploitedMark.tsx'
 import { FeedSummary } from '../components/FeedSummary.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { SeverityPill } from '../components/SeverityPill.tsx'
@@ -103,7 +104,10 @@ function VulnView({ entry, nav, severity, backHref, explainer }: VulnViewProps) 
           {vulnName(entry)}
         </h1>
         <div className={styles.head}>
-          <SeverityPill severity={entry.severity} />
+          <span className={styles.marks}>
+            <SeverityPill severity={entry.severity} />
+            {entry.exploited === true ? <ExploitedMark /> : null}
+          </span>
           <div className={styles.score} data-sev={entry.severity === '' ? 'none' : entry.severity}>
             <strong>{formatCvss(entry.cvss)}</strong>
             <span>CVSS</span>
