@@ -17,6 +17,7 @@ import { findItem, genreLabelMap, genreLabelOf, latestDate, neighbors } from '..
 import type { LoadedData } from '../data/source.ts'
 import { itemSourceName } from '../data/sourceName.ts'
 import type { Item } from '../data/types.ts'
+import { useRecordOpen } from '../data/openRecorder.ts'
 import { useUserState } from '../data/userStore.ts'
 import { formatDateLong, formatPublishedDate } from '../lib/format.ts'
 import { useSwipe } from '../lib/useSwipe.ts'
@@ -91,6 +92,12 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
   // それも無い・失敗したときは、大きな枠を出さずに出典の横へ小さな札を出す(仕様 4 章-5、5 章)
   const thumb = useThumb(item.imageUrl, genreImageOf(item.genre))
   const body = item.points.length > 0 ? bodyParagraphs(item.summary) : []
+
+  // 開いた記事の記録(詳細設計 7.5)。前後に移ったら、その記事も記録する(同じ記事は1回だけ)
+  const recordOpen = useRecordOpen()
+  useEffect(() => {
+    recordOpen(item.id)
+  }, [recordOpen, item.id])
 
   // 左右のスワイプで前後のニュースへ(仕様 7 章)。移り方は下の「前後のニュース」のリンクと同じ(URL が変わり、「戻る」で戻れる)
   const swipeRef = useRef<HTMLDivElement>(null)

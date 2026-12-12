@@ -397,3 +397,59 @@ describe('Supabase モード:ログアウト', () => {
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
   })
 })
+
+describe('Supabase モード:開いた記事の記録(詳細設計 7.5)', () => {
+  it('TST-PREF-13 詳細を開くと1回だけ記録し、移った記事も記録する。一覧では記録しない', async () => {
+    const [first, second] = fullSample.items
+    if (first === undefined || second === undefined) throw new Error('見本が足りません')
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
+    renderSupabase(backend, '')
+    await waitForHeading('今日のニュース')
+    expect(backend.opens.record).not.toHaveBeenCalled()
+
+    act(() => {
+      window.location.hash = `#/item/${first.id}`
+    })
+    await waitFor(() => {
+      expect(backend.opens.record).toHaveBeenCalledWith(first.id)
+    })
+    act(() => {
+      window.location.hash = `#/item/${second.id}`
+    })
+    await waitFor(() => {
+      expect(backend.opens.record).toHaveBeenCalledWith(second.id)
+    })
+    act(() => {
+      window.location.hash = `#/item/${first.id}`
+    })
+    await screen.findByRole('heading', { level: 1, name: first.title })
+    expect(backend.opens.record).toHaveBeenCalledTimes(2)
+  })
+
+  it('TST-PREF-13 記録に失敗しても画面には何も出さない', async () => {
+    const [first] = fullSample.items
+    if (first === undefined) throw new Error('見本が足りません')
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
+    backend.opens.record.mockImplementation(() => Promise.reject(new Error('x')))
+    renderSupabase(backend, `#/item/${first.id}`)
+    await screen.findByRole('heading', { level: 1, name: first.title })
+    await waitFor(() => {
+      expect(backend.opens.record).toHaveBeenCalledTimes(1)
+    })
+    expect(screen.queryByText(/記録/)).not.toBeInTheDocument()
+  })
+
+  it('TST-PREF-14 「保存と記録をすべて削除」で、記録も消す', async () => {
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), accountSaved: [] })
+    backend.account.opened.push('x')
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderSupabase(backend, '#/settings')
+    await waitForHeading('設定')
+    fireEvent.click(screen.getByRole('button', { name: '保存と記録をすべて削除' }))
+    await waitFor(() => {
+      expect(backend.opens.removeAll).toHaveBeenCalledTimes(1)
+    })
+    expect(backend.account.opened).toEqual([])
+    confirm.mockRestore()
+  })
+})

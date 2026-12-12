@@ -107,6 +107,17 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
         return typeof count === 'number' ? count : 0
       },
     },
+    opens: {
+      async record(id) {
+        // 送るのは item_id だけ(owner_id と日付は DB の既定。列の権限で、ほかの列は入れられない)
+        const { error } = await client.from('item_opens').insert({ item_id: id })
+        if (error !== null && error.code !== UNIQUE_VIOLATION) throw savesError(error.code)
+      },
+      async removeAll() {
+        const { error } = await client.from('item_opens').delete().neq('item_id', '')
+        if (error !== null) throw savesError(error.code)
+      },
+    },
     async loadItems() {
       const { data, error } = await client
         .from('items')

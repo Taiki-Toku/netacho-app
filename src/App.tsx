@@ -18,6 +18,7 @@ import { feedErrorMessage, type Backend } from './data/backend.ts'
 import { createDefaultFeedSeenStore, FeedSeenProvider, seenGroupOf, useFeedSeen, useFeedSeenStore, type FeedSeenStore, type SeenGroup } from './data/feedSeen.ts'
 import { announcements, countNew, latestDate, vulnerabilities } from './data/queries.ts'
 import { supabaseData, type LoadedData } from './data/source.ts'
+import { createOpenRecorder, OpenRecorderProvider } from './data/openRecorder.ts'
 import { createRemoteUserStore } from './data/remoteUserStore.ts'
 import { createDefaultUserStore, UserStoreProvider, useUserState, type LocalUserStore } from './data/userStore.ts'
 import { formatDateHeader, tokyoToday } from './lib/format.ts'
@@ -224,14 +225,22 @@ function Shell() {
 
 type SessionState = 'checking' | 'signedOut' | 'signedIn'
 
-/** ログイン中だけ置く、保存の置き場(アカウント。詳細設計 7.3)。ログインのたびに作り直す */
+/** ログイン中だけ置く、保存の置き場と開いた記事の記録(アカウント。詳細設計 7.3・7.5)。ログインのたびに作り直す */
 function AccountSaves({ backend, localStore, children }: { backend: Backend; localStore: LocalUserStore; children: ReactNode }) {
   const toast = useToast()
-  const remote = useMemo(() => createRemoteUserStore(backend.saves, localStore, toast.show), [backend, localStore, toast])
+  const remote = useMemo(
+    () => createRemoteUserStore(backend.saves, localStore, toast.show, () => backend.opens.removeAll()),
+    [backend, localStore, toast],
+  )
+  const recordOpen = useMemo(() => createOpenRecorder(backend.opens), [backend])
   useEffect(() => {
     void remote.start()
   }, [remote])
-  return <UserStoreProvider value={remote}>{children}</UserStoreProvider>
+  return (
+    <UserStoreProvider value={remote}>
+      <OpenRecorderProvider value={recordOpen}>{children}</OpenRecorderProvider>
+    </UserStoreProvider>
+  )
 }
 
 interface SupabaseRootProps {

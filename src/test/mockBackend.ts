@@ -1,6 +1,6 @@
 // Supabase モードの試験用の Backend。通信はせず、ログインの状態とネタ・公式フィードの一覧を手元で持つ
 import { vi } from 'vitest'
-import type { AuthApi, AuthResult, Backend, SavesApi } from '../data/backend.ts'
+import type { AuthApi, AuthResult, Backend, OpensApi, SavesApi } from '../data/backend.ts'
 import type { FeedEntry, Item } from '../data/types.ts'
 
 interface MockOptions {
@@ -26,7 +26,7 @@ export function mockBackend({
   savesFail = false,
 }: MockOptions = {}) {
   // アカウントの保存(user_saves の代わり。本人の行だけ)
-  const account = { saved: [...accountSaved], fail: savesFail }
+  const account = { saved: [...accountSaved], fail: savesFail, opened: [] as string[] }
   function guard(): Promise<void> {
     return account.fail ? Promise.reject(new Error('保存を読み書きできませんでした')) : Promise.resolve()
   }
@@ -61,6 +61,18 @@ export function mockBackend({
     current = value
     listener?.(value, value ? email : null)
   }
+  const opens = {
+    record: vi.fn<OpensApi['record']>((id) =>
+      guard().then(() => {
+        account.opened.push(id)
+      }),
+    ),
+    removeAll: vi.fn<OpensApi['removeAll']>(() =>
+      guard().then(() => {
+        account.opened = []
+      }),
+    ),
+  }
   const backend = {
     auth: {
       watchSession: vi.fn((onChange: (signedIn: boolean, email: string | null) => void) => {
@@ -81,6 +93,7 @@ export function mockBackend({
       }),
     },
     saves,
+    opens,
     loadItems: vi.fn(loadItems),
     loadFeed: vi.fn(loadFeed),
   } satisfies Backend

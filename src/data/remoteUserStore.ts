@@ -14,12 +14,20 @@ export const MESSAGES = {
   toggleFailed: '保存を変えられませんでした。通信を確かめてください',
   loadFailed: '保存を読み込めませんでした',
   importFailed: 'この端末の保存をアカウントに移せませんでした(次に開いたときにもう一度試します)',
-  clearFailed: 'アカウントの保存を消せませんでした',
+  clearFailed: 'アカウントの保存と記録を消せませんでした',
   imported: (count: number) => `この端末の保存${count}件をアカウントに移しました`,
   importedNone: 'この端末の保存は、すでにアカウントにありました',
 } as const
 
-export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, notify: (message: string) => void): RemoteUserStore {
+/**
+ * clearAccountExtra:「すべて削除」で、保存と一緒に消すアカウントの記録(開いた記事。詳細設計 7.5)
+ */
+export function createRemoteUserStore(
+  saves: SavesApi,
+  local: LocalUserStore,
+  notify: (message: string) => void,
+  clearAccountExtra: () => Promise<void> = () => Promise.resolve(),
+): RemoteUserStore {
   let state: UserState = { saved: [], feedback: local.getState().feedback }
   let loaded = false
   // 読み込みが終わる前に付け外ししたもの(読み込んだ一覧に重ねる)
@@ -107,9 +115,11 @@ export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, no
       cleared = true
       commit([])
       // 移し替えの途中なら、それが終わってから消す(後から移した保存がアカウントに残らないように)
-      void (started ?? Promise.resolve()).then(() => saves.removeAll()).catch(() => {
-        notify(MESSAGES.clearFailed)
-      })
+      void (started ?? Promise.resolve())
+        .then(() => Promise.all([saves.removeAll(), clearAccountExtra()]))
+        .catch(() => {
+          notify(MESSAGES.clearFailed)
+        })
     },
   }
 }

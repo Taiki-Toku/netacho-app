@@ -11,7 +11,7 @@ import pageStyles from '../components/page.module.css'
 import styles from './SettingsScreen.module.css'
 
 const CONFIRM_TEXT = 'この端末の NODAL のデータ(保存と、前の版の評価・メモ)をすべて削除します。元に戻せません。'
-const CONFIRM_TEXT_ACCOUNT = 'アカウントの保存と、この端末に残っている前の版の評価・メモをすべて削除します。元に戻せません。'
+const CONFIRM_TEXT_ACCOUNT = 'アカウントの保存と開いた記事の記録、この端末に残っている前の版の評価・メモをすべて削除します。元に戻せません。'
 
 interface PartProps {
   id: string
@@ -69,7 +69,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
   function clearDeviceData() {
     if (!window.confirm(signedIn ? CONFIRM_TEXT_ACCOUNT : CONFIRM_TEXT)) return
     store.clear()
-    setNotice(signedIn ? '保存を削除しました' : 'この端末のデータを削除しました')
+    setNotice(signedIn ? '保存と記録を削除しました' : 'この端末のデータを削除しました')
   }
 
   // 「戻る」は、設定を開く前に見ていた画面へ(ジャンルのタブ・絞り込み・開いていた詳細は URL に入っている)。
@@ -129,7 +129,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
             ]}
           />
           <button type="button" className={styles.danger} onClick={clearDeviceData}>
-            {signedIn ? '保存をすべて削除' : 'この端末の NODAL データをすべて削除'}
+            {signedIn ? '保存と記録をすべて削除' : 'この端末の NODAL データをすべて削除'}
           </button>
           <p className={styles.status} aria-live="polite">
             {notice}
