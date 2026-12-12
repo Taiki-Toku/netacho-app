@@ -110,19 +110,7 @@
   color: var(--muted);
 }
 
-/* QR コード:読み取りやすさのため、暗い画面でも白地に黒で出す */
-.qrFigure {
-  display: grid;
-  gap: var(--sp-2);
-}
-
-/* スマホでは同じ画面の QR を読めないので、開く・コピーの後ろに回す(PC では先頭) */
-@media (--bp-mobile) {
-  .qrFigure {
-    order: 1;
-  }
-}
-
+/* QR コード:読み取りやすさのため、暗い画面でも白地に黒で出す。スマホでも先頭に出す */
 .qr {
   width: var(--qr-size);
   height: var(--qr-size);
@@ -134,6 +122,12 @@
 
 .qrDark {
   fill: var(--qr-dark);
+}
+
+.step {
+  font-size: var(--fs-14);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
 }
 
 /* パスワードの欄と「表示」のボタンを横に並べる */

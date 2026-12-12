@@ -25,7 +25,7 @@ function failureMessage(result: AuthResult & { ok: false }, sending = false): st
     case 'network':
       return '通信に失敗しました。電波の状態を確かめて、もう一度試してください。'
     case 'session-expired':
-      return 'ログインの途中で時間が切れました。「最初からやり直す」から入り直してください。'
+      return 'ログインの途中で時間が切れました。「ログイン画面に戻る」から入り直してください。'
     case 'needs-aal2':
     case 'weak-password':
     case 'reauth-needed':
@@ -91,7 +91,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
 
   async function send() {
     setBusy(true)
-    setMessage('コードを送っています…')
+    setMessage('確認コードを送信しています…')
     const result = await auth.sendCode(email.trim())
     setBusy(false)
     if (result.ok) {
@@ -100,7 +100,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
       const time = Date.now()
       setNow(time)
       setResendAt(time + RESEND_WAIT_SECONDS * 1000)
-      setMessage('コードを送りました。メールに届いた6桁の数字を入れてください。')
+      setMessage('確認コードを送信しました。メールに記載された6桁のコードを入力してください。')
     } else {
       setMessage(failureMessage(result, true))
     }
@@ -113,7 +113,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
       setPassword('')
       setCode('')
       setStep('totp')
-      setMessage('認証アプリに出ている6桁の数字を入れてください。')
+      setMessage('')
       return
     }
     onSignedIn()
@@ -121,7 +121,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
 
   async function verify() {
     setBusy(true)
-    setMessage('確かめています…')
+    setMessage('確認しています…')
     const result = await auth.verifyCode(email.trim(), code)
     if (result.ok) {
       await afterFirstStep()
@@ -133,7 +133,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
 
   async function signInWithPassword() {
     setBusy(true)
-    setMessage('確かめています…')
+    setMessage('確認しています…')
     const result = await auth.signInWithPassword(email.trim(), password)
     if (result.ok) {
       await afterFirstStep()
@@ -146,7 +146,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
 
   async function verifyTotp() {
     setBusy(true)
-    setMessage('確かめています…')
+    setMessage('確認しています…')
     const result = await auth.verifyTotp(totp)
     if (result.ok) {
       onSignedIn()
@@ -184,7 +184,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
     setMessage('')
   }
 
-  // 2段目をやめる:1段目のセッションも捨てて、最初からやり直す
+  // 2段目をやめる:1段目のセッションも捨てて、ログイン画面に戻る
   function startOver() {
     setBusy(true)
     void auth.signOut().finally(() => {
@@ -239,15 +239,15 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
             </button>
             <div className={styles.actions}>
               <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => { goToStep('email') }}>
-                メールでコードを受け取る
+                メールで確認コードを受け取る
               </button>
             </div>
           </form>
         ) : step === 'totp' ? (
           <form className={styles.form} onSubmit={onSubmitTotp}>
-            <p className={styles.sentTo}>2段目:認証アプリ</p>
+            <p className={styles.sentTo}>2段階認証:認証アプリに表示されている6桁のコードを入力してください。</p>
             <label className={styles.label} htmlFor="login-totp">
-              認証アプリの6桁
+              確認コード
             </label>
             <input
               ref={totpRef}
@@ -265,11 +265,11 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
               }}
             />
             <button type="submit" className={styles.primary} disabled={busy || totp.length !== CODE_LENGTH}>
-              確かめる
+              確認
             </button>
             <div className={styles.actions}>
               <button type="button" className={pageStyles.textLink} disabled={busy} onClick={startOver}>
-                最初からやり直す
+                ログイン画面に戻る
               </button>
             </div>
           </form>
@@ -291,21 +291,21 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
               }}
             />
             <button type="submit" className={styles.primary} disabled={busy}>
-              コードを送る
+              確認コードを送信
             </button>
             <div className={styles.actions}>
               <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => { goToStep('password') }}>
-                パスワードでログインする
+                パスワードでログイン
               </button>
             </div>
           </form>
         ) : (
           <form className={styles.form} onSubmit={onSubmitCode}>
             <p className={styles.sentTo}>
-              送り先:<span className={styles.email}>{email.trim()}</span>
+              送信先:<span className={styles.email}>{email.trim()}</span>
             </p>
             <label className={styles.label} htmlFor="login-code">
-              6桁のコード
+              確認コード
             </label>
             <input
               ref={codeRef}
@@ -327,11 +327,11 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
             </button>
             <div className={styles.actions}>
               <button type="button" className={pageStyles.textLink} disabled={busy || wait > 0} onClick={() => void send()}>
-                コードを送り直す
+                確認コードを再送信
               </button>
               {wait > 0 ? <span className={styles.wait}>あと{wait}秒</span> : null}
               <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => { goToStep('email') }}>
-                メールアドレスを変える
+                メールアドレスを変更
               </button>
             </div>
           </form>

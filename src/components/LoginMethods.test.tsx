@@ -14,26 +14,26 @@ afterEach(() => {
 })
 
 describe('LoginMethods', () => {
-  it('TST-AUTH2-07 追加:秘密の文字列と otpauth のリンクを出し、6桁で確定すると一覧に入る', async () => {
+  it('TST-AUTH2-07 追加:QR コードとセットアップキーを出し(端末で開くリンクは出さない)、6桁で確認すると一覧に入る', async () => {
     const backend = mockBackend({ signedIn: true })
     render(<LoginMethods auth={backend.auth} email="owner@example.com" />)
     expect(await screen.findByText(/まだ登録されていません/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('名前'), { target: { value: ' iPhone ' } })
     fireEvent.click(screen.getByRole('button', { name: '認証アプリを追加' }))
-    const link = await screen.findByRole('link', { name: '認証アプリで開く' })
-    expect(screen.getByRole('img', { name: '認証アプリで読み取る QR コード' }).querySelector('path')?.getAttribute('d')).toBe('M3 3h3v3h-3z')
-    expect(link.getAttribute('href')).toMatch(/^otpauth:\/\/totp\//)
+    const qr = await screen.findByRole('img', { name: '認証アプリで読み取る QR コード' })
+    expect(qr.querySelector('path')?.getAttribute('d')).toBe('M3 3h3v3h-3z')
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(backend.auth.enrollTotp).toHaveBeenCalledWith('iPhone')
-    expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('6桁のコード'), { target: { value: '000000' } })
+    expect(screen.getByText('JBSW Y3DP EHPK 3PXP')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('確認コード'), { target: { value: '000000' } })
     fireEvent.click(screen.getByRole('button', { name: '確認' }))
     expect(await screen.findByText(/コードが正しくないか/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('6桁のコード'), { target: { value: MOCK_TOTP } })
+    fireEvent.change(screen.getByLabelText('確認コード'), { target: { value: MOCK_TOTP } })
     fireEvent.click(screen.getByRole('button', { name: '確認' }))
     const list = await screen.findByRole('list', { name: '登録済みの認証アプリ' })
     expect(within(list).getByText('iPhone')).toBeInTheDocument()
     // 確定したら秘密の文字列は画面から消える
-    expect(screen.queryByText('JBSWY3DPEHPK3PXP')).not.toBeInTheDocument()
+    expect(screen.queryByText('JBSW Y3DP EHPK 3PXP')).not.toBeInTheDocument()
   })
 
   it('TST-AUTH2-07 otpauth://totp/ でない URI はリンクにしない(秘密の文字列だけ)', async () => {
@@ -54,8 +54,9 @@ describe('LoginMethods', () => {
     render(<LoginMethods auth={backend.auth} email="owner@example.com" />)
     fireEvent.change(await screen.findByLabelText('名前'), { target: { value: 'PC' } })
     fireEvent.click(screen.getByRole('button', { name: '認証アプリを追加' }))
-    const copy = await screen.findByRole('button', { name: 'セットアップキーをコピー' })
+    const copy = await screen.findByRole('button', { name: 'キーをコピー' })
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByText(/QR コードを表示できませんでした/)).toBeInTheDocument()
     fireEvent.click(copy)
     expect(await screen.findByText(/コピーしました/)).toBeInTheDocument()
     expect(writeText).toHaveBeenCalledWith('ABC')
