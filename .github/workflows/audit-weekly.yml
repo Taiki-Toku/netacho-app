@@ -1,6 +1,5 @@
-# 週1回の依存の脆弱性の検査(基本設計 9.4。運用設計の案 7章)。ci.yml の audit・pip-audit と同じ中身を、PR が無い週も main で動かす。
-# 失敗するとメールで届き、運用当番が Actions の結果で読む(Dependabot alerts は中継の API で読めないため)。
-# 公開リポジトリなので Actions の無料枠は使わない。60 日動きが無いと schedule が止まるので、運用当番が最後の実行日を週の記録に書く。
+# 週1回の依存の脆弱性の検査。ci.yml の audit・pip-audit と同じ中身を、PR が無い週も main で動かす。
+# 公開リポジトリは 60 日動きが無いと schedule が止まる点に注意する。
 # uses: は ci.yml と同じコミットハッシュで固定する。
 name: audit-weekly
 

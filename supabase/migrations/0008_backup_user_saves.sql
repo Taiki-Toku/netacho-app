@@ -1,6 +1,6 @@
 -- NODAL:0008 保存(user_saves)のバックアップ用の読み出し(運用設計の案 8.2 の a。基本設計 6.2)
 -- 状態:v1(2026-12-12)。CI の PostgreSQL 16(Supabase の模擬の土台)で、下の 4章の試験を確かめる(sync/tests/test_backup_saves.py)。
--- 前提:0001〜0007 を適用済み。全体を1つのトランザクションで流す(途中で失敗したら何も変わらない)。
+-- 前提:0001〜0007 を適用済み。利用者が2人以上になったら、owner_id を返さない形を見直す。全体を1つのトランザクションで流す(途中で失敗したら何も変わらない)。
 
 begin;
 
@@ -35,7 +35,7 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------
--- 2. 権限:netacho_feed(backup.yml が使うロール)だけが実行できる
+-- 2. 権限:netacho_feed(backup.yml が使うロール)だけが実行できる(0006 と同じ形。service_role は使わない。K-021)
 -- ---------------------------------------------------------------
 revoke all on function public.backup_user_saves() from public, anon, authenticated, netacho_sync;
 grant execute on function public.backup_user_saves() to netacho_feed;
