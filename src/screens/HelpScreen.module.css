@@ -1,4 +1,4 @@
-/* 使い方の画面。設定の画面と同じく、カード1枚を区分で区切る。手順は番組の進行表のように番号と1行ずつ並べる。
+/* 使い方の画面。説明と手順は本文の大きさ(16px)。設定の画面と同じく、カード1枚を区分で区切る。手順は番組の進行表のように番号と1行ずつ並べる。
    読む画面なので、区分には英字の小見出しを付けず、日本語の見出しだけにする。1行の長さは --measure-help まで */
 
 .back {
@@ -46,7 +46,7 @@
 }
 
 .text {
-  font-size: var(--fs-14);
+  font-size: var(--fs-16);
   line-height: var(--lh-body);
   color: var(--ink-soft);
 }
@@ -77,8 +77,8 @@
   align-items: baseline;
   gap: var(--sp-3);
   padding: var(--sp-2h) 0;
-  font-size: var(--fs-14);
-  line-height: var(--lh-row);
+  font-size: var(--fs-16);
+  line-height: var(--lh-body);
   color: var(--ink);
 }
 
@@ -102,8 +102,8 @@
   display: grid;
   gap: var(--sp-1);
   padding: var(--sp-2h) 0;
-  font-size: var(--fs-14);
-  line-height: var(--lh-row);
+  font-size: var(--fs-16);
+  line-height: var(--lh-body);
 }
 
 .termRow + .termRow {

@@ -1,9 +1,10 @@
 // アカウント(詳細設計 9.3):ログイン中だけ。Supabase・GitHub のアカウント設定と同じく、区分の一覧(PC は左、スマホは上)と中身に分ける。
 // 区分:Profile(メールアドレス、ログアウト、アカウントの保存と記録の削除)、Security(ログインとセキュリティ。パスワードの再設定・認証アプリの登録もこの区分)
-import { useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { DISPLAY_NAME_MAX, normalizeDisplayName } from '../../data/displayName.ts'
 import { useFocusOnShow } from '../../lib/useFocusOnShow.ts'
-import { hrefFor, settingsOrigin, type AccountPage } from '../../app/router.ts'
+import { hrefFor, type AccountPage } from '../../app/router.ts'
+import { settingsBack } from '../../app/settingsBack.ts'
 import type { Account } from '../../app/session.ts'
 import { Icon } from '../../components/Icon.tsx'
 import { countUserData, useUserState, useUserStore } from '../../data/userStore.ts'
@@ -18,14 +19,7 @@ const CONFIRM_TEXT = 'アカウントの保存と開いた記事の記録、こ�
 
 export function AccountScreen({ account, page }: { account: Account; page: AccountPage }) {
   // 「戻る」は、アカウントを開く前に見ていた画面へ(設定の「戻る」と同じ仕組み)
-  const origin = settingsOrigin()
-  const backHref = hrefFor(origin ?? { name: 'home' })
-
-  function goBack(event: MouseEvent<HTMLAnchorElement>) {
-    if (origin === null || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    event.preventDefault()
-    window.history.back()
-  }
+  const back = settingsBack()
 
   const section = page === 'profile' ? 'profile' : 'security'
   // 区分・下の段が変わるたびに、中の見出し(各画面の h1、tabIndex={-1})へフォーカスを移す
@@ -34,7 +28,7 @@ export function AccountScreen({ account, page }: { account: Account; page: Accou
   return (
     <div className={styles.layout}>
       <nav className={styles.nav} aria-label="アカウントの区分">
-        <a className={styles.back} href={backHref} onClick={goBack}>
+        <a className={styles.back} href={back.href} onClick={back.onClick}>
           <Icon name="back" />
           戻る
         </a>

@@ -1,7 +1,7 @@
 // 使い方(#/help):招待された人が、使い始めてから迷わないための短いヘルプ。右上のアカウントのメニューの Help から開く。
 // 文言はすべてこのファイルの定数(外から来たデータは使わない)。見た目は設定の画面と同じ「カード1枚を区分で区切る」形
-import type { MouseEvent, ReactNode } from 'react'
-import { hrefFor, settingsOrigin } from '../app/router.ts'
+import type { ReactNode } from 'react'
+import { settingsBack } from '../app/settingsBack.ts'
 import { Icon } from '../components/Icon.tsx'
 import { FEED_DAYS } from '../data/backend.ts'
 import { useFocusOnShow } from '../lib/useFocusOnShow.ts'
@@ -55,19 +55,12 @@ const MENU: Term[] = [
 export function HelpScreen() {
   const headingRef = useFocusOnShow<HTMLHeadingElement>('help')
 
-  // 「戻る」は設定の画面と同じ:開く前の画面が分かるときは履歴を1つ戻り、分からないときはトップへ
-  const origin = settingsOrigin()
-  const backHref = hrefFor(origin ?? { name: 'home' })
-
-  function goBack(event: MouseEvent<HTMLAnchorElement>) {
-    if (origin === null || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    event.preventDefault()
-    window.history.back()
-  }
+  // 「戻る」は設定の画面と同じ(開く前の画面が分かるときは履歴を1つ戻る)
+  const back = settingsBack()
 
   return (
     <section aria-labelledby="help-title">
-      <a className={styles.back} href={backHref} onClick={goBack}>
+      <a className={styles.back} href={back.href} onClick={back.onClick}>
         <Icon name="back" />
         戻る
       </a>
