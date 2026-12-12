@@ -271,3 +271,51 @@ export function groupByMonth(items: readonly Item[]): { month: string; items: It
   }
   return groups
 }
+
+/** 日付("YYYY-MM-DD")を n 日ずらす。暦の計算は UTC の正午で行う(端末のタイムゾーンでずれない) */
+export function shiftDate(date: string, days: number): string {
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day + days, 12)).toISOString().slice(0, 10)
+}
+
+/** 週刊のまとめの1週(FUT-04、詳細設計 12章):end を含む7日。start は end の6日前 */
+export function weekOf(end: string): { start: string; end: string } {
+  return { start: shiftDate(end, -6), end }
+}
+
+/** 配信日が start〜end(両端を含む)のニュース。配信日の新しい順、同じ日は配信の順 */
+export function itemsBetween(items: readonly Item[], start: string, end: string): Item[] {
+  return items
+    .filter((item) => item.date >= start && item.date <= end)
+    .sort((a, b) => (a.date === b.date ? a.order - b.order : b.date.localeCompare(a.date)))
+}
+
+/** よく出たタグ(2本以上に付いたもの)。多い順、同じ数は名前の順。表示の形は最初に出た形 */
+export function topTags(items: readonly Item[], limit: number): { tag: string; count: number }[] {
+  const counts = new Map<string, { tag: string; count: number }>()
+  for (const item of items) {
+    const seen = new Set<string>()
+    for (const tag of item.tags) {
+      const key = tagKey(tag)
+      if (key === '' || seen.has(key)) continue
+      seen.add(key)
+      const entry = counts.get(key)
+      if (entry === undefined) counts.set(key, { tag: tag.trim(), count: 1 })
+      else entry.count += 1
+    }
+  }
+  return [...counts.values()]
+    .filter((entry) => entry.count >= 2)
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+    .slice(0, limit)
+}
+
+/** ジャンルの並び(sortOrder)でニュースを分ける。ジャンルの無い・知らないジャンルのものは最後の「その他」 */
+export function groupByGenre(items: readonly Item[], genres: readonly Genre[]): { id: string | null; label: string; items: Item[] }[] {
+  const ordered = [...genres].sort((a, b) => a.sortOrder - b.sortOrder)
+  const groups = ordered.map((genre) => ({ id: genre.id, label: genre.label, items: items.filter((item) => item.genre === genre.id) }))
+  const known = new Set(ordered.map((genre) => genre.id))
+  const rest = items.filter((item) => item.genre === null || !known.has(item.genre))
+  return [...groups, { id: null, label: 'その他', items: rest }].filter((group) => group.items.length > 0)
+}
+

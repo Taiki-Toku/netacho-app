@@ -1,0 +1,73 @@
+/* 週刊のまとめ(FUT-04、詳細設計 12章)。値はすべて既存のトークン。前の週・次の週はバックナンバーの前の日・次の日と同じ形 */
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-top: var(--sp-5h);
+}
+
+.weekLink,
+.weekDisabled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 var(--sp-3h);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+}
+
+@media (hover: hover) {
+  .weekLink:hover {
+    color: var(--accent-strong);
+    border-color: var(--accent);
+  }
+}
+
+/* 端:押せない文字。点線の枠で、押せる物と見分ける */
+.weekDisabled {
+  color: var(--muted);
+  border-style: dashed;
+  background: transparent;
+}
+
+/* よく出たタグ:押すとタグの年表。押せる大きさを保つ */
+.tags {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  font-size: var(--fs-13);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .tag:hover {
+    border-color: var(--accent);
+  }
+}
+
+.count {
+  font-size: var(--fs-12);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

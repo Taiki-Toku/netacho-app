@@ -31,6 +31,8 @@ export type Route =
   | { name: 'search'; q: string }
   /** 系譜タイムライン(FUT-04、詳細設計 11章)。tag はタグの文字そのまま(大文字・小文字は区別しない) */
   | { name: 'timeline'; tag: string }
+  /** 週刊のまとめ(FUT-04、詳細設計 12章)。end は週の最後の配信日。null は日付なし(最新の配信日)、'' は形の違う日付 */
+  | { name: 'weekly'; end: string | null }
   /** 設定。page は設定の中のページ(無ければ設定のトップ。詳細設計 9.3) */
   | { name: 'settings'; page?: SettingsPage }
 
@@ -125,6 +127,8 @@ export function parseHash(hash: string): Route {
       return { name: 'search', q: (query.get('q') ?? '').trim() }
     case 'timeline':
       return { name: 'timeline', tag: (query.get('tag') ?? '').trim() }
+    case 'weekly':
+      return { name: 'weekly', end: asArchiveDate(second) }
     case 'settings': {
       if (second !== 'security') return { name: 'settings' }
       const third = parts[2]
@@ -166,6 +170,8 @@ export function hrefFor(route: Route): string {
       return withQuery('#/search', { q: route.q })
     case 'timeline':
       return withQuery('#/timeline', { tag: route.tag })
+    case 'weekly':
+      return route.end === null || route.end === '' ? '#/weekly' : `#/weekly/${encodeURIComponent(route.end)}`
     case 'settings':
       switch (route.page) {
         case undefined:
