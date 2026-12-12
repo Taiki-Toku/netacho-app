@@ -79,6 +79,51 @@ export interface AuthApi {
   setDisplayName(name: string | null): Promise<AuthResult>
   /** ログアウトする。失敗しても例外は投げない(端末のセッションは消える) */
   signOut(): Promise<void>
+  /**
+   * 招待コードでアカウントを作る(docs/design-review/2026-12-13-invite.md)。account はアカウント名(ログイン ID と表示名)。
+   * 通ればそのままログイン済み(aal1)になる。コードの検査は DB の登録の関門が行う
+   */
+  signUpWithInvite(account: string, password: string, code: string): Promise<AuthResult>
+  /** ログイン中の人の app_users の行(オーナーか、認証アプリが必須か)。行が無ければ null、読めなければ例外を投げる */
+  membership(): Promise<Membership | null>
+}
+
+export interface Membership {
+  isOwner: boolean
+  /** true なら、認証アプリの2段目が済むまで何も読めない(招待で入った人) */
+  mfaRequired: boolean
+}
+
+export type InviteStatus = 'unused' | 'used' | 'expired' | 'revoked'
+
+export interface InviteRow {
+  id: string
+  note: string
+  createdAt: string
+  expiresAt: string
+  status: InviteStatus
+  /** 使った人のアカウント名(使用済みのときだけ) */
+  account: string | null
+}
+
+export interface MemberRow {
+  userId: string
+  /** 招待で入った人のアカウント名。オーナーは null */
+  account: string | null
+  isOwner: boolean
+  joinedAt: string
+}
+
+/** 招待と利用者の管理(オーナーかつ aal2 のときだけ DB が通す)。どれも失敗したら例外を投げる */
+export interface InvitesApi {
+  /** 招待を作り、コード(16進 64 字)を返す。コードはこのときだけ受け取れる */
+  create(note: string): Promise<string>
+  list(): Promise<InviteRow[]>
+  /** 未使用の招待を取り消す。取り消せたら true */
+  revoke(id: string): Promise<boolean>
+  members(): Promise<MemberRow[]>
+  /** 利用者を外す(アカウントごと消える)。オーナーは外せない(false) */
+  remove(userId: string): Promise<boolean>
 }
 
 /** パスワードの最短の長さ(詳細設計 9.3・9.4。Supabase の Minimum password length と同じ) */
@@ -116,6 +161,7 @@ export interface Backend {
   auth: AuthApi
   saves: SavesApi
   opens: OpensApi
+  invites: InvitesApi
   /** ネタの一覧(新しい順・最大 1000 件)。読めなければ例外を投げる */
   loadItems(): Promise<Item[]>
   /** 公式フィード(sort_at が 90 日前以後、新しい順・最大 1000 件)。読めなければ FeedLoadError を投げる */

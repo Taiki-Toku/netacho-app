@@ -14,7 +14,8 @@ import { Sidebar } from './components/Sidebar.tsx'
 import { ToastProvider, useToast } from './components/Toast.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { DataProvider, useData, useReloadData } from './data/DataProvider.tsx'
-import { feedErrorMessage, type Backend } from './data/backend.ts'
+import { feedErrorMessage, type Backend, type Membership } from './data/backend.ts'
+import { INVITE_CODE_PATTERN } from './lib/loginId.ts'
 import { createDefaultFeedSeenStore, FeedSeenProvider, seenGroupOf, useFeedSeen, useFeedSeenStore, type FeedSeenStore, type SeenGroup } from './data/feedSeen.ts'
 import { announcements, countNew, latestDate, vulnerabilities } from './data/queries.ts'
 import { supabaseData, type LoadedData } from './data/source.ts'
@@ -33,7 +34,9 @@ import { FeedScreen } from './screens/FeedScreen.tsx'
 import { GenreScreen } from './screens/GenreScreen.tsx'
 import { HomeScreen } from './screens/HomeScreen.tsx'
 import { ItemScreen } from './screens/ItemScreen.tsx'
+import { InviteScreen } from './screens/InviteScreen.tsx'
 import { LoginScreen } from './screens/LoginScreen.tsx'
+import { AuthenticatorScreen } from './screens/security/AuthenticatorScreen.tsx'
 import { SavedScreen } from './screens/SavedScreen.tsx'
 import { SearchScreen } from './screens/SearchScreen.tsx'
 import { SettingsScreen } from './screens/SettingsScreen.tsx'
@@ -253,6 +256,33 @@ function Shell() {
 // secondStep:1段目は済んだが、認証アプリの6桁がまだ(詳細設計 9.3)。データは読まず、ログインの画面の6桁の欄だけを出す
 type SessionState = 'checking' | 'signedOut' | 'secondStep' | 'signedIn'
 
+/**
+ * 招待の URL(#/invite/<コード>)で開いたら、コードを受け取って URL から消す(履歴・画面の共有に残さない)。
+ * 形が違えば null。docs/design-review/2026-12-13-invite.md
+ */
+export function takeInviteCode(): string | null {
+  const match = /^#\/invite\/([^/?]*)$/.exec(window.location.hash)
+  if (match === null) return null
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#/home`)
+  const code = (match[1] ?? '').toLowerCase()
+  return INVITE_CODE_PATTERN.test(code) ? code : null
+}
+
+/** ログインの後の確かめ:checking(読んでいる)/setup(認証アプリの登録が要る。招待で入った人)/ready */
+type GateState = 'checking' | 'setup' | 'ready'
+
+/** app_users の本人の行と、次に出す画面。読めなければ行なしで ready(今までどおり) */
+async function gateOf(backend: Backend): Promise<[Membership | null, GateState]> {
+  try {
+    const row = await backend.auth.membership()
+    if (row?.mfaRequired !== true) return [row, 'ready']
+    const factors = await backend.auth.listTotp()
+    return [row, factors.some((factor) => factor.verified) ? 'ready' : 'setup']
+  } catch {
+    return [null, 'ready']
+  }
+}
+
 /** ログイン中だけ置く、保存の置き場と開いた記事の記録(アカウント。詳細設計 7.3・7.5)。ログインのたびに作り直す */
 function AccountSaves({ backend, localStore, children }: { backend: Backend; localStore: LocalUserStore; children: ReactNode }) {
   const toast = useToast()
@@ -285,6 +315,11 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   const [email, setEmail] = useState<string | null>(null)
   // 表示名(未設定なら null。メニューと Profile に出す)
   const [displayName, setDisplayName] = useState<string | null>(null)
+  // 招待の URL で開いたときのコード(ログインしていないときだけ使う)
+  const [inviteCode, setInviteCode] = useState<string | null>(takeInviteCode)
+  // app_users の本人の行と、認証アプリの登録が要るか
+  const [membership, setMembership] = useState<Membership | null>(null)
+  const [gate, setGate] = useState<GateState>('checking')
 
   // 端末に残したデータを消す(ASVS V14.3.1。詳細設計 7.4)。ログアウトのボタンでも、セッションが無い・切れた・ほかのタブで
   // ログアウトした(ログイン画面を出す)ときでも同じに消す(閉じている間に切れたときも、次に開いたときに消える)。
@@ -339,7 +374,35 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
     })
   }, [backend, wipeDevice])
 
-  const account = useMemo<Account>(() => ({ email, displayName, signOut, auth: backend.auth }), [email, displayName, signOut, backend])
+  // ログインしたら、app_users の本人の行を読む。招待で入った人(mfa_required)で認証アプリが未登録なら、先に登録の画面を出す。
+  // 読めないときは今までどおりの画面にする(読めるデータは RLS が決める。登録が要る人は items が 0 行になる)
+  // ログインの状態が変わったら確かめ直す(同じ端末で別の人が入ったときに、前の人の結果を使わない)。gateRun は登録の後の確かめ直し
+  const [gateRun, setGateRun] = useState(0)
+  const gateKey = `${session}:${email ?? ''}`
+  const [gateSession, setGateSession] = useState(gateKey)
+  if (gateSession !== gateKey) {
+    setGateSession(gateKey)
+    setGate('checking')
+    // 作成が済んでログインしたら、使った招待のコードは手放す(ログアウトの後に作成の画面をまた出さない)
+    if (session === 'signedIn') setInviteCode(null)
+  }
+  useEffect(() => {
+    if (session !== 'signedIn') return
+    let alive = true
+    gateOf(backend).then(([row, next]) => {
+      if (!alive) return
+      setMembership(row)
+      setGate(next)
+    }, () => undefined)
+    return () => {
+      alive = false
+    }
+  }, [session, email, backend, gateRun])
+
+  const account = useMemo<Account>(
+    () => ({ email, displayName, signOut, auth: backend.auth, invites: membership?.isOwner === true ? backend.invites : null }),
+    [email, displayName, signOut, backend, membership],
+  )
 
   if (session === 'checking') {
     return (
@@ -349,8 +412,48 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
     )
   }
   // 2段目待ちに変わったら key で作り直し、6桁の欄から始める
+  if (session === 'signedOut' && inviteCode !== null) {
+    return (
+      <InviteScreen
+        auth={backend.auth}
+        code={inviteCode}
+        onCancel={() => {
+          setInviteCode(null)
+        }}
+      />
+    )
+  }
   if (session === 'signedOut' || session === 'secondStep') {
     return <LoginScreen key={session} auth={backend.auth} onSignedIn={onSignedIn} secondStep={session === 'secondStep'} />
+  }
+  if (gate === 'checking') {
+    return (
+      <main id="main" className={styles.main}>
+        <LoadingState />
+      </main>
+    )
+  }
+  if (gate === 'setup') {
+    // 招待で入った人の最初の登録。済むまでニュースは出さない(DB も aal2 まで 0 行)
+    return (
+      <main id="main" className={`${styles.main} ${styles.setup}`}>
+        {/* 出口:共有の端末などで作成だけして離れても、次の人がこのアカウントに認証アプリを登録できないように、ここでログアウトできる */}
+        <div className={styles.setupBar}>
+          <button type="button" className={styles.setupSignOut} onClick={signOut}>
+            ログアウト
+          </button>
+        </div>
+        <AuthenticatorScreen
+          auth={backend.auth}
+          required
+          onDone={() => {
+            navigate({ name: 'home' })
+            setGate('checking')
+            setGateRun((n) => n + 1)
+          }}
+        />
+      </main>
+    )
   }
   return (
     <AccountContext value={account}>

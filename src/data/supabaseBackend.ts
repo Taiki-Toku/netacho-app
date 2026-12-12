@@ -1,7 +1,8 @@
 // Supabase のクライアントを作る所(アプリの中でここ1か所だけ)。画面は Backend の関数だけを使い、クライアントには触れない。
 // 使う鍵は publishable キー(ブラウザーに配ってよい鍵)だけ。読める行は Supabase 側の RLS が決める(items・feed_entries は許可ユーザーだけ)。
 import { createClient } from '@supabase/supabase-js'
-import { classifyAuthError, FEED_DAYS, FeedLoadError, IMPORT_CHUNK, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig, type TotpEnrollment } from './backend.ts'
+import { classifyAuthError, FEED_DAYS, FeedLoadError, IMPORT_CHUNK, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type InviteRow, type InviteStatus, type MemberRow, type SupabaseConfig, type TotpEnrollment } from './backend.ts'
+import { ACCOUNT_NAME_PATTERN, INVITE_CODE_PATTERN, INVITE_EMAIL_DOMAIN } from '../lib/loginId.ts'
 import { displayNameOf, normalizeDisplayName } from './displayName.ts'
 import { aalOf, sessionStatus, statusFromServer } from './sessionStatus.ts'
 import { qrPathOf } from '../lib/qrSvg.ts'
@@ -31,6 +32,41 @@ function totpError(code: unknown): Error {
 /** 追加の応答を画面に渡す形にする。uri は otpauth://totp/ で始まるときだけ(リンクにするため。詳細設計 9.3) */
 export function enrollmentOf(id: string, secret: string, uri: string, qrCode?: string): TotpEnrollment {
   return { id, secret, uri: uri.startsWith('otpauth://totp/') ? uri : null, qr: qrPathOf(qrCode) }
+}
+
+/** 招待・利用者の管理の失敗。サーバーの文言は持たず、検査を通った code だけを持つ */
+function invitesError(code: unknown): Error {
+  const safe = safeErrorCode(code)
+  return new Error(safe === undefined ? '招待を読み書きできませんでした' : `招待を読み書きできませんでした(${safe})`)
+}
+
+function record(row: unknown): Record<string, unknown> {
+  return typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+}
+
+const INVITE_STATUSES: readonly InviteStatus[] = ['unused', 'used', 'expired', 'revoked']
+
+/** list_invites の行を画面の形にする。形が違う行は捨てる(外から来たデータとして扱う) */
+export function rowsToInvites(rows: unknown): InviteRow[] {
+  if (!Array.isArray(rows)) return []
+  return rows.flatMap((row: unknown) => {
+    const r = record(row)
+    const status = INVITE_STATUSES.find((value) => value === r.status)
+    if (typeof r.id !== 'string' || typeof r.created_at !== 'string' || typeof r.expires_at !== 'string' || status === undefined) return []
+    const account = typeof r.account === 'string' && ACCOUNT_NAME_PATTERN.test(r.account) ? r.account : null
+    return [{ id: r.id, note: typeof r.note === 'string' ? r.note : '', createdAt: r.created_at, expiresAt: r.expires_at, status, account }]
+  })
+}
+
+/** list_members の行を画面の形にする。形が違う行は捨てる */
+export function rowsToMembers(rows: unknown): MemberRow[] {
+  if (!Array.isArray(rows)) return []
+  return rows.flatMap((row: unknown) => {
+    const r = record(row)
+    if (typeof r.user_id !== 'string' || typeof r.joined_at !== 'string' || typeof r.is_owner !== 'boolean') return []
+    const account = typeof r.account === 'string' && ACCOUNT_NAME_PATTERN.test(r.account) ? r.account : null
+    return [{ userId: r.user_id, account, isOwner: r.is_owner, joinedAt: r.joined_at }]
+  })
 }
 
 /** 環境変数が2つともあれば Supabase の Backend を作り、無ければ undefined(今までどおり local-data → fixtures)。作り方は試験で差し替える */
@@ -148,6 +184,26 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
       setPassword: (password, currentPassword) => call(() => client.auth.updateUser({ password, current_password: currentPassword })),
       // user_metadata の display_name だけを変える(ほかの鍵はそのまま残る)。形は normalizeDisplayName でそろえてから送る
       setDisplayName: (name) => call(() => client.auth.updateUser({ data: { display_name: normalizeDisplayName(name) } })),
+      // メールアドレスは内部の形(アカウント名@nodal.invalid)。コードは user_metadata で渡し、DB の登録の関門が確かめて消す
+      signUpWithInvite: (account, password, code) =>
+        call(() =>
+          client.auth.signUp({
+            email: `${account}@${INVITE_EMAIL_DOMAIN}`,
+            password,
+            options: { data: { invite_code: code, display_name: account } },
+          }),
+        ),
+      async membership() {
+        // 本人の行だけが RLS で見える(app_users_read_self。aal1 でも読める)
+        const { data: current } = await client.auth.getSession()
+        const userId = current.session?.user.id
+        if (userId === undefined) return null
+        const { data, error } = await client.from('app_users').select('is_owner, mfa_required').eq('user_id', userId).limit(1)
+        if (error !== null) throw invitesError(error.code)
+        const row = Array.isArray(data) ? record(data[0]) : {}
+        if (typeof row.is_owner !== 'boolean' || typeof row.mfa_required !== 'boolean') return null
+        return { isOwner: row.is_owner, mfaRequired: row.mfa_required }
+      },
       async signOut() {
         // 既定(global)はサーバーの側でもセッションを無効にする。ただし通信に失敗すると、例外を投げずに error を返し、
         // 端末のセッションを消さない。そのときは端末だけのログアウト(local)で、端末のセッションを確実に消す
@@ -162,6 +218,40 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
         } catch {
           // local は通信しないので、ここには来ない想定
         }
+      },
+    },
+    invites: {
+      async create(note) {
+        const response = await client.rpc('create_invite', { note })
+        if (response.error !== null) throw invitesError(response.error.code)
+        const data: unknown = response.data
+        const code = data
+        if (typeof code !== 'string' || !INVITE_CODE_PATTERN.test(code)) throw invitesError(undefined)
+        return code
+      },
+      async list() {
+        const response = await client.rpc('list_invites')
+        if (response.error !== null) throw invitesError(response.error.code)
+        const data: unknown = response.data
+        return rowsToInvites(data)
+      },
+      async revoke(id) {
+        const response = await client.rpc('revoke_invite', { invite_id: id })
+        if (response.error !== null) throw invitesError(response.error.code)
+        const data: unknown = response.data
+        return data === true
+      },
+      async members() {
+        const response = await client.rpc('list_members')
+        if (response.error !== null) throw invitesError(response.error.code)
+        const data: unknown = response.data
+        return rowsToMembers(data)
+      },
+      async remove(userId) {
+        const response = await client.rpc('remove_member', { member_id: userId })
+        if (response.error !== null) throw invitesError(response.error.code)
+        const data: unknown = response.data
+        return data === true
       },
     },
     saves: {
