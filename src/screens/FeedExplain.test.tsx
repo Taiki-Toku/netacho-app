@@ -130,3 +130,19 @@ describe('新着の印(詳細設計 5.12.3)', () => {
     expect(stored.vuln).not.toBeNull()
   })
 })
+
+describe('悪用中の印(詳細設計 5.12.4)', () => {
+  it('TST-FX-06 KEV に載った脆弱性は、CVSS が未評価でも一覧と詳細に「悪用中」が出る(載っていなければ出ない)', async () => {
+    const data = withFeed({ 'feed-007': { exploited: true, cvss: null, severity: '' } })
+    renderApp('#/vuln', data)
+    await waitForHeading('脆弱性')
+    const card = screen.getByRole('link', { name: 'CVE-2026-90001' }).closest('li')
+    if (card === null) throw new Error('カードが無い')
+    expect(within(card).getByText('悪用中')).toBeInTheDocument()
+    expect(screen.getAllByText('悪用中')).toHaveLength(1)
+
+    window.location.hash = '#/vuln/feed-007'
+    await waitForHeading('CVE-2026-90001')
+    expect(screen.getByText('悪用中')).toBeInTheDocument()
+  })
+})

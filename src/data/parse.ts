@@ -189,6 +189,8 @@ export function parseFeedEntry(value: unknown): FeedEntry | null {
     ...(summary !== undefined ? { summary } : {}),
     ...(summaryJa !== undefined ? { summaryJa } : {}),
     ...(firstSeenAt !== undefined ? { firstSeenAt } : {}),
+    // 悪用の印は vuln で、値がちょうど true のときだけ(文字列の "true" などは印を出さない)
+    ...(isVuln && value.exploited === true ? { exploited: true as const } : {}),
   }
 }
 

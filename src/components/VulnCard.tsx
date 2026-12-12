@@ -3,6 +3,7 @@ import { hrefFor, type SeverityFilter } from '../app/router.ts'
 import { PUBLISHED_UNKNOWN } from '../data/labels.ts'
 import type { FeedEntry } from '../data/types.ts'
 import { formatCvss, formatJstDate } from '../lib/format.ts'
+import { ExploitedMark } from './ExploitedMark.tsx'
 import { NewMark } from './NewMark.tsx'
 import { SeverityPill } from './SeverityPill.tsx'
 import { TranslationLine } from './TranslationLine.tsx'
@@ -33,6 +34,7 @@ export function VulnCard({ entry, headingLevel = 3, severity = 'all', isNew = fa
         <span className={styles.marks}>
           {isNew ? <NewMark /> : null}
           <SeverityPill severity={entry.severity} />
+          {entry.exploited === true ? <ExploitedMark /> : null}
         </span>
         {/* 公開日が分からないときは「公開 」を付けずに「公開日不明」だけ */}
         <span>{entry.publishedAt === '' ? PUBLISHED_UNKNOWN : `公開 ${formatJstDate(entry.publishedAt)}`}</span>

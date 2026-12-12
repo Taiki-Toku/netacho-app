@@ -98,4 +98,6 @@ export interface FeedEntry {
   summaryJa?: string
   /** 最初に取った時刻(ISO 8601。first_seen_at)。「新着」の判定に使う(詳細設計 5.12.3)。見本・local-data には無い */
   firstSeenAt?: string
+  /** kind が vuln で、悪用が確認された(CISA KEV に載った)ときだけ true を持つ(詳細設計 5.12.4)。それ以外は項目ごと無い */
+  exploited?: true
 }

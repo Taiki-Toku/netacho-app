@@ -5,7 +5,7 @@ import type { FeedEntry } from './types.ts'
 
 /** 画面が使う列だけを取る。説明文とその訳、最初に取った時刻も読む(詳細設計 5.12.1。5.3.1 の「読まない」を改めた) */
 export const FEED_COLUMNS =
-  'id,kind,vendor,product,title,url,published_at,sort_at,severity,cvss,cve_ids,status,title_ja,translate_status,summary,summary_ja,first_seen_at'
+  'id,kind,vendor,product,title,url,published_at,sort_at,severity,cvss,cve_ids,status,title_ja,translate_status,summary,summary_ja,first_seen_at,exploited'
 
 /** PostgREST が numeric を文字列で返す場合に備えて、文字列は Number に直す(範囲の検査は parseFeedEntry)。空の文字列は値なし */
 function cvssValue(value: unknown): unknown {
@@ -42,6 +42,8 @@ function rowToJson(row: unknown): unknown {
     summary: r.summary,
     summaryJa: r.translate_status === 'done' ? r.summary_ja : undefined,
     firstSeenAt: r.first_seen_at,
+    // 悪用が確認された(CISA KEV に載った)か。true のときだけ印を出す(詳細設計 5.12.4)
+    exploited: r.exploited,
   }
 }
 
