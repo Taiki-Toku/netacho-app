@@ -18,22 +18,36 @@ interface PartProps {
   eyebrow: string
   title: string
   badge?: string
+  /** あれば見出しの行全体をそのページへのリンクにする(右に矢印) */
+  href?: string
   children: ReactNode
 }
 
 /** 区分:英大文字の小見出し+番号、日本語の見出し、右に小さな札(あれば) */
-function Part({ id, eyebrow, title, badge, children }: PartProps) {
+function Part({ id, eyebrow, title, badge, href, children }: PartProps) {
+  const head = (
+    <>
+      <div>
+        <p className={styles.eyebrow}>{eyebrow}</p>
+        <h2 id={id} className={styles.partTitle}>
+          {title}
+        </h2>
+      </div>
+      <span className={styles.partSide}>
+        {badge !== undefined ? <span className={styles.badge}>{badge}</span> : null}
+        {href !== undefined ? <Icon name="forward" /> : null}
+      </span>
+    </>
+  )
   return (
     <section className={styles.part} aria-labelledby={id}>
-      <div className={styles.partHead}>
-        <div>
-          <p className={styles.eyebrow}>{eyebrow}</p>
-          <h2 id={id} className={styles.partTitle}>
-            {title}
-          </h2>
-        </div>
-        {badge !== undefined ? <span className={styles.badge}>{badge}</span> : null}
-      </div>
+      {href !== undefined ? (
+        <a className={`${styles.partHead} ${styles.partHeadLink}`} href={href}>
+          {head}
+        </a>
+      ) : (
+        <div className={styles.partHead}>{head}</div>
+      )}
       {children}
     </section>
   )
@@ -108,7 +122,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
           )}
         </Part>
         {account !== null ? (
-          <Part id="settings-signin" eyebrow="SECURITY / 02" title="ログインとセキュリティ" badge="ACCOUNT">
+          <Part id="settings-signin" eyebrow="SECURITY / 02" title="ログインとセキュリティ" badge="ACCOUNT" href={hrefFor({ name: 'settings', page: 'security' })}>
             <div className={styles.securityCards}>
               <a className={styles.securityCard} href={hrefFor({ name: 'settings', page: 'password' })}>
                 <span className={styles.securityNumber}>01</span>
