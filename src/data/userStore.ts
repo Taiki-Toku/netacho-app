@@ -34,6 +34,8 @@ export interface UserStore {
 export interface LocalUserStore extends UserStore {
   /** 端末の保存だけを空にする(アカウントへ移せたあと。詳細設計 7.3) */
   clearSaved: () => void
+  /** 前の版の評価・メモを消し、保存だけを残す(移せていない保存があるときのログアウト。詳細設計 7.4) */
+  clearFeedback: () => void
 }
 
 const STORAGE_KEY = 'nodal-user'
@@ -115,6 +117,9 @@ export function createLocalUserStore(storage: Storage | null): LocalUserStore {
     clearSaved() {
       if (state.saved.length === 0) return
       commit({ ...state, saved: [] })
+    },
+    clearFeedback() {
+      commit({ ...state, feedback: {} })
     },
     clear() {
       // 空の値を書くのではなく、キーごと消す。消すのはこのアプリのキー(nodal-user)だけ

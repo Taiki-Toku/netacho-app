@@ -16,6 +16,7 @@ export const MESSAGES = {
   importFailed: 'この端末の保存をアカウントに移せませんでした(次に開いたときにもう一度試します)',
   clearFailed: 'アカウントの保存を消せませんでした',
   imported: (count: number) => `この端末の保存${count}件をアカウントに移しました`,
+  importedNone: 'この端末の保存は、すでにアカウントにありました',
 } as const
 
 export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, notify: (message: string) => void): RemoteUserStore {
@@ -24,6 +25,10 @@ export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, no
   // 読み込みが終わる前に付け外ししたもの(読み込んだ一覧に重ねる)
   const pending = new Map<string, boolean>()
   const listeners = new Set<() => void>()
+  // start は1回だけ動かす(StrictMode で2回呼ばれても、同じ処理を返す)
+  let started: Promise<void> | null = null
+  // 読み込みの途中で「すべて削除」したら、届いた一覧は捨てる
+  let cleared = false
 
   function commit(saved: readonly string[]) {
     state = { saved, feedback: local.getState().feedback }
@@ -38,9 +43,10 @@ export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, no
   async function importDeviceSaves() {
     const deviceSaved = local.getState().saved
     if (deviceSaved.length === 0) return
+    let inserted = 0
     try {
       for (let start = 0; start < deviceSaved.length; start += IMPORT_CHUNK) {
-        await saves.importIds(deviceSaved.slice(start, start + IMPORT_CHUNK))
+        inserted += await saves.importIds(deviceSaved.slice(start, start + IMPORT_CHUNK))
       }
     } catch {
       // 端末の保存は消さずに残し、次に開いたときにもう一度試す
@@ -48,7 +54,25 @@ export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, no
       return
     }
     local.clearSaved()
-    notify(MESSAGES.imported(deviceSaved.length))
+    // 知らせるのは実際に入った件数(記事が無い id・保存済みは数えない)
+    notify(inserted > 0 ? MESSAGES.imported(inserted) : MESSAGES.importedNone)
+  }
+
+  async function load() {
+    await importDeviceSaves()
+    let ids: string[]
+    try {
+      ids = await saves.list()
+    } catch {
+      notify(MESSAGES.loadFailed)
+      return
+    }
+    loaded = true
+    if (cleared) return
+    let saved: readonly string[] = ids
+    for (const [id, on] of pending) saved = apply(saved, id, on)
+    pending.clear()
+    commit(saved)
   }
 
   return {
@@ -59,20 +83,9 @@ export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, no
         listeners.delete(listener)
       }
     },
-    async start() {
-      await importDeviceSaves()
-      let ids: string[]
-      try {
-        ids = await saves.list()
-      } catch {
-        notify(MESSAGES.loadFailed)
-        return
-      }
-      let saved: readonly string[] = ids
-      for (const [id, on] of pending) saved = apply(saved, id, on)
-      pending.clear()
-      loaded = true
-      commit(saved)
+    start() {
+      started ??= load()
+      return started
     },
     toggleSaved(id) {
       const on = !state.saved.includes(id)
@@ -91,6 +104,7 @@ export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, no
       // 端末(保存の残りと前の版の評価・メモ)はすぐ消し、アカウントの保存は通信で消す
       local.clear()
       pending.clear()
+      cleared = true
       commit([])
       saves.removeAll().catch(() => {
         notify(MESSAGES.clearFailed)

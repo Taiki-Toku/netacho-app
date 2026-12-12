@@ -68,7 +68,11 @@ declare
   n integer;
   inserted integer;
 begin
-  n := coalesce(array_length(ids, 1), 0);
+  -- cardinality は全要素の数(多次元の配列でも上限をすり抜けない)。1次元だけを受ける
+  if ids is not null and array_ndims(ids) > 1 then
+    raise exception 'import_saves: 1次元の配列だけを受けます';
+  end if;
+  n := coalesce(cardinality(ids), 0);
   if n > 500 then
     raise exception 'import_saves: 一度に移せるのは 500 件までです';
   end if;
@@ -97,6 +101,6 @@ commit;
 --    b. app_users に無い authenticated は 0 行しか読めず、入れられない
 --    c. 利用者 A は B の行を読めず、消せず、B の owner_id では入れられない
 --    d. authenticated は update できない。netacho_sync・netacho_feed は読めない
---    e. import_saves は items に無い id と重複を飛ばし、入れた件数を返し、並びを保つ。501 件で失敗する
+--    e. import_saves は items に無い id と重複を飛ばし、入れた件数を返し、並びを保つ。501 件と2次元の配列で失敗する
 --    f. 0004 を2回流すと、2回目は何も変えずに失敗する
 -- ---------------------------------------------------------------

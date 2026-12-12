@@ -354,11 +354,11 @@ describe('Supabase モード:ログアウト', () => {
     expect(backend.account.saved).toEqual([firstId])
   })
 
-  it('TST-PREF-08 アカウントへ移せていない端末の保存は、ログアウトでも消さない(次のログインで移す)', async () => {
+  it('TST-PREF-08 アカウントへ移せていない端末の保存だけは、ログアウトでも残す(前の版の評価・メモは消す)', async () => {
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), savesFail: true })
     window.location.hash = '#/settings'
     window.localStorage.clear()
-    window.localStorage.setItem('nodal-user', JSON.stringify({ saved: ['x'], feedback: {} }))
+    window.localStorage.setItem('nodal-user', JSON.stringify({ saved: ['x'], feedback: { x: { memo: '架空のめも' } } }))
     window.localStorage.setItem('nodal-feed-seen', JSON.stringify({ feed: '2026-12-01T00:00:00.000Z', vuln: null }))
     const { createLocalUserStore } = await import('./data/userStore.ts')
     render(<App backend={backend} userStore={createLocalUserStore(window.localStorage)} />)
@@ -369,6 +369,23 @@ describe('Supabase モード:ログアウト', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }))
     await waitForHeading('ログイン')
     expect(JSON.parse(window.localStorage.getItem('nodal-user') ?? '{}')).toEqual({ saved: ['x'], feedback: {} })
+    expect(window.localStorage.getItem('nodal-feed-seen')).toBeNull()
+  })
+
+  it('TST-PREF-08 セッションが切れて(ほかのタブでのログアウトなど)ログイン画面に戻ったときも消す', async () => {
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
+    window.location.hash = ''
+    const local = freshUserStore()
+    window.localStorage.setItem('nodal-user', JSON.stringify({ saved: [], feedback: { x: { memo: '架空のめも' } } }))
+    window.localStorage.setItem('nodal-feed-seen', JSON.stringify({ feed: '2026-12-01T00:00:00.000Z', vuln: null }))
+    render(<App backend={backend} userStore={local} />)
+    await waitForHeading('今日のニュース')
+    const onChange = backend.auth.watchSession.mock.calls[0]?.[0]
+    act(() => {
+      onChange?.(false, null)
+    })
+    await waitForHeading('ログイン')
+    expect(window.localStorage.getItem('nodal-user')).toBeNull()
     expect(window.localStorage.getItem('nodal-feed-seen')).toBeNull()
   })
 

@@ -63,10 +63,12 @@ describe('アカウントの保存(remoteUserStore)', () => {
     expect(store.getState().saved).toEqual(['a', 'x'])
     expect(local.getState()).toEqual({ saved: [], feedback: { x: { rating: 'good', memo: '架空のめも' } } })
     expect(store.getState().feedback).toEqual({ x: { rating: 'good', memo: '架空のめも' } })
-    expect(notify).toHaveBeenCalledWith(MESSAGES.imported(2))
-    // 2回目の start では移さない(端末の保存が空)
-    await store.start()
+    // 知らせは実際に入った件数(a は保存済み)
+    expect(notify).toHaveBeenCalledWith(MESSAGES.imported(1))
+    // start を何度呼んでも、移すのも読むのも1回(StrictMode の2回の呼び出し)
+    await Promise.all([store.start(), store.start()])
     expect(backend.saves.importIds).toHaveBeenCalledTimes(1)
+    expect(backend.saves.list).toHaveBeenCalledTimes(1)
   })
 
   it('TST-PREF-07 500 件ずつに分けて移す', async () => {
@@ -83,6 +85,14 @@ describe('アカウントの保存(remoteUserStore)', () => {
     expect(local.getState().saved).toEqual(['x'])
     expect(notify).toHaveBeenCalledWith(MESSAGES.importFailed)
     expect(notify).toHaveBeenCalledWith(MESSAGES.loadFailed)
+  })
+
+  it('TST-PREF-09 読み込みの途中ですべて削除したら、あとから届いた一覧で保存を戻さない', async () => {
+    const { store } = setup({ accountSaved: ['a'] })
+    const started = store.start()
+    store.clear()
+    await started
+    expect(store.getState().saved).toEqual([])
   })
 
   it('TST-PREF-09 すべて削除はアカウントの保存と端末の置き場を消す', async () => {

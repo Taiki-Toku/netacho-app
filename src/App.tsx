@@ -247,13 +247,26 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   // ログイン中の人のメールアドレス(設定の画面に出す)
   const [email, setEmail] = useState<string | null>(null)
 
+  // 端末に残したデータを消す(ASVS V14.3.1。詳細設計 7.4)。ログアウトのボタンでも、セッションが切れた・ほかのタブで
+  // ログアウトした(signedIn から signedOut に変わった)ときでも同じに消す。
+  // ただし、まだアカウントへ移せていない端末の保存は、消すと戻せないので保存だけを残し、次のログインで移す
+  // (前の版の評価・メモと新着の時刻は消す)
+  const wipeDevice = useCallback(() => {
+    seenStore.clear()
+    if (localStore.getState().saved.length === 0) localStore.clear()
+    else localStore.clearFeedback()
+  }, [localStore, seenStore])
+
+  const wasSignedIn = useRef(false)
   useEffect(
     () =>
       backend.auth.watchSession((signedIn, sessionEmail) => {
+        if (wasSignedIn.current && !signedIn) wipeDevice()
+        wasSignedIn.current = signedIn
         setSession(signedIn ? 'signedIn' : 'signedOut')
         setEmail(signedIn ? sessionEmail : null)
       }),
-    [backend],
+    [backend, wipeDevice],
   )
 
   // ネタと公式フィードを並べて読む。ネタの失敗は画面全体のエラー(例外のまま)。
@@ -276,18 +289,16 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   }, [])
 
   // ログアウト:すぐに DataProvider ごと外して、読み込んだネタを手放す(終わるまでは読み込み中の表示。ボタンも消える)。
-  // 端末に残したデータも消す(ASVS V14.3.1。詳細設計 7.4)。ただし、まだアカウントへ移せていない端末の保存があるときは
-  // 消すと戻せないので、端末の保存(nodal-user)だけは残し、次のログインで移す
+  // 端末に残したデータも、通信の結果を待たずに消す
   const signOut = useCallback(() => {
-    seenStore.clear()
-    if (localStore.getState().saved.length === 0) localStore.clear()
+    wipeDevice()
     setSession('checking')
     void backend.auth.signOut().finally(() => {
       setSession('signedOut')
       // 通信の失敗でログアウトの知らせが来ないときも、メールアドレスを手放す
       setEmail(null)
     })
-  }, [backend, localStore, seenStore])
+  }, [backend, wipeDevice])
 
   const account = useMemo<Account>(() => ({ email, signOut }), [email, signOut])
 

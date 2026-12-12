@@ -137,6 +137,14 @@ def test_tst_pref_05_import_saves_limit(saves_db: str) -> None:
     assert issubclass(err, psycopg.errors.RaiseException)
 
 
+def test_tst_pref_05_import_saves_2d(saves_db: str) -> None:
+    """TST-PREF-05:2次元の配列は例外(件数の上限をすり抜けない)。"""
+    import psycopg
+    err = _expect_error(saves_db, "authenticated", USER_A,
+                        "select public.import_saves(array[array['2026-12-01-01'], array['2026-12-01-02']])")
+    assert issubclass(err, psycopg.errors.RaiseException)
+
+
 def test_0004_twice_fails(saves_db: str) -> None:
     """0004 を2回流すと失敗する(適用済みの印)。"""
     from pathlib import Path
