@@ -1,6 +1,6 @@
 /*
   公式フィードの説明文(詳細設計 5.12.1)。改行は元のまま出す(pre-line。連続する空白は1つにまとめる)。
-  一覧の行は2行で切り、はみ出す分は見た目だけ省略する(全文は DOM に残る)。
+  一覧の行も途中で切らずに全文を出す(2026-12-12 オーナー:見切れると読みにくい)。一覧では改行をまとめて段落を詰め、行の高さを広げて読みやすくする。
 */
 .clamp,
 .full {
@@ -12,12 +12,8 @@
 
 .clamp {
   font-size: var(--fs-13);
-  line-height: var(--lh-title);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+  line-height: var(--lh-row);
+  white-space: normal;
 }
 
 .full {

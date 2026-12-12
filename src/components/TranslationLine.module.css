@@ -1,16 +1,20 @@
 /*
-  機械翻訳の1行(design_spec v3.9 の 1-4・3-3)。どの画面でも1行で、はみ出す分は末尾を省略記号にする。
-  省略は見た目だけで、訳の全文は DOM に残る(読み上げで取れる)。
+  機械翻訳の行(design_spec v3.9 の 1-4・3-3)。途中で切らずに折り返す(2026-12-12 オーナー:見切れると読みにくい)。
 */
 .line {
   margin: var(--space-translation) 0 0;
   font-size: var(--font-size-translation);
-  line-height: var(--lh-title);
+  line-height: var(--lh-row);
+  overflow-wrap: anywhere;
+  /* 置かれた場所が grid・flex でも、訳の長さで親の幅を押し広げない(横スクロールを出さない) */
+  contain: inline-size;
+}
+
+/* 右の列(幅が狭い):1行で、はみ出す分は末尾を省略記号にする(見た目だけ。全文は DOM に残る) */
+.oneLine {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* 置かれた場所が grid・flex でも、訳の長さで親の幅を押し広げない(横スクロールを出さない) */
-  contain: inline-size;
 }
 
 /* 置かれた場所の span の決まり(例:右の列の .miniItem span)に左右されないよう、ここで決め直す */

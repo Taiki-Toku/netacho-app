@@ -83,7 +83,7 @@ export function RightRail({ data }: { data: LoadedData }) {
                   </strong>
                 ) : null}
                 {/* 原文の下、時刻の上に訳を1行で。訳が無ければ何も出さない */}
-                <TranslationLine original={entry.title} translation={entry.titleJa} />
+                <TranslationLine original={entry.title} translation={entry.titleJa} oneLine />
                 <span>{entry.publishedAt === '' ? PUBLISHED_UNKNOWN : formatJstDateTime(entry.publishedAt)}</span>
               </li>
             ))}
