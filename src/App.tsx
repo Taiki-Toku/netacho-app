@@ -24,6 +24,8 @@ import { createDefaultUserStore, UserStoreProvider, useUserState, type LocalUser
 import { formatDateHeader, tokyoToday } from './lib/format.ts'
 import { CUSTOM_MEDIA } from './lib/customMedia.ts'
 import { useMediaQuery } from './lib/useMediaQuery.ts'
+import { useAppUpdate } from './lib/appUpdate.ts'
+import { UpdateNotice } from './components/UpdateNotice.tsx'
 import { useScrollMemory } from './lib/useScrollMemory.ts'
 import { useSwipe } from './lib/useSwipe.ts'
 import { ArchiveScreen } from './screens/ArchiveScreen.tsx'
@@ -169,6 +171,8 @@ function Shell() {
   const neighbors = neighborTabs(route, genres)
   const tabSwipe = mobile && state.status === 'ready' && (neighbors.prev !== null || neighbors.next !== null)
   const tabSwipeRef = useRef<HTMLElement>(null)
+  // 開いたままの画面が古い版のときの案内(FUT-05)
+  const updateAvailable = useAppUpdate()
   const tabSwipeHandlers = useSwipe(tabSwipeRef, {
     canLeft: neighbors.next !== null,
     canRight: neighbors.prev !== null,
@@ -194,6 +198,7 @@ function Shell() {
         <div className={styles.workspace}>
           <Sidebar route={route} genres={genres} vulnCount={vulnCount} savedCount={savedCount} newFeedCount={newFeedCount} newVulnCount={newVulnCount} />
           <main id="main" className={styles.main} tabIndex={-1}>
+            {updateAvailable ? <UpdateNotice /> : null}
             {state.status === 'loading' ? (
               <LoadingState />
             ) : state.status === 'error' ? (

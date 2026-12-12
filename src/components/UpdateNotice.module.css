@@ -1,0 +1,31 @@
+/* 新しい版の案内:本文の上の1行(テロップ)。色は既存のトークンだけ */
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-1h) var(--sp-1h) var(--sp-1h) var(--sp-4);
+  border-left: var(--line-strong) solid var(--accent);
+  background: var(--surface-2);
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+}
+
+.button {
+  min-height: var(--tap-sm);
+  padding: 0 var(--sp-3);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .button:hover {
+    border-color: var(--accent);
+  }
+}
