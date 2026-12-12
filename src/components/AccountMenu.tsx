@@ -1,5 +1,6 @@
 // 上のバーのアカウントのメニュー(ログイン中だけ。Supabase・GitHub などの右上のアカウントのメニューと同じ形)。
-// ボタンで開く一覧:ログイン中のメールアドレス、Account(プロフィールとセキュリティ)、Settings、Saved、Weekly digest、Sign out、版。
+// ボタンで開く一覧:ログイン中のメールアドレス、Account(プロフィールとセキュリティ)、About(このアプリについて。#/settings)、Weekly digest、Sign out、版。
+// Saved は下のナビ(スマホ)と左の列(PC)にあるので置かない(2026-12-12 Codex とのデザイン会議)。
 // 項目の名前は英語(2026-12-12 オーナー)。
 // 開閉はボタンの aria-expanded で伝える(ナビゲーションの一覧なので role="menu" は使わない)。
 // Esc・外を押す・項目を選ぶ・画面が変わると閉じる。Esc で閉じたときはボタンに戻る
@@ -80,10 +81,9 @@ export function AccountMenu({ account, route }: AccountMenuProps) {
           </div>
           <ul className={styles.list}>
             <MenuLink href={hrefFor({ name: 'account', page: 'profile' })} icon="account" label="Account" />
-            <MenuLink href={hrefFor({ name: 'settings' })} icon="gear" label="Settings" />
+            <MenuLink href={hrefFor({ name: 'settings' })} icon="gear" label="About" />
           </ul>
           <ul className={styles.list}>
-            <MenuLink href={hrefFor({ name: 'saved' })} icon="bookmark" label="Saved" />
             <MenuLink href={hrefFor({ name: 'weekly', end: null })} icon="calendar" label="Weekly digest" />
           </ul>
           <div className={styles.list}>

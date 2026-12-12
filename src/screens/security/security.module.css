@@ -18,24 +18,6 @@
   }
 }
 
-/* 英大文字の小見出し:左に短い線 */
-.kicker {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  font-size: var(--fs-12);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--ls-nav-label);
-  color: var(--accent);
-  margin-bottom: var(--sp-2);
-}
-
-.kicker::before {
-  content: '';
-  width: var(--sp-6);
-  border-top: var(--line-thin) solid var(--accent);
-}
-
 .lead {
   margin-top: var(--sp-2);
   font-size: var(--fs-14);
@@ -60,14 +42,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--sp-4);
-}
-
-.eyebrow {
-  font-size: var(--fs-12);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--ls-nav-label);
-  color: var(--accent);
-  margin-bottom: var(--sp-1);
 }
 
 .title {

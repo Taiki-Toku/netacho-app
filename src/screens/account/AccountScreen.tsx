@@ -1,6 +1,7 @@
 // アカウント(詳細設計 9.3):ログイン中だけ。Supabase・GitHub のアカウント設定と同じく、区分の一覧(PC は左、スマホは上)と中身に分ける。
 // 区分:Profile(メールアドレス、ログアウト、アカウントの保存と記録の削除)、Security(ログインとセキュリティ。パスワードの再設定・認証アプリの登録もこの区分)
 import { useState, type MouseEvent } from 'react'
+import { useFocusOnShow } from '../../lib/useFocusOnShow.ts'
 import { hrefFor, settingsOrigin, type AccountPage } from '../../app/router.ts'
 import type { Account } from '../../app/session.ts'
 import { Icon } from '../../components/Icon.tsx'
@@ -26,6 +27,8 @@ export function AccountScreen({ account, page }: { account: Account; page: Accou
   }
 
   const section = page === 'profile' ? 'profile' : 'security'
+  // 区分・下の段が変わるたびに、中の見出し(各画面の h1、tabIndex={-1})へフォーカスを移す
+  const contentRef = useFocusOnShow<HTMLDivElement>(page)
 
   return (
     <div className={styles.layout}>
@@ -48,7 +51,7 @@ export function AccountScreen({ account, page }: { account: Account; page: Accou
           </li>
         </ul>
       </nav>
-      <div className={styles.content}>
+      <div className={styles.content} ref={contentRef}>
         {page === 'profile' ? <Profile account={account} /> : null}
         {page === 'security' ? <SecurityScreen auth={account.auth} /> : null}
         {page === 'password' ? <PasswordScreen auth={account.auth} email={account.email} /> : null}
@@ -71,7 +74,6 @@ function Profile({ account }: { account: Account }) {
 
   return (
     <section aria-labelledby="profile-title">
-      <p className={securityStyles.kicker}>ACCOUNT / PROFILE</p>
       <h1 id="profile-title" className={pageStyles.heading} tabIndex={-1}>
         プロフィール
       </h1>
@@ -79,7 +81,6 @@ function Profile({ account }: { account: Account }) {
 
       <div className={securityStyles.sections}>
         <section className={securityStyles.section} aria-labelledby="profile-account">
-          <p className={securityStyles.eyebrow}>ACCOUNT / 01</p>
           <h2 id="profile-account" className={securityStyles.title}>
             アカウント
           </h2>
@@ -95,7 +96,6 @@ function Profile({ account }: { account: Account }) {
         </section>
 
         <section className={securityStyles.section} aria-labelledby="profile-data">
-          <p className={securityStyles.eyebrow}>DATA / 02</p>
           <h2 id="profile-data" className={securityStyles.title}>
             保存と記録
           </h2>
@@ -113,6 +113,7 @@ function Profile({ account }: { account: Account }) {
             ) : null}
           </dl>
           <p className={securityStyles.text}>保存はアカウントに残り、ほかの端末でも見られます。ログアウトすると、この端末に残した記録は消えます。</p>
+          <p className={securityStyles.text}>保存と開いた記事の記録を削除します。アカウントは削除しません。</p>
           <button type="button" className={styles.danger} onClick={clearData}>
             保存と記録をすべて削除
           </button>

@@ -38,7 +38,6 @@ export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string |
         <Icon name="back" />
         ログインとセキュリティに戻る
       </a>
-      <p className={styles.kicker}>PASSWORD / UPDATE</p>
       <h1 id="password-title" className={pageStyles.heading} tabIndex={-1}>
         パスワードを再設定
       </h1>
