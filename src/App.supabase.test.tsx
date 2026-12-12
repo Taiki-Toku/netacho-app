@@ -345,6 +345,17 @@ describe('Supabase モード:ログアウト', () => {
     expect(backend.loadItems).toHaveBeenCalledTimes(2)
   })
 
+  it('設定の「ログインとセキュリティ」の見出しの行を押すと、そのページに移る', async () => {
+    renderSupabase(mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) }), '#/settings')
+    await waitForHeading('設定')
+    const link = screen.getByRole('link', { name: /SECURITY \/ 02.*ログインとセキュリティ/ })
+    expect(link).toHaveAttribute('href', '#/settings/security')
+    fireEvent.click(link)
+    window.location.hash = '#/settings/security'
+    expect(await waitForHeading('ログインとセキュリティ')).toBeInTheDocument()
+    window.location.hash = ''
+  })
+
   it('TST-PREF-08 ログアウトで端末の nodal-user と nodal-feed-seen を消す', async () => {
     const firstId = fullSample.items[0]?.id ?? ''
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), accountSaved: [firstId] })

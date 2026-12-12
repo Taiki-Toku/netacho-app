@@ -2,13 +2,14 @@
 import type { SVGProps } from 'react'
 import styles from './Icon.module.css'
 
-export type IconName = 'search' | 'back' | 'bookmark' | 'home' | 'feed' | 'shield' | 'close' | 'up' | 'gear' | 'calendar'
+export type IconName = 'search' | 'back' | 'forward' | 'bookmark' | 'home' | 'feed' | 'shield' | 'close' | 'up' | 'gear' | 'calendar'
 
 const PATHS: Record<IconName, string> = {
   // さがす:虫めがね
   search: 'M17.6 10.8a6.8 6.8 0 1 1-13.6 0 6.8 6.8 0 0 1 13.6 0Zm-1.6 5.2 5 5',
   // 戻る:左向きの山形
   back: 'm15 18-6-6 6-6',
+  forward: 'm9 18 6-6-6-6',
   // 保存:しおり
   bookmark: 'M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4Z',
   // ホーム:家

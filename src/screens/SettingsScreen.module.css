@@ -12,6 +12,28 @@
   margin-bottom: var(--sp-3);
 }
 
+/* 見出しの行を押せるとき(ログインとセキュリティ):行全体がリンク。文字の色は見出しのまま、押せることは右の矢印で示す */
+.partHeadLink {
+  color: inherit;
+  text-decoration: none;
+  min-height: var(--tap);
+}
+
+.partSide {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .partHeadLink:hover .partTitle,
+  .partHeadLink:hover .partSide {
+    color: var(--accent-strong);
+  }
+}
+
 @media (hover: hover) {
   .back:hover {
     color: var(--accent);
