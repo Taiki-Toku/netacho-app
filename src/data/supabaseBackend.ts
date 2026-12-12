@@ -2,6 +2,7 @@
 // 使う鍵は publishable キー(ブラウザーに配ってよい鍵)だけ。読める行は Supabase 側の RLS が決める(items・feed_entries は許可ユーザーだけ)。
 import { createClient } from '@supabase/supabase-js'
 import { classifyAuthError, FEED_DAYS, FeedLoadError, IMPORT_CHUNK, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig, type TotpEnrollment } from './backend.ts'
+import { displayNameOf, normalizeDisplayName } from './displayName.ts'
 import { aalOf, sessionStatus, statusFromServer } from './sessionStatus.ts'
 import { qrPathOf } from '../lib/qrSvg.ts'
 import { FEED_COLUMNS, rowsToFeed } from './feedRow.ts'
@@ -70,12 +71,16 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
           const seq = ++latest
           const quick = sessionStatus(session)
           if (session === null || quick !== 'signed-in' || aalOf(session.access_token) === 'aal2') {
-            onChange(quick, quick === 'signed-out' ? null : (session?.user.email ?? null))
+            onChange(
+              quick,
+              quick === 'signed-out' ? null : (session?.user.email ?? null),
+              quick === 'signed-out' ? null : displayNameOf(session?.user.user_metadata),
+            )
             return
           }
           setTimeout(() => {
             void statusFromServer(session, () => client.auth.getUser(session.access_token)).then((status) => {
-              if (seq === latest) onChange(status, session.user.email ?? null)
+              if (seq === latest) onChange(status, session.user.email ?? null, displayNameOf(session.user.user_metadata))
             })
           }, 0)
         })
@@ -141,6 +146,8 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
       confirmTotp: (id, code) => call(() => client.auth.mfa.challengeAndVerify({ factorId: id, code })),
       removeTotp: (id) => call(() => client.auth.mfa.unenroll({ factorId: id })),
       setPassword: (password, currentPassword) => call(() => client.auth.updateUser({ password, current_password: currentPassword })),
+      // user_metadata の display_name だけを変える(ほかの鍵はそのまま残る)。形は normalizeDisplayName でそろえてから送る
+      setDisplayName: (name) => call(() => client.auth.updateUser({ data: { display_name: normalizeDisplayName(name) } })),
       async signOut() {
         // 既定(global)はサーバーの側でもセッションを無効にする。ただし通信に失敗すると、例外を投げずに error を返し、
         // 端末のセッションを消さない。そのときは端末だけのログアウト(local)で、端末のセッションを確実に消す

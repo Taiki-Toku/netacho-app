@@ -1,15 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
 import type { LoadedData } from '../data/source.ts'
 import { renderApp, waitForHeading } from '../test/renderApp.tsx'
 import { baseSample, fullSample } from '../test/sampleData.ts'
-import type * as GenreImages from '../data/genreImages.ts'
-
-// この試験は「ジャンルの画像が無いとき」の形を確かめる。ジャンルの画像の表は空に差し替える(ジャンルの画像は genreImages.test.tsx の TST-GIMG-01)
-vi.mock('../data/genreImages.ts', async () => {
-  const actual = await vi.importActual<typeof GenreImages>('../data/genreImages.ts')
-  return { GENRE_IMAGES: {}, genreImageOf: (genre: string | null) => actual.genreImageOf(genre, {}) }
-})
 
 // 基本の 9 本(最新日 2026-01-02 の 7 本に「表示の安全確認」のネタがある)で、画面の作りと安全性を確かめる
 const sample: LoadedData = baseSample
@@ -155,52 +148,45 @@ describe('トップ(今朝のネタ)', () => {
     expect(img).toHaveAttribute('width')
     expect(img).toHaveAttribute('height')
     expect(img).toHaveAttribute('loading', 'lazy')
-    // 06 は http:、07 は javascript: の画像 URL。どちらも img にならず、出典の横の小さな札になる
-    // 出典の URL も http: / javascript: で媒体名を作れないため、札はジャンル名の頭文字
+    // 06 は http:、07 は javascript: の画像 URL。どちらも img にならず、文字だけの行になる
     expect(rows[5]!.querySelector('img')).toBeNull()
-    expect(within(rows[5]!).getByText('セ', { selector: 'span' })).toBeInTheDocument()
     expect(rows[6]!.querySelector('img')).toBeNull()
-    expect(within(rows[6]!).getByText('プ', { selector: 'span' })).toBeInTheDocument()
     expect(list.querySelector('img[src^="javascript:"]')).toBeNull()
     expect(list.querySelector('img[src^="http://example.com"]')).toBeNull()
   })
 
-  it('画像なし:行は画像の場所を取らず、出典の横に小さな札(媒体名の1文字目)。URL が使えなければジャンル名', async () => {
+  it('画像なし:行は画像の場所を取らず、媒体名と日付の文字だけ(頭文字の札は出さない)。URL が使えなければジャンル名', async () => {
     const list = await renderHome()
     const rows = within(list).getAllByRole('listitem')
-    // 02 は画像あり:番号・文章・画像の3つ。札は出さない
+    // 02 は画像あり:番号・文章・画像の3つ
     expect(rows[1]!.children).toHaveLength(3)
-    expect(within(rows[1]!).queryByText('E')).not.toBeInTheDocument()
-    // 03 は画像が無い:番号・文章の2つだけ(画像の枠を置かない)。URL は https://example.com/c → 媒体名 example.com の1文字目
+    // 03 は画像が無い:番号・文章の2つだけ(画像の枠を置かない)。媒体名は https://example.com/c から
     expect(rows[2]!.querySelector('img')).toBeNull()
     expect(rows[2]!.children).toHaveLength(2)
-    const badge = within(rows[2]!).getByText('E', { selector: 'span' })
-    expect(badge).toHaveAttribute('aria-hidden', 'true')
-    // 札は出典(媒体名)のすぐ前
-    expect(badge.nextElementSibling).toHaveTextContent('example.com')
+    expect(within(rows[2]!).queryByText('E', { selector: 'span' })).not.toBeInTheDocument()
+    expect(within(rows[2]!).getByText('example.com')).toBeInTheDocument()
     // 07 は URL が javascript: → 媒体名の欄もジャンル名(プロダクト)。ジャンルの札と2か所に出る
     expect(within(rows[6]!).getAllByText('プロダクト')).toHaveLength(2)
   })
 
-  it('画像の読み込みに失敗したら、画像の場所をやめて出典の横の小さな札に替わる(トップの枠も行も)', async () => {
+  it('画像の読み込みに失敗したら、画像の場所をやめて文字だけになる(トップの枠も行も)', async () => {
     const list = await renderHome()
     const row = within(list).getAllByRole('listitem')[1]!
     fireEvent.error(row.querySelector('img')!)
     expect(row.querySelector('img')).toBeNull()
     expect(row.children).toHaveLength(2)
-    expect(within(row).getByText('E', { selector: 'span' })).toBeInTheDocument()
+    expect(within(row).queryByText('E', { selector: 'span' })).not.toBeInTheDocument()
 
     const feature = screen.getByRole('article', { name: '架空:手順書の差分チェックを半自動にする' })
-    // 画像があるうちは、文章と画像の2つ。札は出さない
+    // 画像があるうちは、文章と画像の2つ
     expect(feature.children).toHaveLength(2)
-    expect(within(feature).queryByText('E')).not.toBeInTheDocument()
     fireEvent.error(feature.querySelector('img')!)
     expect(feature.querySelector('img')).toBeNull()
     expect(feature.children).toHaveLength(1)
-    expect(within(feature).getByText('E', { selector: 'span' }).nextElementSibling).toHaveTextContent('example.com')
+    expect(within(feature).getByText('example.com')).toBeInTheDocument()
   })
 
-  it('トップの記事に画像が無いとき、大きな枠は文章だけ(画像の場所を取らない)。出典の横に小さな札', async () => {
+  it('トップの記事に画像が無いとき、大きな枠は文章だけ(画像の場所を取らない)', async () => {
     const [first] = fullSample.items.filter((item) => item.id === '2026-01-03-01')
     if (first === undefined) throw new Error('見本のネタがありません')
     const noImage = { ...first, imageUrl: undefined, sourceUrl: 'https://docs.ollama.com/x' }
@@ -208,9 +194,11 @@ describe('トップ(今朝のネタ)', () => {
     const feature = screen.getByRole('article', { name: first.title })
     expect(feature.querySelector('img')).toBeNull()
     expect(feature.children).toHaveLength(1)
-    const badge = within(feature).getByText('O', { selector: 'span' })
-    expect(badge).toHaveAttribute('aria-hidden', 'true')
-    expect(badge.nextElementSibling).toHaveTextContent('ollama.com')
+    expect(within(feature).queryByText('O', { selector: 'span' })).not.toBeInTheDocument()
+    expect(within(feature).getByText('ollama.com')).toBeInTheDocument()
+    // 案D(2026-12-13):小見出しは「今日のトップ」、右上の印の断片は飾り(読み上げない)
+    expect(within(feature).getByText('今日のトップ')).toBeInTheDocument()
+    expect(feature.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   })
 
   it('脆弱性ウォッチの帯:緊急の件数、いちばん新しい CVE と CVSS。深刻度ではなく新しさで選ぶ', async () => {

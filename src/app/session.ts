@@ -6,6 +6,8 @@ import type { AuthApi } from '../data/backend.ts'
 export interface Account {
   /** ログイン中の人のメールアドレス。セッションに無ければ null */
   email: string | null
+  /** 表示名(未設定なら null)。本人が書き換えられる値なので、文字として出すだけに使う */
+  displayName: string | null
   signOut: () => void
   /** パスワードと認証アプリの設定(設定の画面の「ログインの方法」。詳細設計 9.3) */
   auth: AuthApi

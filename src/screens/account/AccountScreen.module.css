@@ -98,6 +98,55 @@
   overflow-wrap: anywhere;
 }
 
+/* 表示名:値と「変更」を右に並べる。未設定は --muted */
+.valueWithAction {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+}
+
+.unset {
+  color: var(--muted);
+}
+
+/* 「変更」:文字のボタン(リンクと同じ色)。押せる高さは --tap */
+.inlineAction {
+  min-height: var(--tap);
+  padding: 0 var(--sp-1);
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--fs-14);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.inlineAction:focus-visible {
+  outline: var(--line-strong) solid var(--accent-strong);
+  outline-offset: var(--line-strong);
+}
+
+/* 表示名を変えている間:見出しの下に入力欄とボタン */
+.editRow {
+  padding: var(--sp-2h) 0 var(--sp-4);
+}
+
+.editRow dt {
+  margin-bottom: var(--sp-2);
+  color: var(--muted);
+  font-size: var(--fs-13);
+}
+
+.editRow dd {
+  margin: 0;
+}
+
+.editRow + .row,
+.row + .editRow {
+  border-top: var(--line-thin) solid var(--line-row);
+}
+
 .danger {
   margin-top: var(--sp-3);
   min-height: var(--tap);

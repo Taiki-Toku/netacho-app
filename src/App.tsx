@@ -283,6 +283,8 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   const [session, setSession] = useState<SessionState>('checking')
   // ログイン中の人のメールアドレス(設定の画面に出す)
   const [email, setEmail] = useState<string | null>(null)
+  // 表示名(未設定なら null。メニューと Profile に出す)
+  const [displayName, setDisplayName] = useState<string | null>(null)
 
   // 端末に残したデータを消す(ASVS V14.3.1。詳細設計 7.4)。ログアウトのボタンでも、セッションが無い・切れた・ほかのタブで
   // ログアウトした(ログイン画面を出す)ときでも同じに消す(閉じている間に切れたときも、次に開いたときに消える)。
@@ -296,10 +298,11 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
 
   useEffect(
     () =>
-      backend.auth.watchSession((status, sessionEmail) => {
+      backend.auth.watchSession((status, sessionEmail, sessionName) => {
         if (status === 'signed-out') wipeDevice()
         setSession(status === 'signed-in' ? 'signedIn' : status === 'needs-second-step' ? 'secondStep' : 'signedOut')
         setEmail(status === 'signed-in' ? sessionEmail : null)
+        setDisplayName(status === 'signed-in' ? sessionName : null)
       }),
     [backend, wipeDevice],
   )
@@ -332,10 +335,11 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
       setSession('signedOut')
       // 通信の失敗でログアウトの知らせが来ないときも、メールアドレスを手放す
       setEmail(null)
+      setDisplayName(null)
     })
   }, [backend, wipeDevice])
 
-  const account = useMemo<Account>(() => ({ email, signOut, auth: backend.auth }), [email, signOut, backend])
+  const account = useMemo<Account>(() => ({ email, displayName, signOut, auth: backend.auth }), [email, displayName, signOut, backend])
 
   if (session === 'checking') {
     return (

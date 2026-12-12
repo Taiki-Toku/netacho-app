@@ -1,13 +1,11 @@
 // トップ(ホーム):日付の導線(今日の日付とバックナンバーへのリンク。v3.9)→ トップ(画像 + 文章の大きな枠)→ 脆弱性ウォッチの帯 → ニュース一覧(全件、配信の順)(仕様 4 章 1)。
 // 見出し「今日のニュース」は画面に出さず、読み上げ用の h1 としてだけ置く(日付は上のバー、件数は一覧の見出しの横にあるため)
 import { hrefFor } from '../app/router.ts'
-import { ArticleRow, itemInitial } from '../components/ArticleRow.tsx'
+import { ArticleRow } from '../components/ArticleRow.tsx'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { SaveButton } from '../components/SaveButton.tsx'
-import { SourceBadge } from '../components/SourceBadge.tsx'
 import { Thumb, useThumb } from '../components/Thumb.tsx'
 import { vulnName } from '../components/VulnCard.tsx'
-import { genreImageOf } from '../data/genreImages.ts'
 import { FEED_DAYS } from '../data/backend.ts'
 import { formatNewCount } from '../data/feedSeen.ts'
 import { bandProduct, countBySeverity, genreLabelMap, genreLabelOf, itemsOnDate, latestDate, latestVulnerability, vulnerabilities } from '../data/queries.ts'
@@ -92,15 +90,22 @@ interface FeatureProps {
  * 押せる範囲は、見出しのリンクの ::after で枠全体に広げる。保存ボタンはリンクの外に置き、その上に出す(仕様 7 章。記事の行と同じ作り)
  */
 function Feature({ item, genreLabel, introClass }: FeatureProps) {
-  // 元記事の画像が無い・読めないときは、そのジャンルの画像(表にあれば。詳細設計 5.7.4)
-  const thumb = useThumb(item.imageUrl, genreImageOf(item.genre))
+  // 元記事の画像が無い・読めないときは、代わりの絵を出さず文字のトップにする(2026-12-13 オーナー決定、デザイン会議 PR 88 の案D)
+  const thumb = useThumb(item.imageUrl)
   return (
     <article
       className={[thumb.shown ? styles.feature : styles.featureTextOnly, introClass].filter(Boolean).join(' ')}
       aria-labelledby="feature-title"
     >
       <div className={styles.featureCopy}>
-        <span className={pageStyles.label}>トップ</span>
+        {thumb.shown ? (
+          <span className={pageStyles.label}>トップ</span>
+        ) : (
+          <div className={styles.featureKicker}>
+            <span className={pageStyles.label}>今日のトップ</span>
+            <FeatureMark />
+          </div>
+        )}
         <h2 id="feature-title" className={styles.featureTitle}>
           <a className={styles.featureLink} href={hrefFor({ name: 'item', id: item.id })}>
             {item.title !== '' ? item.title : '(見出しなし)'}
@@ -109,7 +114,6 @@ function Feature({ item, genreLabel, introClass }: FeatureProps) {
         {item.lead !== '' ? <p className={styles.featureDesc}>{item.lead}</p> : null}
         <div className={styles.metaRow}>
           <span className={pageStyles.label}>{genreLabel}</span>
-          {thumb.shown ? null : <SourceBadge initial={itemInitial(item, genreLabel)} />}
           <span>{itemSourceName(item, genreLabel)}</span>
           <span className={styles.metaSave}>
             <SaveButton id={item.id} />
@@ -122,6 +126,16 @@ function Feature({ item, genreLabel, introClass }: FeatureProps) {
         </div>
       ) : null}
     </article>
+  )
+}
+
+/** 画像の無いトップの右上に置く、印(BrandMark と同じ形)の右上の断片。飾りなので読み上げない */
+function FeatureMark() {
+  return (
+    <svg className={styles.featureMark} viewBox="100 0 90 90" aria-hidden="true" focusable="false">
+      <polygon className={styles.featureMarkInk} points="4,4 70,4 186,112 186,146 122,146 4,40" />
+      <polygon className={styles.featureMarkAccent} points="122,4 186,4 186,86 122,26" />
+    </svg>
   )
 }
 

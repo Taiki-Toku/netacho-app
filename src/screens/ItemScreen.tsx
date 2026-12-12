@@ -1,18 +1,15 @@
 // ネタの詳細(仕様 4 章 5、詳細設計 5.5.3・5.7):ジャンル名、見出し、出典と日付、保存ボタン、
-// 画像(元記事の画像、無ければジャンルの画像、それも無ければ出典の横に小さな札)、リード、要点、
+// 画像(元記事の画像があるときだけ)、リード、要点、
 // 本文(points と summary の両方があるとき)、AI がまとめたことの注記、元記事の抜粋、出典と元記事へのリンク、このニュースについて、前後のニュース。
 // 上のバーの下端に読了バー。「試してみる/確かめること」「気をつけること」、扱い・取り組み・評価・メモは出さない(データは消さず、画面で使わないだけ)。
 // 「このニュースについて」にはコーナー・情報の確かさ・カテゴリ・タグを出す。前後の移動はボタンと左右スワイプ
 import { useEffect, useRef, type ReactNode } from 'react'
 import { hrefFor, navigate, type ItemFrom, type Route } from '../app/router.ts'
-import { itemInitial } from '../components/ArticleRow.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { ReadingProgress } from '../components/ReadingProgress.tsx'
 import { SaveButton } from '../components/SaveButton.tsx'
-import { SourceBadge } from '../components/SourceBadge.tsx'
 import { SourceLink } from '../components/SourceLink.tsx'
 import { Thumb, useThumb } from '../components/Thumb.tsx'
-import { genreImageOf } from '../data/genreImages.ts'
 import { findItem, genreLabelMap, genreLabelOf, latestDate, neighbors } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
 import { itemSourceName } from '../data/sourceName.ts'
@@ -88,9 +85,8 @@ interface ItemViewProps {
 function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
   const routeOf = (target: Item): Route => ({ name: 'item', id: target.id, from })
   const titleRef = useRef<HTMLHeadingElement>(null)
-  // 画像が無い・危ない・読み込みに失敗したときは、そのジャンルの画像(表にあれば。詳細設計 5.7.4)。
-  // それも無い・失敗したときは、大きな枠を出さずに出典の横へ小さな札を出す(仕様 4 章-5、5 章)
-  const thumb = useThumb(item.imageUrl, genreImageOf(item.genre))
+  // 画像が無い・危ない・読み込みに失敗したときは、画像の枠を出さずにリード・要点へ進む(仕様 5 章。2026-12-13 案D)
+  const thumb = useThumb(item.imageUrl)
   const body = item.points.length > 0 ? bodyParagraphs(item.summary) : []
 
   // 開いた記事の記録(詳細設計 7.5)。前後に移ったら、その記事も記録する(同じ記事は1回だけ)
@@ -134,7 +130,6 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
           {item.title !== '' ? item.title : '(見出しなし)'}
         </h1>
         <div className={styles.metaRow}>
-          {thumb.shown ? null : <SourceBadge initial={itemInitial(item, genreLabel)} />}
           <span>{itemSourceName(item, genreLabel)}</span>
           {/* 元記事の公開日(無ければ「公開日不明」)。その右の日付は今までどおり配信日 */}
           <span>{formatPublishedDate(item.publishedAt)}</span>

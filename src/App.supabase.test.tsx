@@ -368,6 +368,57 @@ describe('Supabase モード:ログアウト', () => {
     window.location.hash = ''
   })
 
+  it('Profile の表示名:未設定から保存すると、Profile とメニューに名前とメールの2行で出る。空で保存すると未設定に戻る', async () => {
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
+    renderSupabase(backend, '#/account')
+    await waitForHeading('プロフィール')
+    expect(screen.getByText('未設定')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '表示名を変更' }))
+    const input = screen.getByLabelText('表示名')
+    // 41 文字は保存しない(送らずに、欄の下に理由を出す)
+    fireEvent.change(input, { target: { value: 'あ'.repeat(41) } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('40文字以内')
+    expect(backend.auth.setDisplayName).not.toHaveBeenCalled()
+    // 前後の空白は除いて保存する。HTML は文字のまま出す
+    fireEvent.change(screen.getByLabelText('表示名'), { target: { value: '  <b>Ast</b>  ' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('表示名を保存しました')).toBeInTheDocument()
+    expect(backend.auth.setDisplayName).toHaveBeenCalledWith('<b>Ast</b>')
+    expect(screen.getByText('<b>Ast</b>')).toBeInTheDocument()
+    expect(document.querySelector('main b')).toBeNull()
+
+    const button = screen.getByRole('button', { name: 'アカウント' })
+    fireEvent.click(button)
+    const panel = document.getElementById(button.getAttribute('aria-controls') ?? '')!
+    expect(within(panel).getByText('<b>Ast</b>')).toBeInTheDocument()
+    expect(within(panel).getByText('owner@example.com')).toBeInTheDocument()
+    expect(within(panel).queryByText('Signed in as')).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    // 空で保存すると未設定に戻る(メニューは「Signed in as」とメールの形に戻る)
+    fireEvent.click(screen.getByRole('button', { name: '表示名を変更' }))
+    fireEvent.change(screen.getByLabelText('表示名'), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('表示名を削除しました')).toBeInTheDocument()
+    expect(backend.auth.setDisplayName).toHaveBeenLastCalledWith(null)
+    expect(screen.getByText('未設定')).toBeInTheDocument()
+  })
+
+  it('Profile の表示名:保存に失敗したら、欄を開いたまま理由を出す。キャンセルで閉じる', async () => {
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
+    backend.auth.setDisplayName.mockResolvedValueOnce({ ok: false, reason: 'network' })
+    renderSupabase(backend, '#/account')
+    await waitForHeading('プロフィール')
+    fireEvent.click(screen.getByRole('button', { name: '表示名を変更' }))
+    fireEvent.change(screen.getByLabelText('表示名'), { target: { value: 'Ast' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('保存できませんでした')
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(screen.queryByLabelText('表示名')).not.toBeInTheDocument()
+    expect(screen.getByText('未設定')).toBeInTheDocument()
+  })
+
   it('右上のアカウントのメニュー:メールアドレスと Account・About・Weekly digest・Sign out(Saved は下のナビと左の列にある)。Esc で閉じる', async () => {
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
     renderSupabase(backend, '')
@@ -457,7 +508,7 @@ describe('Supabase モード:ログアウト', () => {
     await waitForHeading('今日のニュース')
     const onChange = backend.auth.watchSession.mock.calls[0]?.[0]
     act(() => {
-      onChange?.('signed-out', null)
+      onChange?.('signed-out', null, null)
     })
     await waitForHeading('ログイン')
     expect(window.localStorage.getItem('nodal-user')).toBeNull()

@@ -1,6 +1,7 @@
 // アカウント(詳細設計 9.3):ログイン中だけ。Supabase・GitHub のアカウント設定と同じく、区分の一覧(PC は左、スマホは上)と中身に分ける。
 // 区分:Profile(メールアドレス、ログアウト、アカウントの保存と記録の削除)、Security(ログインとセキュリティ。パスワードの再設定・認証アプリの登録もこの区分)
-import { useState, type MouseEvent } from 'react'
+import { useId, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { DISPLAY_NAME_MAX, normalizeDisplayName } from '../../data/displayName.ts'
 import { useFocusOnShow } from '../../lib/useFocusOnShow.ts'
 import { hrefFor, settingsOrigin, type AccountPage } from '../../app/router.ts'
 import type { Account } from '../../app/session.ts'
@@ -85,6 +86,7 @@ function Profile({ account }: { account: Account }) {
             アカウント
           </h2>
           <dl className={styles.rows}>
+            <DisplayNameRow account={account} onNotice={setNotice} />
             <div className={styles.row}>
               <dt>メールアドレス</dt>
               <dd>{account.email ?? '—'}</dd>
@@ -123,5 +125,103 @@ function Profile({ account }: { account: Account }) {
         </section>
       </div>
     </section>
+  )
+}
+
+/**
+ * 表示名の行(論点7)。見るときは「表示名 / 値 / 変更」、変えるときは同じ行の中に入力欄と「保存」「キャンセル」。
+ * 空で保存すると未設定に戻す。保存した値は watchSession の知らせで届き、メニューにも出る。
+ * 結果の知らせは、Profile の常設の aria-live の欄(onNotice)に出す(行と一緒に作り直される欄では読み上げられないことがあるため)
+ */
+function DisplayNameRow({ account, onNotice }: { account: Account; onNotice: (text: string) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const inputId = useId()
+  const editRef = useRef<HTMLButtonElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  function start() {
+    setValue(account.displayName ?? '')
+    setError('')
+    onNotice('')
+    setEditing(true)
+    // 「変更」を押したら入力欄へ(押した人の操作の続きなので、フォーカスを移してよい)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
+  function cancel() {
+    setEditing(false)
+    setError('')
+    // 「変更」のボタンへフォーカスを戻す(入力欄が消えて、フォーカスが行方不明にならないように)
+    requestAnimationFrame(() => editRef.current?.focus())
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmed = value.trim()
+    if ([...trimmed].length > DISPLAY_NAME_MAX) {
+      setError(`${DISPLAY_NAME_MAX}文字以内で入力してください`)
+      return
+    }
+    setBusy(true)
+    const result = await account.auth.setDisplayName(normalizeDisplayName(trimmed))
+    setBusy(false)
+    if (!result.ok) {
+      setError('保存できませんでした。時間をおいてもう一度お試しください')
+      return
+    }
+    setEditing(false)
+    onNotice(trimmed === '' ? '表示名を削除しました' : '表示名を保存しました')
+    requestAnimationFrame(() => editRef.current?.focus())
+  }
+
+  if (editing) {
+    return (
+      <div className={styles.editRow}>
+        <dt>
+          <label htmlFor={inputId}>表示名</label>
+        </dt>
+        <dd>
+          <form onSubmit={(event) => void save(event)} noValidate>
+            <input
+              ref={inputRef}
+              id={inputId}
+              className={securityStyles.input}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              maxLength={DISPLAY_NAME_MAX * 2}
+              autoComplete="nickname"
+              aria-invalid={error !== '' ? true : undefined}
+              aria-describedby={`${inputId}-hint`}
+            />
+            <p id={`${inputId}-hint`} className={error !== '' ? securityStyles.error : securityStyles.hint} role={error !== '' ? 'alert' : undefined}>
+              {error !== '' ? error : `メニューに出る名前です。${DISPLAY_NAME_MAX}文字まで。空にすると削除します。`}
+            </p>
+            <div className={securityStyles.actions}>
+              <button type="button" className={securityStyles.secondary} onClick={cancel} disabled={busy}>
+                キャンセル
+              </button>
+              <button type="submit" className={securityStyles.primary} disabled={busy}>
+                保存
+              </button>
+            </div>
+          </form>
+        </dd>
+      </div>
+    )
+  }
+
+  return (
+    <div className={styles.row}>
+      <dt>表示名</dt>
+      <dd className={styles.valueWithAction}>
+        <span className={account.displayName === null ? styles.unset : undefined}>{account.displayName ?? '未設定'}</span>
+        <button ref={editRef} type="button" className={styles.inlineAction} onClick={start} aria-label="表示名を変更">
+          変更
+        </button>
+      </dd>
+    </div>
   )
 }

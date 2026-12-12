@@ -48,9 +48,10 @@ export interface TotpEnrollment {
 export interface AuthApi {
   /**
    * ログインの状態を見張る。登録した直後に今の状態を1回知らせ、以後は変わるたびに知らせる。戻り値で見張りをやめる。
-   * email はログイン中の人のメールアドレス(設定の画面に出す)。ログアウト中は null
+   * email はログイン中の人のメールアドレス(設定の画面に出す)。ログアウト中は null。
+   * displayName は表示名(user_metadata.display_name。displayName.ts で形をそろえた値)。未設定・ログアウト中は null
    */
-  watchSession(onChange: (status: SessionStatus, email: string | null) => void): () => void
+  watchSession(onChange: (status: SessionStatus, email: string | null, displayName: string | null) => void): () => void
   /** メールに6桁のコードを送る(新しい利用者は作らない。非常時の予備) */
   sendCode(email: string): Promise<AuthResult>
   /** 届いたコードでログインする(1段目) */
@@ -74,6 +75,8 @@ export interface AuthApi {
    * Auth が照合する。無効なら使われない)
    */
   setPassword(password: string, currentPassword: string): Promise<AuthResult>
+  /** 表示名を変える。null で未設定に戻す。長すぎる値も normalizeDisplayName で null(未設定)になるので、呼ぶ側で先に長さを確かめる。変わったら watchSession で新しい値が届く */
+  setDisplayName(name: string | null): Promise<AuthResult>
   /** ログアウトする。失敗しても例外は投げない(端末のセッションは消える) */
   signOut(): Promise<void>
 }

@@ -75,9 +75,19 @@ export function AccountMenu({ account, route }: AccountMenuProps) {
       </button>
       {open ? (
         <div id={panelId} className={styles.panel}>
+          {/* 表示名があれば Google・GitHub と同じく名前(太字)+メール(小さく)の2行。無ければ今までどおりメールだけ */}
           <div className={styles.head}>
-            <p className={styles.caption}>Signed in as</p>
-            <p className={styles.email}>{account.email ?? '—'}</p>
+            {account.displayName !== null ? (
+              <>
+                <p className={styles.name}>{account.displayName}</p>
+                <p className={styles.subEmail}>{account.email ?? '—'}</p>
+              </>
+            ) : (
+              <>
+                <p className={styles.caption}>Signed in as</p>
+                <p className={styles.email}>{account.email ?? '—'}</p>
+              </>
+            )}
           </div>
           <ul className={styles.list}>
             <MenuLink href={hrefFor({ name: 'account', page: 'profile' })} icon="account" label="Account" />

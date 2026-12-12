@@ -147,10 +147,11 @@
   --order-w-mobile: 18px;
   --feature-min-h: 290px;
   --feature-img-h-mobile: 196px;
+  /* 画像の無いトップ(案D、2026-12-13):左の線の太さと、右上の印の断片の幅 */
+  --feature-rule-w: 3px;
+  --feature-mark-w: 40px;
   --hero-h: clamp(210px, 34vw, 360px);
   --badge: 44px;
-  /* 詳細の出典の横に出す、小さな頭文字の札 */
-  --badge-sm: 22px;
   --main-pad-x: clamp(22px, 3vw, 48px);
   --scroll-top: 88px;
   /* 一覧の行の、描画を後回しにしている間の仮の高さ */
@@ -174,7 +175,7 @@
   */
 
   /* 画像(仕様 5 章) */
-  --image-filter: saturate(0.62) brightness(0.82);
+  --image-filter: saturate(0.9);
 
   /* 動き */
   --duration: 200ms;
