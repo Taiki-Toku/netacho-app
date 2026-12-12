@@ -221,6 +221,6 @@ describe('enrollmentOf(詳細設計 9.3)', () => {
     const { enrollmentOf } = await import('./supabaseBackend.ts')
     expect(enrollmentOf('f', 'S', 'otpauth://totp/NODAL:a?secret=S').uri).toBe('otpauth://totp/NODAL:a?secret=S')
     expect(enrollmentOf('f', 'S', 'https://example.com/').uri).toBeNull()
-    expect(enrollmentOf('f', 'S', 'javascript:alert(1)')).toEqual({ id: 'f', secret: 'S', uri: null })
+    expect(enrollmentOf('f', 'S', 'javascript:alert(1)')).toEqual({ id: 'f', secret: 'S', uri: null, qr: null })
   })
 })

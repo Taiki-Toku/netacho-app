@@ -1,4 +1,4 @@
-// 設定の画面の「ログインの方法」(詳細設計 9.3):パスワードを決める・変える、認証アプリ(TOTP)を足す・外す。
+// 設定の画面の「ログインの方法」(詳細設計 9.3):認証アプリは利用者が好きなものを使う(特定のアプリに寄せない)。パスワードを決める・変える、認証アプリ(TOTP)を足す・外す。
 // パスワードと秘密の文字列は画面の欄にだけ置き、保存・ログには出さない。秘密の文字列は追加の途中だけ出し、確定したら手放す
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { PASSWORD_MIN_LENGTH, type AuthApi, type AuthResult, type TotpEnrollment, type TotpFactor } from '../data/backend.ts'
@@ -82,12 +82,21 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
     try {
       setEnrollment(await auth.enrollTotp(trimmed))
       setCode('')
-      setNotice('認証アプリに登録し、出てきた6桁を入れて確定してください。')
+      setNotice('お使いの認証アプリで QR コードを読み取るか、秘密の文字列を貼り付けて登録し、出てきた6桁を入れて確定してください。')
     } catch {
       // 例外の文言(supabase-js の内部の文など)は出さない
       setNotice('認証アプリを追加できませんでした。しばらく待ってから、もう一度試してください。')
     }
     setBusy(false)
+  }
+
+  async function copySecret(secret: string) {
+    try {
+      await navigator.clipboard.writeText(secret)
+      setNotice('秘密の文字列をコピーしました。認証アプリの手で入力する欄に貼り付けたら、ほかの文字をコピーして上書きしてください(コピーした秘密は、ほかの端末に渡ることがあります)。')
+    } catch {
+      setNotice('コピーできませんでした。秘密の文字列を長押しして選んでください。')
+    }
   }
 
   async function confirm(event: FormEvent) {
@@ -178,13 +187,31 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
         </form>
       ) : (
         <form className={styles.form} onSubmit={(event) => void confirm(event)}>
+          {enrollment.qr !== null ? (
+            <figure className={styles.qrFigure}>
+              <svg
+                className={styles.qr}
+                role="img"
+                aria-label="認証アプリで読み取る QR コード"
+                viewBox={`0 0 ${enrollment.qr.size} ${enrollment.qr.size}`}
+                shapeRendering="crispEdges"
+              >
+                <rect className={styles.qrLight} width={enrollment.qr.size} height={enrollment.qr.size} />
+                <path className={styles.qrDark} d={enrollment.qr.path} />
+              </svg>
+              <figcaption className={styles.note}>別の端末の認証アプリで読み取る</figcaption>
+            </figure>
+          ) : null}
+          <p className={styles.label}>この端末の認証アプリで登録するときの秘密の文字列(「手で入力」「セットアップキー」などの欄に貼る)</p>
+          <code className={styles.secret}>{enrollment.secret}</code>
+          <button type="button" className={styles.button} onClick={() => void copySecret(enrollment.secret)}>
+            秘密の文字列をコピー
+          </button>
           {href !== null ? (
-            <a className={styles.button} href={href}>
-              認証アプリで開く
+            <a className={pageStyles.textLink} href={href}>
+              この端末で開く(どのアプリが開くかは端末が決めます)
             </a>
           ) : null}
-          <p className={styles.label}>手で入れるときの秘密の文字列</p>
-          <code className={styles.secret}>{enrollment.secret}</code>
           <label className={styles.label} htmlFor="settings-totp-code">
             認証アプリに出た6桁
           </label>
@@ -222,7 +249,7 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
       <p className={styles.status} aria-live="polite">
         {notice}
       </p>
-      <p className={styles.note}>認証アプリは2つ(iPhone とPC のパスワードマネージャーなど)登録しておくと、片方を失くしても入れます。メールのコードは非常時の予備です。</p>
+      <p className={styles.note}>認証アプリは好きなものを使えます。2か所(スマホと PC など)に登録しておくと、片方を失くしても入れます。メールのコードは非常時の予備です。</p>
     </div>
   )
 }

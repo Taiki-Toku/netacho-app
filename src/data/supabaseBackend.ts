@@ -3,6 +3,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { classifyAuthError, FEED_DAYS, FeedLoadError, IMPORT_CHUNK, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig, type TotpEnrollment } from './backend.ts'
 import { sessionStatus } from './sessionStatus.ts'
+import { qrPathOf } from '../lib/qrSvg.ts'
 import { FEED_COLUMNS, rowsToFeed } from './feedRow.ts'
 import { ITEM_COLUMNS, rowsToItems } from './itemRow.ts'
 
@@ -27,8 +28,8 @@ function totpError(code: unknown): Error {
 }
 
 /** 追加の応答を画面に渡す形にする。uri は otpauth://totp/ で始まるときだけ(リンクにするため。詳細設計 9.3) */
-export function enrollmentOf(id: string, secret: string, uri: string): TotpEnrollment {
-  return { id, secret, uri: uri.startsWith('otpauth://totp/') ? uri : null }
+export function enrollmentOf(id: string, secret: string, uri: string, qrCode?: string): TotpEnrollment {
+  return { id, secret, uri: uri.startsWith('otpauth://totp/') ? uri : null, qr: qrPathOf(qrCode) }
 }
 
 /** 環境変数が2つともあれば Supabase の Backend を作り、無ければ undefined(今までどおり local-data → fixtures)。作り方は試験で差し替える */
@@ -119,7 +120,7 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
         }
         const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: name })
         if (error !== null) throw totpError(error.code)
-        return enrollmentOf(data.id, data.totp.secret, data.totp.uri)
+        return enrollmentOf(data.id, data.totp.secret, data.totp.uri, data.totp.qr_code)
       },
       confirmTotp: (id, code) => call(() => client.auth.mfa.challengeAndVerify({ factorId: id, code })),
       removeTotp: (id) => call(() => client.auth.mfa.unenroll({ factorId: id })),
