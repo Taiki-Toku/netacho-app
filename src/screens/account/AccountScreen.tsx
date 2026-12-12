@@ -86,7 +86,7 @@ function Profile({ account }: { account: Account }) {
             アカウント
           </h2>
           <dl className={styles.rows}>
-            <DisplayNameRow account={account} />
+            <DisplayNameRow account={account} onNotice={setNotice} />
             <div className={styles.row}>
               <dt>メールアドレス</dt>
               <dd>{account.email ?? '—'}</dd>
@@ -130,14 +130,14 @@ function Profile({ account }: { account: Account }) {
 
 /**
  * 表示名の行(論点7)。見るときは「表示名 / 値 / 変更」、変えるときは同じ行の中に入力欄と「保存」「キャンセル」。
- * 空で保存すると未設定に戻す。保存した値は watchSession の知らせで届き、メニューにも出る
+ * 空で保存すると未設定に戻す。保存した値は watchSession の知らせで届き、メニューにも出る。
+ * 結果の知らせは、Profile の常設の aria-live の欄(onNotice)に出す(行と一緒に作り直される欄では読み上げられないことがあるため)
  */
-function DisplayNameRow({ account }: { account: Account }) {
+function DisplayNameRow({ account, onNotice }: { account: Account; onNotice: (text: string) => void }) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
   const inputId = useId()
   const editRef = useRef<HTMLButtonElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -145,7 +145,7 @@ function DisplayNameRow({ account }: { account: Account }) {
   function start() {
     setValue(account.displayName ?? '')
     setError('')
-    setNotice('')
+    onNotice('')
     setEditing(true)
     // 「変更」を押したら入力欄へ(押した人の操作の続きなので、フォーカスを移してよい)
     requestAnimationFrame(() => inputRef.current?.focus())
@@ -173,7 +173,7 @@ function DisplayNameRow({ account }: { account: Account }) {
       return
     }
     setEditing(false)
-    setNotice(trimmed === '' ? '表示名を削除しました' : '表示名を保存しました')
+    onNotice(trimmed === '' ? '表示名を削除しました' : '表示名を保存しました')
     requestAnimationFrame(() => editRef.current?.focus())
   }
 
@@ -200,7 +200,7 @@ function DisplayNameRow({ account }: { account: Account }) {
               {error !== '' ? error : `メニューに出る名前です。${DISPLAY_NAME_MAX}文字まで。空にすると削除します。`}
             </p>
             <div className={securityStyles.actions}>
-              <button type="button" className={securityStyles.secondary} onClick={cancel}>
+              <button type="button" className={securityStyles.secondary} onClick={cancel} disabled={busy}>
                 キャンセル
               </button>
               <button type="submit" className={securityStyles.primary} disabled={busy}>
@@ -221,9 +221,6 @@ function DisplayNameRow({ account }: { account: Account }) {
         <button ref={editRef} type="button" className={styles.inlineAction} onClick={start} aria-label="表示名を変更">
           変更
         </button>
-        <span className="visually-hidden" aria-live="polite">
-          {notice}
-        </span>
       </dd>
     </div>
   )

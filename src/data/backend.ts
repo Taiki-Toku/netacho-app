@@ -75,7 +75,7 @@ export interface AuthApi {
    * Auth が照合する。無効なら使われない)
    */
   setPassword(password: string, currentPassword: string): Promise<AuthResult>
-  /** 表示名を変える。null で未設定に戻す。変わったら watchSession で新しい値が届く */
+  /** 表示名を変える。null で未設定に戻す。長すぎる値も normalizeDisplayName で null(未設定)になるので、呼ぶ側で先に長さを確かめる。変わったら watchSession で新しい値が届く */
   setDisplayName(name: string | null): Promise<AuthResult>
   /** ログアウトする。失敗しても例外は投げない(端末のセッションは消える) */
   signOut(): Promise<void>
