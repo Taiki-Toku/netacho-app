@@ -45,7 +45,7 @@ describe('Supabase モード:ログイン', () => {
 
     const codeInput = await screen.findByLabelText('確認コード')
     expect(backend.auth.sendCode).toHaveBeenCalledWith('owner@example.com')
-    expect(screen.getByText(/^確認コードを送信しました/)).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByText(/^登録済みのメールアドレスなら、確認コードを送信しました/)).toHaveAttribute('aria-live', 'polite')
     expect(codeInput).toHaveAttribute('inputmode', 'numeric')
     expect(codeInput).toHaveAttribute('autocomplete', 'one-time-code')
     await waitFor(() => {
@@ -81,7 +81,6 @@ describe('Supabase モード:ログイン', () => {
   it('送れなかった理由ごとの文言。分からない失敗は code だけを添える', async () => {
     const backend = mockBackend()
     backend.auth.sendCode
-      .mockResolvedValueOnce({ ok: false, reason: 'not-allowed', code: 'otp_disabled' })
       .mockResolvedValueOnce({ ok: false, reason: 'rate-limit' })
       .mockResolvedValueOnce({ ok: false, reason: 'network' })
       .mockResolvedValueOnce({ ok: false, reason: 'unknown', code: 'unexpected_failure' })
@@ -91,7 +90,6 @@ describe('Supabase モード:ログイン', () => {
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'someone@example.com' } })
     const send = screen.getByRole('button', { name: '確認コードを送信' })
     for (const text of [
-      'このメールアドレスでは使えません。',
       'コードを送る回数の上限に達しました。しばらく待ってから、もう一度試してください。',
       '通信に失敗しました。電波の状態を確かめて、もう一度試してください。',
       'ログインできませんでした(unexpected_failure)。',
@@ -99,6 +97,26 @@ describe('Supabase モード:ログイン', () => {
       fireEvent.click(send)
       expect(await screen.findByText(text)).toHaveAttribute('aria-live', 'polite')
     }
+  })
+
+  it('登録されていないアドレスでも、送れたときと同じ表示で6桁の欄に進む(利用者の列挙を防ぐ)', async () => {
+    const backend = mockBackend()
+    backend.auth.sendCode.mockResolvedValueOnce({ ok: false, reason: 'not-allowed', code: 'otp_disabled' })
+    renderSupabase(backend)
+    await waitForHeading('ログイン')
+    fireEvent.click(screen.getByRole('button', { name: 'メールで確認コードを受け取る' }))
+    fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'someone@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: '確認コードを送信' }))
+    expect(await screen.findByLabelText('確認コード')).toBeInTheDocument()
+    expect(screen.getByText(/^登録済みのメールアドレスなら、確認コードを送信しました/)).toHaveAttribute('aria-live', 'polite')
+    expect(screen.queryByText('このメールアドレスでは使えません。')).not.toBeInTheDocument()
+
+    // アドレスを変えても、60 秒の待ちは消えない(上限の表示の有無で登録済みかを見分けられないように)
+    fireEvent.click(screen.getByRole('button', { name: 'メールアドレスを変更' }))
+    fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'other@example.com' } })
+    expect(screen.getByRole('button', { name: '確認コードを送信' })).toBeDisabled()
+    fireEvent.submit(screen.getByLabelText('メールアドレス'))
+    expect(backend.auth.sendCode).toHaveBeenCalledTimes(1)
   })
 
   it('送ってから 60 秒は送り直せず、残りの秒数を出す', async () => {
