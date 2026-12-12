@@ -23,13 +23,15 @@ export default defineConfig(({ mode }) => {
     base: './',
     plugins: [
       react(),
-      // ビルドのときだけ、Cloudflare Pages に読ませるセキュリティヘッダー(dist/_headers)を出力に足す。
+      // ビルドのときだけ、Cloudflare Pages に読ませるセキュリティヘッダー(dist/_headers)と、版(dist/version.json)を出力に足す。
       // URL の形が違えば securityHeaders が投げてビルドが失敗し、本番は前の配信のまま残る
       {
         name: 'netacho-security-headers',
         apply: 'build',
         generateBundle() {
           this.emitFile({ type: 'asset', fileName: '_headers', source: securityHeaders(supabaseUrl) })
+          // 配信中の版(FUT-05 の更新の案内が読む)。中身はコミットの先頭7文字だけ
+          this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ commit }) })
         },
       },
     ],
