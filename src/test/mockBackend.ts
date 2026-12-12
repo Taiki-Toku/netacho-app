@@ -1,4 +1,5 @@
 // Supabase モードの試験用の Backend。通信はせず、ログインの状態とネタ・公式フィードの一覧を手元で持つ
+import { normalizeDisplayName } from '../data/displayName.ts'
 import { vi } from 'vitest'
 import type { AuthApi, AuthResult, Backend, OpensApi, SavesApi, SessionStatus, TotpFactor } from '../data/backend.ts'
 import type { FeedEntry, Item } from '../data/types.ts'
@@ -70,10 +71,11 @@ export function mockBackend({
   // ログインの状態(SessionStatus)。認証アプリが verified なら、1段目のあとは2段目待ち
   const totp = { factors: factors.map((factor) => ({ ...factor })), pending: null as string | null }
   let current: SessionStatus = secondStep ? 'needs-second-step' : signedIn ? 'signed-in' : 'signed-out'
-  let listener: ((status: SessionStatus, email: string | null) => void) | undefined
+  let listener: ((status: SessionStatus, email: string | null, displayName: string | null) => void) | undefined
+  let displayName: string | null = null
   function set(value: SessionStatus) {
     current = value
-    listener?.(value, value === 'signed-out' ? null : email)
+    listener?.(value, value === 'signed-out' ? null : email, value === 'signed-out' ? null : displayName)
   }
   function firstStepDone() {
     set(totp.factors.some((factor) => factor.verified) ? 'needs-second-step' : 'signed-in')
@@ -92,9 +94,9 @@ export function mockBackend({
   }
   const backend = {
     auth: {
-      watchSession: vi.fn((onChange: (status: SessionStatus, email: string | null) => void) => {
+      watchSession: vi.fn((onChange: (status: SessionStatus, email: string | null, displayName: string | null) => void) => {
         listener = onChange
-        onChange(current, current === 'signed-out' ? null : email)
+        onChange(current, current === 'signed-out' ? null : email, current === 'signed-out' ? null : displayName)
         return () => {
           listener = undefined
         }
@@ -133,6 +135,12 @@ export function mockBackend({
         return Promise.resolve({ ok: true })
       }),
       setPassword: vi.fn<AuthApi['setPassword']>(() => Promise.resolve({ ok: true })),
+      // Supabase と同じく、変えたら USER_UPDATED の知らせ(watchSession)で新しい値が届く
+      setDisplayName: vi.fn<AuthApi['setDisplayName']>((name) => {
+        displayName = normalizeDisplayName(name)
+        set(current)
+        return Promise.resolve({ ok: true })
+      }),
       signOut: vi.fn((): Promise<void> => {
         set('signed-out')
         return Promise.resolve()

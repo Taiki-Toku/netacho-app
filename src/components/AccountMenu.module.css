@@ -72,6 +72,25 @@
   white-space: nowrap;
 }
 
+/* 表示名(1行。長ければ末尾を省く)と、その下のメール */
+.name {
+  font-size: var(--fs-14);
+  font-weight: var(--weight-semibold);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subEmail {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-12);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .list {
   margin: 0;
   padding: var(--sp-2) 0;
