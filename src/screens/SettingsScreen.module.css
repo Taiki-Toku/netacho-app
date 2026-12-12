@@ -149,7 +149,61 @@
   color: var(--muted);
 }
 
+/* ログインとセキュリティ:パスワードと二段階認証の2枚のカード(押すとそれぞれのページ) */
+.securityCards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+
+.securityCard {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-2);
+  padding: var(--sp-5);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+@media (hover: hover) {
+  .securityCard:hover {
+    border-color: var(--accent);
+  }
+}
+
+.securityNumber {
+  width: fit-content;
+  padding: var(--sp-1) var(--sp-2);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-13);
+  color: var(--accent);
+}
+
+.securityTitle {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-16);
+  font-weight: var(--weight-bold);
+}
+
+.securityText {
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+}
+
+.securityAction {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-15);
+  color: var(--accent);
+}
+
 @media (--bp-mobile) {
+  .securityCards {
+    grid-template-columns: 1fr;
+  }
+
   .part {
     padding: var(--sp-5) var(--sp-4);
   }

@@ -14,6 +14,8 @@ export type AuthFailure =
   | 'network'
   /** 2段目(認証アプリの6桁)を済ませたセッションでないとできない操作(認証アプリを外すなど) */
   | 'needs-aal2'
+  /** 現在のパスワードが違う・無い(パスワードの変更) */
+  | 'wrong-current-password'
   /** ログインが切れている・見つからない */
   | 'session-expired'
   | 'unknown'
@@ -67,8 +69,11 @@ export interface AuthApi {
   confirmTotp(id: string, code: string): Promise<AuthResult>
   /** 要素を外す(aal2 のセッションでだけ通る) */
   removeTotp(id: string): Promise<AuthResult>
-  /** パスワードを決める・変える */
-  setPassword(password: string): Promise<AuthResult>
+  /**
+   * パスワードを変える。currentPassword は今のパスワード(Supabase の「変更に今のパスワードを求める」設定が有効なら、
+   * Auth が照合する。無効なら使われない)
+   */
+  setPassword(password: string, currentPassword: string): Promise<AuthResult>
   /** ログアウトする。失敗しても例外は投げない(端末のセッションは消える) */
   signOut(): Promise<void>
 }
@@ -156,6 +161,7 @@ const REAUTH_NEEDED = new Set(['reauthentication_needed'])
 const RATE_LIMIT = new Set(['over_email_send_rate_limit', 'over_request_rate_limit', 'over_sms_send_rate_limit'])
 // shouldCreateUser: false で、登録されていないメールアドレスに送ったとき(新規登録の無効も含む)
 const NEEDS_AAL2 = new Set(['insufficient_aal'])
+const WRONG_CURRENT_PASSWORD = new Set(['current_password_required', 'current_password_mismatch'])
 const SESSION_EXPIRED = new Set(['session_not_found', 'session_expired', 'refresh_token_not_found', 'refresh_token_already_used', 'bad_jwt', 'no_authorization', 'user_not_found_in_session', 'AuthSessionMissingError', 'AuthInvalidTokenResponseError'])
 const NOT_ALLOWED = new Set(['otp_disabled', 'signup_disabled', 'user_not_found', 'email_address_not_authorized', 'email_address_invalid'])
 
@@ -167,7 +173,8 @@ export function classifyAuthError(error: unknown): AuthResult & { ok: false } {
   const name = typeof record.name === 'string' && /^[A-Za-z]{1,60}Error$/.test(record.name) ? record.name : undefined
   const status = typeof record.status === 'number' && Number.isInteger(record.status) && record.status > 0 && record.status < 600 ? record.status : undefined
   const code = safeErrorCode(record.code) ?? (name === undefined ? undefined : status === undefined ? name : `${name}_${status}`)
-  if (code !== undefined && (NEEDS_AAL2.has(code))) return { ok: false, reason: 'needs-aal2', code }
+  if (code !== undefined && NEEDS_AAL2.has(code)) return { ok: false, reason: 'needs-aal2', code }
+  if (code !== undefined && WRONG_CURRENT_PASSWORD.has(code)) return { ok: false, reason: 'wrong-current-password', code }
   if ((code !== undefined && SESSION_EXPIRED.has(code)) || name === 'AuthSessionMissingError' || name === 'AuthInvalidTokenResponseError') return { ok: false, reason: 'session-expired', code }
   // 通信そのものが失敗した(supabase-js は AuthRetryableFetchError を返す。status は 0 のことがある)
   if (record.name === 'AuthRetryableFetchError' || record.status === 0) return { ok: false, reason: 'network', code }

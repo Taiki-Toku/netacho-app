@@ -1,0 +1,160 @@
+// 認証アプリを登録(詳細設計 9.3):開いたら登録を始め、QR コードとセットアップキーを出す。6桁のコードで確認すると登録が終わる。
+// 利用者が好きな認証アプリを使う(特定のアプリに寄せない)。otpauth のリンクは出さない(iPhone ではパスワードアプリが開くため)。
+// セットアップキーは登録の途中だけ画面に出し、確認したら手放す
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { hrefFor } from '../../app/router.ts'
+import type { AuthApi, TotpEnrollment } from '../../data/backend.ts'
+import { Icon } from '../../components/Icon.tsx'
+import pageStyles from '../../components/page.module.css'
+import { CODE_LENGTH, digitsOnly, failureText, groupKey } from './securityText.ts'
+import styles from './security.module.css'
+
+/** 認証アプリの名前(Supabase では利用者ごとに重ならない名前が要る)。登録した日時で付ける */
+export function factorName(now: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `認証アプリ ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+}
+
+export function AuthenticatorScreen({ auth, now = () => new Date() }: { auth: AuthApi; now?: () => Date }) {
+  const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(true)
+  const [done, setDone] = useState(false)
+  const [notice, setNotice] = useState('')
+  // 開発時の StrictMode で effect が2回走っても、登録を2回始めない
+  const started = useRef(false)
+  const securityHref = hrefFor({ name: 'settings', page: 'security' })
+
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    auth.enrollTotp(factorName(now())).then(
+      (value) => {
+        setEnrollment(value)
+        setBusy(false)
+      },
+      () => {
+        // 例外の文言(supabase-js の内部の文など)は出さない
+        setNotice('登録を始められませんでした。しばらく待ってから、もう一度お試しください。')
+        setBusy(false)
+      },
+    )
+  }, [auth, now])
+
+  async function copyKey(secret: string) {
+    try {
+      await navigator.clipboard.writeText(secret)
+      // コピーした秘密は、ユニバーサルクリップボードでほかの端末に渡ることがあるため、上書きを勧める
+      setNotice('セットアップキーをコピーしました。認証アプリに貼り付けたあと、別の文字をコピーしてクリップボードから消してください。')
+    } catch {
+      setNotice('コピーできませんでした。セットアップキーを長押しして選択してください。')
+    }
+  }
+
+  async function confirm(event: FormEvent) {
+    event.preventDefault()
+    if (busy || enrollment === null || code.length !== CODE_LENGTH) return
+    setBusy(true)
+    const result = await auth.confirmTotp(enrollment.id, code)
+    setBusy(false)
+    setCode('')
+    if (!result.ok) {
+      setNotice(failureText(result))
+      return
+    }
+    setEnrollment(null)
+    setDone(true)
+    setNotice('')
+  }
+
+  return (
+    <section aria-labelledby="authenticator-title">
+      <a className={styles.back} href={securityHref}>
+        <Icon name="back" />
+        ログインとセキュリティに戻る
+      </a>
+      <p className={styles.kicker}>AUTHENTICATOR / SETUP</p>
+      <h1 id="authenticator-title" className={pageStyles.heading} tabIndex={-1}>
+        認証アプリを登録
+      </h1>
+      <p className={styles.lead}>認証アプリを使って、ログイン時の本人確認を追加します。</p>
+
+      {done ? (
+        <div className={styles.card}>
+          <p className={styles.connectTitle}>認証アプリを登録しました。</p>
+          <p className={styles.text}>次回から、ログインのときにパスワードのあとで確認コードを入力します。</p>
+          <a className={styles.primary} href={securityHref}>
+            ログインとセキュリティに戻る
+          </a>
+        </div>
+      ) : (
+        <form className={styles.card} onSubmit={(event) => void confirm(event)}>
+          <p className={styles.cardLabel}>01 / CONNECT YOUR APP</p>
+          {enrollment === null ? (
+            <p className={styles.text}>{busy ? '準備しています…' : ''}</p>
+          ) : (
+            <div className={styles.connect}>
+              {enrollment.qr !== null ? (
+                <svg
+                  className={styles.qr}
+                  role="img"
+                  aria-label="認証アプリで読み取る QR コード"
+                  viewBox={`0 0 ${enrollment.qr.size} ${enrollment.qr.size}`}
+                  shapeRendering="crispEdges"
+                >
+                  <rect className={styles.qrLight} width={enrollment.qr.size} height={enrollment.qr.size} />
+                  <path className={styles.qrDark} d={enrollment.qr.path} />
+                </svg>
+              ) : (
+                <p className={styles.text}>QR コードを表示できませんでした。セットアップキーを手入力してください。</p>
+              )}
+              <div>
+                <p className={styles.connectTitle}>アプリで QR コードを読み取る</p>
+                <p className={styles.text}>認証アプリの「アカウントを追加」から読み取ります。読み取れない場合はセットアップキーを手入力します。</p>
+                <p className={styles.keyLabel}>セットアップキー</p>
+                <code className={styles.key}>{groupKey(enrollment.secret)}</code>
+                <div>
+                  <button type="button" className={`${styles.secondary} ${styles.copy}`} onClick={() => void copyKey(enrollment.secret)}>
+                    キーをコピー
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          <hr className={styles.divider} />
+          <p className={styles.cardLabel}>02 / VERIFY</p>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="authenticator-code">
+              アプリに表示された6桁のコード
+            </label>
+            <input
+              id="authenticator-code"
+              className={styles.input}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={CODE_LENGTH}
+              placeholder="000000"
+              value={code}
+              onChange={(event) => {
+                setCode(digitsOnly(event.target.value))
+              }}
+            />
+          </div>
+          <div className={styles.actions}>
+            <a className={styles.secondary} href={securityHref}>
+              キャンセル
+            </a>
+            <button type="submit" className={styles.primary} disabled={busy || enrollment === null || code.length !== CODE_LENGTH}>
+              登録を確認
+            </button>
+          </div>
+          <p className={styles.status} aria-live="polite">
+            {notice}
+          </p>
+        </form>
+      )}
+    </section>
+  )
+}

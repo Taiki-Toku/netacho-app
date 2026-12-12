@@ -140,7 +140,7 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
       },
       confirmTotp: (id, code) => call(() => client.auth.mfa.challengeAndVerify({ factorId: id, code })),
       removeTotp: (id) => call(() => client.auth.mfa.unenroll({ factorId: id })),
-      setPassword: (password) => call(() => client.auth.updateUser({ password })),
+      setPassword: (password, currentPassword) => call(() => client.auth.updateUser({ password, current_password: currentPassword })),
       async signOut() {
         // 既定(global)はサーバーの側でもセッションを無効にする。ただし通信に失敗すると、例外を投げずに error を返し、
         // 端末のセッションを消さない。そのときは端末だけのログアウト(local)で、端末のセッションを確実に消す

@@ -213,4 +213,7 @@
   --qr-size: 200px;
   --qr-light: #fff;
   --qr-dark: #000;
+
+  /* ログインとセキュリティのページの幅(読みやすい幅に止める) */
+  --security-max-w: 640px;
 }
