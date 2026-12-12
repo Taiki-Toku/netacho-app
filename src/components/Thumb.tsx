@@ -1,16 +1,15 @@
 // 記事の画像。URL が安全(imageHref)で読み込めたときだけ出す。
-// 無い・危ない・読み込みに失敗したときは、ジャンルの画像を渡されていればそれを出し(トップの枠と詳細だけ。詳細設計 5.7.4)、
-// それも無い・失敗したときは、呼ぶ側が画像の場所ごと出さず、出典の横に小さな札(SourceBadge)を出す(仕様 4〜5 章)
+// 無い・危ない・読み込みに失敗したときは、呼ぶ側が画像の場所ごと出さず、文字だけにする(仕様 5 章)。
+// 代わりの絵(ジャンルの画像)は出さない(2026-12-13 オーナー決定、デザイン会議 PR 88 の案D)
 import { useState } from 'react'
 import { imageHref } from '../lib/safeUrl.ts'
 import styles from './Thumb.module.css'
 
-/** いま出す画像:元記事の画像(article)、ジャンルの画像(genre)、出さない(null) */
+/** いま出す画像。shown が false なら、呼ぶ側は画像の場所を取らない */
 export interface ThumbState {
   shown: boolean
   src: string | null
-  kind: 'article' | 'genre' | null
-  /** 読み込みに失敗したとき(Thumb から呼ぶ)。元記事の画像ならジャンルの画像へ、ジャンルの画像なら出さないへ進む */
+  /** 読み込みに失敗したとき(Thumb から呼ぶ)。以後は出さない */
   onFail: () => void
 }
 
@@ -24,22 +23,14 @@ interface ThumbProps {
 const WIDTH = 780
 const HEIGHT = 460
 
-/**
- * 出す画像を決める。url は外から来た画像の URL(無いこともある)、genreImage はジャンルの画像のパス
- * (genreImages.ts の表の値だけ。渡さなければジャンルの画像は出さない。一覧・バックナンバーの行)
- */
-export function useThumb(url: string | undefined, genreImage: string | null = null): ThumbState {
-  const [articleFailed, setArticleFailed] = useState(false)
-  const [genreFailed, setGenreFailed] = useState(false)
-  const articleHref = url === undefined ? null : imageHref(url)
-  const genreHref = genreImage === null ? null : imageHref(genreImage)
-  if (articleHref !== null && !articleFailed) {
-    return { shown: true, src: articleHref, kind: 'article', onFail: () => setArticleFailed(true) }
+/** 出す画像を決める。url は外から来た画像の URL(無いこともある) */
+export function useThumb(url: string | undefined): ThumbState {
+  const [failed, setFailed] = useState(false)
+  const href = url === undefined ? null : imageHref(url)
+  if (href !== null && !failed) {
+    return { shown: true, src: href, onFail: () => setFailed(true) }
   }
-  if (genreHref !== null && !genreFailed) {
-    return { shown: true, src: genreHref, kind: 'genre', onFail: () => setGenreFailed(true) }
-  }
-  return { shown: false, src: null, kind: null, onFail: () => undefined }
+  return { shown: false, src: null, onFail: () => undefined }
 }
 
 export function Thumb({ thumb, eager = false }: ThumbProps) {
@@ -60,6 +51,5 @@ export function Thumb({ thumb, eager = false }: ThumbProps) {
       onError={thumb.onFail}
     />
   )
-  // ジャンルの画像にも札は付けない(2026-11-28 オーナー決定。詳細設計 5.7.4)
   return image
 }

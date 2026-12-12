@@ -16,6 +16,35 @@
 .featureTextOnly {
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
+  /* 画像の代わりの絵は出さず、左の線と右上の印の断片だけで「今日のトップ」と分かる形にする(案D) */
+  border-left: var(--feature-rule-w) solid var(--accent);
+}
+
+/* 小見出しの行:左に「今日のトップ」、右に印の断片(飾り。読み上げない) */
+.featureKicker {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  align-self: stretch;
+}
+
+.featureMark {
+  width: var(--feature-mark-w);
+  height: var(--feature-mark-w);
+  flex: none;
+  stroke-width: var(--brand-mark-stroke);
+  stroke-linejoin: round;
+}
+
+.featureMarkInk {
+  fill: var(--surface-3);
+  stroke: var(--surface-3);
+}
+
+.featureMarkAccent {
+  fill: var(--accent);
+  stroke: var(--accent);
 }
 
 /* 日付の導線(v3.9 の 4-1):大きな枠の上に1行。日付は補助の文字、リンクは押せる範囲 44px 以上 */

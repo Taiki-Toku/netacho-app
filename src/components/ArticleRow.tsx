@@ -2,11 +2,10 @@
 // 見出しが本物のリンク(a)。行全体をクリックにはしない。保存ボタンはリンクの外(仕様 7 章)。
 // 押せる範囲は、リンクの疑似要素(::after)で行全体に広げ、保存ボタンだけをその上に出す(CSS 側)
 import { hrefFor, type ItemFrom } from '../app/router.ts'
-import { itemSourceName, sourceInitial } from '../data/sourceName.ts'
+import { itemSourceName } from '../data/sourceName.ts'
 import type { Item } from '../data/types.ts'
 import { formatPublishedDate } from '../lib/format.ts'
 import { SaveButton } from './SaveButton.tsx'
-import { SourceBadge } from './SourceBadge.tsx'
 import { Thumb, useThumb } from './Thumb.tsx'
 import pageStyles from './page.module.css'
 import styles from './ArticleRow.module.css'
@@ -24,14 +23,9 @@ interface ArticleRowProps {
   from?: ItemFrom
 }
 
-/** 画像の無いネタの札に出す頭文字。画面に出す媒体名(URL が無ければジャンル名)の最初の1文字を大文字で(仕様 4〜5 章) */
-export function itemInitial(item: Item, genreLabel: string): string {
-  return sourceInitial(itemSourceName(item, genreLabel))
-}
-
 export function ArticleRow({ item, genreLabel, order, headingLevel = 3, oneLineLead = false, from }: ArticleRowProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
-  // 画像が無い・危ない・読み込みに失敗したときは、画像の場所を取らず、出典の横に小さな札を出す(仕様 5 章)
+  // 画像が無い・危ない・読み込みに失敗したときは、画像の場所を取らず、文字だけにする(仕様 5 章。頭文字の札は 2026-12-13 に外した)
   const thumb = useThumb(item.imageUrl)
   return (
     // value:読み上げの番号を、見える放送順の番号(order)にそろえる(欠番があっても食い違わない)
@@ -50,7 +44,6 @@ export function ArticleRow({ item, genreLabel, order, headingLevel = 3, oneLineL
         </Heading>
         {item.lead !== '' ? <p className={oneLineLead ? styles.summaryOneLine : styles.summary}>{item.lead}</p> : null}
         <div className={styles.meta}>
-          {thumb.shown ? null : <SourceBadge initial={itemInitial(item, genreLabel)} />}
           <span>{itemSourceName(item, genreLabel)}</span>
           {/* 公開日は出典と同じ補助情報の並びに(design_spec v3.9 の 3-1)。配信日では代わりにしない */}
           <span>{formatPublishedDate(item.publishedAt)}</span>

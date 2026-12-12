@@ -6,13 +6,6 @@ import type { LoadedData } from '../data/source.ts'
 import { createLocalUserStore } from '../data/userStore.ts'
 import { follow, freshUserStore, renderApp, waitForHeading } from '../test/renderApp.tsx'
 import { baseSample } from '../test/sampleData.ts'
-import type * as GenreImages from '../data/genreImages.ts'
-
-// この試験は「ジャンルの画像が無いとき」の形を確かめる。ジャンルの画像の表は空に差し替える(ジャンルの画像は genreImages.test.tsx の TST-GIMG-01)
-vi.mock('../data/genreImages.ts', async () => {
-  const actual = await vi.importActual<typeof GenreImages>('../data/genreImages.ts')
-  return { GENRE_IMAGES: {}, genreImageOf: (genre: string | null) => actual.genreImageOf(genre, {}) }
-})
 
 // 基本の 9 本(最新日 2026-01-02)。「表示の安全確認」のネタ(2026-01-02-07)が最新日にあり、前後の移動と一緒に確かめられる
 const sample: LoadedData = baseSample
@@ -208,27 +201,27 @@ describe('ネタの詳細', () => {
     expect(within(article).queryByRole('heading', { level: 2, name: '元記事の抜粋' })).not.toBeInTheDocument()
   })
 
-  it('画像が無いときは大きな枠を出さず、出典の横に小さな札(媒体名の1文字目を大文字)。docs. は外す', async () => {
+  it('画像が無いときは大きな枠を出さず、代わりの絵も頭文字の札も出さない。媒体名の docs. は外す', async () => {
     const [first] = sample.items
     if (first === undefined) throw new Error('見本のネタがありません')
     const item = { ...first, id: 'no-image', sourceUrl: 'https://docs.ollama.com/x', imageUrl: undefined }
     renderApp('#/item/no-image', { ...sample, items: [item, ...sample.items.slice(1)] })
     const article = await screen.findByRole('article')
     expect(article.querySelector('img')).toBeNull()
-    expect(within(article).getByText('O')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(article).queryByText('O')).not.toBeInTheDocument()
     // 見出しの下の媒体名と、「出典」の欄のホスト名(こちらは docs. を外さない)
     expect(within(article).getByText('ollama.com')).toBeInTheDocument()
     expect(within(article).getByText('docs.ollama.com')).toBeInTheDocument()
   })
 
-  it('画像の読み込みに失敗したら、大きな枠をやめて出典の横の札に替える', async () => {
+  it('画像の読み込みに失敗したら、大きな枠をやめて文字だけにする', async () => {
     const article = await renderItem('2026-01-02-01')
     const img = article.querySelector('img')
     if (img === null) throw new Error('画像がありません')
     expect(within(article).queryByText('E')).not.toBeInTheDocument()
     fireEvent.error(img)
     expect(article.querySelector('img')).toBeNull()
-    expect(within(article).getByText('E')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(article).queryByText('E')).not.toBeInTheDocument()
   })
 
   it('TST-IMG-06 DB の行の image_url を画面に渡すと img の src になり、IP アドレスの画像は img にしない', async () => {
@@ -298,7 +291,7 @@ describe('ネタの詳細', () => {
     expect(within(article).getByText('http://example.com/not-https')).toBeInTheDocument()
     expect(within(article).queryByRole('link', { name: /元の記事を読む/ })).not.toBeInTheDocument()
     expect(article.querySelector('a[href^="http://"]')).toBeNull()
-    // http: の画像も img にしない(頭文字の札)
+    // http: の画像も img にしない
     expect(article.querySelector('img')).toBeNull()
   })
 
