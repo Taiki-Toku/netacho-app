@@ -211,7 +211,7 @@ function Shell() {
             ) : state.data.source === 'supabase' && state.data.items.length === 0 && route.name !== 'settings' ? (
               // Supabase から1本も読めないとき。RLS で許可ユーザー以外は 0 行になる(エラーにはならない)。
               // 設定の画面だけは出す(ログアウトのボタンがあるため)
-              <EmptyState title="表示できるニュースがありません" text="(許可ユーザーに登録されていない可能性があります)" spaced />
+              <EmptyState title="表示できるニュースがありません" text="このアカウントには閲覧の許可がない可能性があります。" spaced />
             ) : (
               <div className={hasRail(route) ? styles.contentGrid : route.name === 'item' ? styles.contentDetail : styles.contentSingle}>
                 <section

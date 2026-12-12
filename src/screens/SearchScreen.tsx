@@ -97,7 +97,7 @@ export function SearchScreen({ data, q }: SearchScreenProps) {
         <span className={pageStyles.caption}>{genres.length}件</span>
       </div>
       {genres.length === 0 ? (
-        <EmptyState title="一致するジャンルがありません" text="左のメニュー(スマホは上のタブ)からも選べます。" />
+        <EmptyState title="一致するジャンルがありません" text="メニューやタブからも選べます。" />
       ) : (
         <ul className={styles.genres} aria-label="一致するジャンル">
           {genres.map((genre) => (

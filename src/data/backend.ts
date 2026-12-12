@@ -12,6 +12,10 @@ export type AuthFailure =
   | 'rate-limit'
   | 'not-allowed'
   | 'network'
+  /** 2段目(認証アプリの6桁)を済ませたセッションでないとできない操作(認証アプリを外すなど) */
+  | 'needs-aal2'
+  /** ログインが切れている・見つからない */
+  | 'session-expired'
   | 'unknown'
 
 export type AuthResult = { ok: true } | { ok: false; reason: AuthFailure; code?: string }
@@ -151,12 +155,20 @@ const WEAK_PASSWORD = new Set(['weak_password', 'same_password'])
 const REAUTH_NEEDED = new Set(['reauthentication_needed'])
 const RATE_LIMIT = new Set(['over_email_send_rate_limit', 'over_request_rate_limit', 'over_sms_send_rate_limit'])
 // shouldCreateUser: false で、登録されていないメールアドレスに送ったとき(新規登録の無効も含む)
+const NEEDS_AAL2 = new Set(['insufficient_aal'])
+const SESSION_EXPIRED = new Set(['session_not_found', 'session_expired', 'refresh_token_not_found', 'refresh_token_already_used', 'bad_jwt', 'no_authorization', 'user_not_found_in_session', 'AuthSessionMissingError', 'AuthInvalidTokenResponseError'])
 const NOT_ALLOWED = new Set(['otp_disabled', 'signup_disabled', 'user_not_found', 'email_address_not_authorized', 'email_address_invalid'])
 
 /** supabase-js の認証エラー(name・code・status を持つ)を、画面の文言の種類に分ける */
 export function classifyAuthError(error: unknown): AuthResult & { ok: false } {
   const record = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : {}
-  const code = safeErrorCode(record.code)
+  // code の無いエラー(supabase-js が自分で作るもの。AuthSessionMissingError など)は、名前と HTTP の状態を代わりに添える
+  // (理由の分からない「できませんでした」だけにしないため。どちらも英数字の決まった形だけを通す)
+  const name = typeof record.name === 'string' && /^[A-Za-z]{1,60}Error$/.test(record.name) ? record.name : undefined
+  const status = typeof record.status === 'number' && Number.isInteger(record.status) && record.status > 0 && record.status < 600 ? record.status : undefined
+  const code = safeErrorCode(record.code) ?? (name === undefined ? undefined : status === undefined ? name : `${name}_${status}`)
+  if (code !== undefined && (NEEDS_AAL2.has(code))) return { ok: false, reason: 'needs-aal2', code }
+  if ((code !== undefined && SESSION_EXPIRED.has(code)) || name === 'AuthSessionMissingError' || name === 'AuthInvalidTokenResponseError') return { ok: false, reason: 'session-expired', code }
   // 通信そのものが失敗した(supabase-js は AuthRetryableFetchError を返す。status は 0 のことがある)
   if (record.name === 'AuthRetryableFetchError' || record.status === 0) return { ok: false, reason: 'network', code }
   if (code !== undefined && INVALID_CODE.has(code)) return { ok: false, reason: 'invalid-code', code }

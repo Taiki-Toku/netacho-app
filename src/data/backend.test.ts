@@ -29,10 +29,17 @@ describe('認証エラーの分類', () => {
   it('code と status から、画面の文言の種類に分ける', () => {
     expect(classifyAuthError({ name: 'AuthApiError', code: 'otp_expired', status: 403 }).reason).toBe('invalid-code')
     expect(classifyAuthError({ name: 'AuthApiError', code: 'over_email_send_rate_limit', status: 429 }).reason).toBe('rate-limit')
+    // 認証アプリを外すのに2段目が要る・ログインが切れている(TST-AUTH2-07)
+    expect(classifyAuthError({ name: 'AuthApiError', code: 'insufficient_aal', status: 422 })).toEqual({ ok: false, reason: 'needs-aal2', code: 'insufficient_aal' })
+    expect(classifyAuthError({ name: 'AuthSessionMissingError', status: 400 })).toEqual({ ok: false, reason: 'session-expired', code: 'AuthSessionMissingError_400' })
+    // code の無いエラーは、名前(と状態)を記号として添える。形の違う名前は添えない
+    expect(classifyAuthError({ name: 'AuthUnknownError' })).toEqual({ ok: false, reason: 'unknown', code: 'AuthUnknownError' })
+    expect(classifyAuthError({ name: 'TypeError' })).toEqual({ ok: false, reason: 'unknown', code: 'TypeError' })
+    expect(classifyAuthError({ name: '<script>Error', status: 400 })).toEqual({ ok: false, reason: 'unknown', code: undefined })
     expect(classifyAuthError({ name: 'AuthApiError', status: 429 }).reason).toBe('rate-limit')
     expect(classifyAuthError({ name: 'AuthApiError', code: 'otp_disabled', status: 422 }).reason).toBe('not-allowed')
     expect(classifyAuthError({ name: 'AuthRetryableFetchError', status: 0 }).reason).toBe('network')
-    expect(classifyAuthError(new TypeError('Failed to fetch'))).toEqual({ ok: false, reason: 'unknown', code: undefined })
+    expect(classifyAuthError(new TypeError('Failed to fetch'))).toEqual({ ok: false, reason: 'unknown', code: 'TypeError' })
   })
 
   it('分からないエラーは code だけを残し、code の形が怪しければ捨てる', () => {

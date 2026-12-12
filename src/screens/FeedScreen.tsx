@@ -24,7 +24,7 @@ export function FeedScreen({ data, kind, newSince = null }: FeedScreenProps) {
       <h1 id="feed-title" className={pageStyles.heading} tabIndex={-1}>
         公式のお知らせ
       </h1>
-      <p className={pageStyles.subtitle}>各社の公式の配信(RSS)を、そのまま並べています。AIによる要約はしていません。</p>
+      <p className={pageStyles.subtitle}>各社が公式に配信している情報を、そのまま並べています。AI による要約はしていません。</p>
       {data.feedError !== null ? (
         <p className={pageStyles.caption} role="status">
           {data.feedError}

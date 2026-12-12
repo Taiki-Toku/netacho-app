@@ -58,7 +58,7 @@ export function VulnScreen({ data, severity, newSince = null }: VulnScreenProps)
       </nav>
       <div className={pageStyles.toolbar}>
         <span className={pageStyles.caption} role="status">
-          {severity === 'all' ? 'すべて' : `${SEVERITY_LABELS[severity]}だけ`}を表示中。{list.length}件(新しい順)
+          {severity === 'all' ? 'すべて' : `${SEVERITY_LABELS[severity]}だけ`}を表示中。{list.length}件・新しい順
         </span>
         {severity !== 'all' ? (
           <a className={styles.clear} href={hrefFor({ name: 'vuln', severity: 'all' })}>

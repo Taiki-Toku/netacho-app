@@ -32,7 +32,7 @@ export function SourceLink({ url, title, linkLabel = '元の記事を読む' }: 
           <span className={styles.label}>出典</span>
           <p className={styles.text}>{label}</p>
           {url !== '' && title !== '' ? <p className={styles.url}>{url}</p> : null}
-          {url !== '' ? <p className={styles.note}>この出典はリンクにしていません(https ではない形のため)</p> : null}
+          {url !== '' ? <p className={styles.note}>安全のため、この出典はリンクにしていません。</p> : null}
         </div>
       </div>
     )

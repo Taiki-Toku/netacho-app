@@ -29,7 +29,7 @@ export function TimelineScreen({ data, tag }: { data: LoadedData; tag: string })
       ) : (
         <>
           <p className={pageStyles.caption}>
-            {items.length}件(古い順){first !== undefined && last !== undefined ? `。${first.date} 〜 ${last.date}` : ''}
+            {items.length}件・古い順{first !== undefined && last !== undefined ? `。${first.date} 〜 ${last.date}` : ''}
           </p>
           {groups.map((group) => (
             <section key={group.month} aria-labelledby={`timeline-${group.month}`}>

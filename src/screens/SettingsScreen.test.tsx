@@ -40,7 +40,7 @@ describe('設定', () => {
   it('見本のデータのときは「ログインなし(見本のデータ)」で、ログアウトは出さない', async () => {
     renderApp('#/settings', sample)
     await waitForHeading('設定')
-    expect(screen.getByText('ログインなし(見本のデータ)')).toBeInTheDocument()
+    expect(screen.getByText('ログインしていません。見本のデータを表示しています。')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
     expect(screen.queryByText('ニュースの読み込み元')).not.toBeInTheDocument()
   })
@@ -76,7 +76,7 @@ describe('設定', () => {
     const device = screen.getByRole('region', { name: 'この端末のデータ' })
     expect(within(device).getAllByRole('term').map((term) => term.textContent)).toEqual(['保存', '前の版の評価・メモ'])
     expect(rowValue('保存')).toBe('1件')
-    expect(rowValue('前の版の評価・メモ')).toBe('2件(画面では使っていません)')
+    expect(rowValue('前の版の評価・メモ')).toBe('2件。今は使っていません')
     // メモの中身は画面に出さない
     expect(screen.queryByText(/架空のめも/)).not.toBeInTheDocument()
     const user = userEvent.setup()
@@ -86,7 +86,7 @@ describe('設定', () => {
     await user.click(button)
     expect(confirm).toHaveBeenCalledWith('この端末の NODAL のデータ(保存と、前の版の評価・メモ)をすべて削除します。元に戻せません。')
     expect(window.localStorage.getItem('nodal-user')).not.toBeNull()
-    expect(rowValue('前の版の評価・メモ')).toBe('2件(画面では使っていません)')
+    expect(rowValue('前の版の評価・メモ')).toBe('2件。今は使っていません')
 
     confirm.mockReturnValueOnce(true)
     await user.click(button)

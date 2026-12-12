@@ -16,25 +16,31 @@ function digitsOnly(value: string): string {
 function failureText(result: AuthResult & { ok: false }): string {
   switch (result.reason) {
     case 'invalid-code':
-      return '6桁が違うか、時間が過ぎています。認証アプリの今の数字を入れてください。'
+      return 'コードが正しくないか、有効期限が切れています。認証アプリに今表示されているコードを入力してください。'
     case 'weak-password':
-      return 'このパスワードは使えません(短い・よく使われている・前と同じ、のどれか)。'
+      return 'このパスワードは使えません。短い、よく使われている、または前と同じパスワードです。'
     case 'reauth-needed':
-      return '変えるには、メールの予備で入り直してから、もう一度試してください。'
+      return '変更するには、メールのコードでログインし直してから、もう一度お試しください。'
+    case 'needs-aal2':
+      return 'この操作には、認証アプリのコードでのログインが必要です。ログアウトし、パスワードとコードでログインし直してから、もう一度お試しください。'
+    case 'session-expired':
+      return 'ログインの有効期限が切れています。ログアウトしてログインし直してから、もう一度お試しください。'
     case 'rate-limit':
-      return '回数の上限に達しました。しばらく待ってから、もう一度試してください。'
+      return '試行回数の上限に達しました。しばらく待ってから、もう一度お試しください。'
     case 'network':
-      return '通信に失敗しました。電波の状態を確かめて、もう一度試してください。'
+      return '通信できませんでした。接続を確認して、もう一度お試しください。'
     case 'invalid-credentials':
     case 'not-allowed':
     case 'unknown':
-      return result.code === undefined ? 'できませんでした。' : `できませんでした(${result.code})。`
+      return `できませんでした。画面を読み込み直して、もう一度お試しください。続く場合は、エラーコード ${result.code ?? 'なし'} をお知らせください。`
   }
 }
 
-export function LoginMethods({ auth }: { auth: AuthApi }) {
+export function LoginMethods({ auth, email }: { auth: AuthApi; email: string | null }) {
   const [factors, setFactors] = useState<TotpFactor[] | null>(null)
   const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [reveal, setReveal] = useState(false)
   const [name, setName] = useState('')
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null)
   const [code, setCode] = useState('')
@@ -45,7 +51,7 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
     try {
       setFactors((await auth.listTotp()).filter((factor) => factor.verified))
     } catch {
-      setNotice('認証アプリの一覧を読めませんでした。')
+      setNotice('認証アプリの一覧を読み込めませんでした。')
     }
   }, [auth])
 
@@ -56,7 +62,7 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
         if (alive) setFactors(list.filter((factor) => factor.verified))
       },
       () => {
-        if (alive) setNotice('認証アプリの一覧を読めませんでした。')
+        if (alive) setNotice('認証アプリの一覧を読み込めませんでした。')
       },
     )
     return () => {
@@ -64,14 +70,20 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
     }
   }, [auth])
 
+  const longEnough = password.length >= PASSWORD_MIN_LENGTH
+  const matches = password !== '' && password === confirmation
+  const canSave = !busy && longEnough && matches
+
   async function savePassword(event: FormEvent) {
     event.preventDefault()
-    if (busy || password.length < PASSWORD_MIN_LENGTH) return
+    if (!canSave) return
     setBusy(true)
     const result = await auth.setPassword(password)
     setBusy(false)
     setPassword('')
-    setNotice(result.ok ? 'パスワードを決めました。次からはメールアドレスとパスワードで入れます。' : failureText(result))
+    setConfirmation('')
+    setReveal(false)
+    setNotice(result.ok ? 'パスワードを変更しました。' : failureText(result))
   }
 
   async function startEnroll(event: FormEvent) {
@@ -82,10 +94,10 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
     try {
       setEnrollment(await auth.enrollTotp(trimmed))
       setCode('')
-      setNotice('お使いの認証アプリに登録し(PC なら QR コードを読み取る、スマホなら認証アプリで開くか秘密の文字列を貼る)、出てきた6桁を入れて確定してください。')
+      setNotice('')
     } catch {
       // 例外の文言(supabase-js の内部の文など)は出さない
-      setNotice('認証アプリを追加できませんでした。しばらく待ってから、もう一度試してください。')
+      setNotice('認証アプリを追加できませんでした。しばらく待ってから、もう一度お試しください。')
     }
     setBusy(false)
   }
@@ -93,9 +105,10 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
   async function copySecret(secret: string) {
     try {
       await navigator.clipboard.writeText(secret)
-      setNotice('秘密の文字列をコピーしました。認証アプリの手で入力する欄に貼り付けたら、ほかの文字をコピーして上書きしてください(コピーした秘密は、ほかの端末に渡ることがあります)。')
+      // コピーした秘密は、ユニバーサルクリップボードでほかの端末に渡ることがあるため、上書きを勧める
+      setNotice('セットアップキーをコピーしました。認証アプリに貼り付けたあと、別の文字をコピーしてクリップボードから消してください。')
     } catch {
-      setNotice('コピーできませんでした。秘密の文字列を長押しして選んでください。')
+      setNotice('コピーできませんでした。セットアップキーを長押しして選択してください。')
     }
   }
 
@@ -112,53 +125,104 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
     }
     setEnrollment(null)
     setName('')
-    setNotice('認証アプリを登録しました。次からはパスワードのあとに6桁を求めます。')
+    setNotice('認証アプリを登録しました。次回から、パスワードのあとにコードを入力します。')
     await reload()
   }
 
   async function remove(factor: TotpFactor) {
-    if (busy || !window.confirm(`認証アプリ「${factor.name}」を外します。外したアプリの6桁では入れなくなります。`)) return
+    const label = factor.name === '' ? '名前なし' : factor.name
+    if (busy || !window.confirm(`「${label}」を削除しますか?このアプリのコードではログインできなくなります。`)) return
     setBusy(true)
     const result = await auth.removeTotp(factor.id)
     setBusy(false)
-    setNotice(result.ok ? `認証アプリ「${factor.name}」を外しました。` : failureText(result))
+    setNotice(result.ok ? `「${label}」を削除しました。` : failureText(result))
     if (result.ok) await reload()
   }
 
   const href = enrollment?.uri != null ? otpauthHref(enrollment.uri) : null
+  const inputType = reveal ? 'text' : 'password'
 
   return (
     <div className={styles.methods}>
+      <h3 className={styles.subhead}>パスワード</h3>
       <form className={styles.form} onSubmit={(event) => void savePassword(event)}>
+        {/* パスワードマネージャーが、どのアカウントのパスワードかを結び付けられるように、メールアドレスを隠して置く */}
+        <input className="visually-hidden" type="email" name="username" autoComplete="username" value={email ?? ''} readOnly tabIndex={-1} aria-hidden="true" />
         <label className={styles.label} htmlFor="settings-password">
-          パスワード({PASSWORD_MIN_LENGTH}文字以上。パスワードマネージャーで作る)
+          新しいパスワード
+        </label>
+        <div className={styles.passwordRow}>
+          <input
+            id="settings-password"
+            className={styles.input}
+            type={inputType}
+            name="new-password"
+            autoComplete="new-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            minLength={PASSWORD_MIN_LENGTH}
+            aria-describedby="settings-password-rules"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value)
+            }}
+          />
+          <button
+            type="button"
+            className={styles.reveal}
+            aria-pressed={reveal}
+            aria-controls="settings-password settings-password-confirm"
+            onClick={() => {
+              setReveal((value) => !value)
+            }}
+          >
+            {reveal ? '隠す' : '表示'}
+          </button>
+        </div>
+        <label className={styles.label} htmlFor="settings-password-confirm">
+          新しいパスワードを再入力
         </label>
         <input
-          id="settings-password"
+          id="settings-password-confirm"
           className={styles.input}
-          type="password"
+          type={inputType}
+          name="new-password-confirm"
           autoComplete="new-password"
-          minLength={PASSWORD_MIN_LENGTH}
-          value={password}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={confirmation}
           onChange={(event) => {
-            setPassword(event.target.value)
+            setConfirmation(event.target.value)
           }}
         />
-        <button type="submit" className={styles.button} disabled={busy || password.length < PASSWORD_MIN_LENGTH}>
-          パスワードを決める
+        <ul id="settings-password-rules" className={styles.rules} aria-label="パスワードの条件">
+          <li className={longEnough ? styles.met : styles.unmet}>
+            {PASSWORD_MIN_LENGTH}文字以上
+            <span className="visually-hidden">{longEnough ? '、満たしています' : '、まだ満たしていません'}</span>
+          </li>
+          <li className={matches ? styles.met : styles.unmet}>
+            2つの入力が一致
+            <span className="visually-hidden">{matches ? '、満たしています' : '、まだ満たしていません'}</span>
+          </li>
+        </ul>
+        <p className={styles.note}>パスワードマネージャーで生成した、ほかで使っていないパスワードをおすすめします。</p>
+        <button type="submit" className={styles.button} disabled={!canSave}>
+          パスワードを変更
         </button>
       </form>
 
       <h3 className={styles.subhead}>認証アプリ</h3>
       {factors === null ? null : factors.length === 0 ? (
-        <p className={styles.text}>まだありません。登録すると、パスワードのあとに6桁を求めます。</p>
+        <p className={styles.text}>まだ登録されていません。登録すると、ログインのときにパスワードのあとで6桁のコードを入力します。</p>
       ) : (
         <ul className={styles.factors} aria-label="登録済みの認証アプリ">
           {factors.map((factor) => (
             <li key={factor.id} className={styles.factor}>
-              <span>{factor.name === '' ? '(名前なし)' : factor.name}</span>
+              <span>{factor.name === '' ? '名前なし' : factor.name}</span>
               <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => void remove(factor)}>
-                外す
+                削除
               </button>
             </li>
           ))}
@@ -168,13 +232,14 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
       {enrollment === null ? (
         <form className={styles.form} onSubmit={(event) => void startEnroll(event)}>
           <label className={styles.label} htmlFor="settings-totp-name">
-            追加する認証アプリの名前(例:iPhone、PC)
+            名前
           </label>
           <input
             id="settings-totp-name"
             className={styles.input}
             type="text"
             autoComplete="off"
+            placeholder="例: iPhone"
             maxLength={NAME_MAX}
             value={name}
             onChange={(event) => {
@@ -187,6 +252,7 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
         </form>
       ) : (
         <form className={styles.form} onSubmit={(event) => void confirm(event)}>
+          <p className={styles.text}>認証アプリでこのアカウントを追加し、表示された6桁のコードを入力してください。</p>
           {enrollment.qr !== null ? (
             <figure className={styles.qrFigure}>
               <svg
@@ -199,26 +265,24 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
                 <rect className={styles.qrLight} width={enrollment.qr.size} height={enrollment.qr.size} />
                 <path className={styles.qrDark} d={enrollment.qr.path} />
               </svg>
-              <figcaption className={styles.note}>PC でこの画面を開いたときは、スマホの認証アプリでこの QR コードを読み取ります</figcaption>
+              <figcaption className={styles.note}>別の端末の認証アプリで QR コードをスキャンします。</figcaption>
             </figure>
           ) : null}
           {href !== null ? (
             <>
               <a className={styles.button} href={href}>
-                この端末の認証アプリで開く
+                認証アプリで開く
               </a>
-              <p className={styles.note}>
-                どのアプリが開くかは端末の設定で決まります。使いたいアプリが開かないときは、下の秘密の文字列をコピーして貼ってください。
-              </p>
+              <p className={styles.note}>開くアプリは端末の設定で決まります。目的のアプリが開かない場合は、セットアップキーを使ってください。</p>
             </>
           ) : null}
-          <p className={styles.label}>手で登録するときの秘密の文字列(認証アプリの「手で入力」「セットアップキー」などの欄に貼る)</p>
+          <p className={styles.label}>セットアップキー</p>
           <code className={styles.secret}>{enrollment.secret}</code>
           <button type="button" className={styles.button} onClick={() => void copySecret(enrollment.secret)}>
-            秘密の文字列をコピー
+            セットアップキーをコピー
           </button>
           <label className={styles.label} htmlFor="settings-totp-code">
-            認証アプリに出た6桁
+            6桁のコード
           </label>
           <input
             id="settings-totp-code"
@@ -234,7 +298,7 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
             }}
           />
           <button type="submit" className={styles.button} disabled={busy || code.length !== CODE_LENGTH}>
-            確定する
+            確認
           </button>
           <button
             type="button"
@@ -246,7 +310,7 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
               setNotice('')
             }}
           >
-            やめる
+            キャンセル
           </button>
         </form>
       )}
@@ -254,7 +318,9 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
       <p className={styles.status} aria-live="polite">
         {notice}
       </p>
-      <p className={styles.note}>認証アプリは好きなものを使えます。2か所(スマホと PC など)に登録しておくと、片方を失くしても入れます。メールのコードは非常時の予備です。</p>
+      <p className={styles.note}>
+        認証アプリはスマホと PC など2台に登録しておくと、片方をなくしてもログインできます。メールのコードは、パスワードを忘れたときなどの予備です。
+      </p>
     </div>
   )
 }
