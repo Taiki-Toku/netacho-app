@@ -31,7 +31,11 @@ export type Route =
   | { name: 'search'; q: string }
   /** 系譜タイムライン(FUT-04、詳細設計 11章)。tag はタグの文字そのまま(大文字・小文字は区別しない) */
   | { name: 'timeline'; tag: string }
-  | { name: 'settings' }
+  /** 設定。page は設定の中のページ(無ければ設定のトップ。詳細設計 9.3) */
+  | { name: 'settings'; page?: SettingsPage }
+
+/** 設定の中のページ:ログインとセキュリティ、パスワードの再設定、認証アプリの登録 */
+export type SettingsPage = 'security' | 'password' | 'authenticator'
 
 const HOME: Route = { name: 'home' }
 
@@ -121,8 +125,12 @@ export function parseHash(hash: string): Route {
       return { name: 'search', q: (query.get('q') ?? '').trim() }
     case 'timeline':
       return { name: 'timeline', tag: (query.get('tag') ?? '').trim() }
-    case 'settings':
-      return { name: 'settings' }
+    case 'settings': {
+      if (second !== 'security') return { name: 'settings' }
+      const third = parts[2]
+      if (third === undefined) return { name: 'settings', page: 'security' }
+      return third === 'password' || third === 'authenticator' ? { name: 'settings', page: third } : { name: 'settings', page: 'security' }
+    }
     default:
       return HOME
   }
@@ -159,7 +167,15 @@ export function hrefFor(route: Route): string {
     case 'timeline':
       return withQuery('#/timeline', { tag: route.tag })
     case 'settings':
-      return '#/settings'
+      switch (route.page) {
+        case undefined:
+          return '#/settings'
+        case 'security':
+          return '#/settings/security'
+        case 'password':
+        case 'authenticator':
+          return `#/settings/security/${route.page}`
+      }
   }
 }
 
@@ -179,6 +195,8 @@ export function screenKey(route: Route): string {
       return `search:${route.q}`
     case 'timeline':
       return `timeline:${route.tag}`
+    case 'settings':
+      return route.page === undefined ? 'settings' : `settings:${route.page}`
     default:
       return route.name
   }

@@ -1,0 +1,304 @@
+/* ログインとセキュリティのページ(詳細設計 9.3)。設定の画面と同じ値(トークンだけ)で作る */
+
+/* 「〜に戻る」:設定の画面の「戻る」と同じ形 */
+.back {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  color: var(--muted);
+  font-size: var(--fs-13);
+  margin-bottom: var(--sp-3);
+}
+
+@media (hover: hover) {
+  .back:hover {
+    color: var(--accent);
+  }
+}
+
+/* 英大文字の小見出し:左に短い線 */
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-12);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--ls-nav-label);
+  color: var(--accent);
+  margin-bottom: var(--sp-2);
+}
+
+.kicker::before {
+  content: '';
+  width: var(--sp-6);
+  border-top: var(--line-thin) solid var(--accent);
+}
+
+.lead {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-14);
+  color: var(--ink-soft);
+}
+
+.sections {
+  margin-top: var(--sp-6);
+  max-width: var(--security-max-w);
+}
+
+.section {
+  padding: var(--sp-5) 0;
+}
+
+.section + .section {
+  border-top: var(--line-thin) solid var(--line);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.eyebrow {
+  font-size: var(--fs-12);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--ls-nav-label);
+  color: var(--accent);
+  margin-bottom: var(--sp-1);
+}
+
+.title {
+  font-size: var(--fs-16);
+  font-weight: var(--weight-bold);
+}
+
+.badge {
+  flex: none;
+  font-size: var(--fs-12);
+  color: var(--ink-soft);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-xs);
+  padding: var(--sp-0h) var(--sp-2);
+}
+
+.text {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+}
+
+/* 主な操作:地をアクセントの色にしたボタン(リンクも同じ形) */
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  margin-top: var(--sp-3);
+  padding: 0 var(--sp-5);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-15);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .primary:hover:not(:disabled) {
+    background: var(--accent-strong);
+  }
+}
+
+.primary:disabled {
+  background: var(--surface-3);
+  color: var(--muted);
+  cursor: default;
+}
+
+/* 枠だけのボタン(キャンセル・コピー) */
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 var(--sp-5);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-15);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .secondary:hover {
+    border-color: var(--accent);
+  }
+}
+
+/* 登録済みの認証アプリの一覧 */
+.factors {
+  margin-top: var(--sp-3);
+}
+
+.factor {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-4);
+  min-height: var(--tap);
+  font-size: var(--fs-14);
+  overflow-wrap: anywhere;
+}
+
+.factor + .factor {
+  border-top: var(--line-thin) solid var(--line-row);
+}
+
+/* 入力のページのカード */
+.card {
+  margin-top: var(--sp-6);
+  max-width: var(--security-max-w);
+  padding: var(--sp-6);
+  background: var(--surface);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.cardLabel {
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-wide);
+  color: var(--accent);
+  margin-bottom: var(--sp-4);
+}
+
+.divider {
+  margin: var(--sp-5) 0;
+  border: 0;
+  border-top: var(--line-thin) solid var(--line);
+}
+
+.field {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.field + .field {
+  margin-top: var(--sp-4);
+}
+
+.label {
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+}
+
+/* iPhone は 16px 未満の欄に入るときに画面を拡大するため、16px にする */
+.input {
+  width: 100%;
+  min-height: var(--tap-lg);
+  padding: 0 var(--sp-3h);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--fs-16);
+}
+
+.input:focus-visible {
+  outline: var(--line-strong) solid var(--accent-strong);
+  outline-offset: var(--line-strong);
+}
+
+.hint {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-12);
+  color: var(--muted);
+}
+
+.error {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-12);
+  color: var(--sev-critical);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+}
+
+.actions .primary {
+  margin-top: 0;
+}
+
+.status:not(:empty) {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+}
+
+/* 認証アプリの登録:左に QR、右に説明とセットアップキー(スマホは縦に並べる) */
+.connect {
+  display: grid;
+  grid-template-columns: var(--qr-size) 1fr;
+  gap: var(--sp-5);
+  align-items: start;
+}
+
+.qr {
+  width: var(--qr-size);
+  height: var(--qr-size);
+}
+
+.qrLight {
+  fill: var(--qr-light);
+}
+
+.qrDark {
+  fill: var(--qr-dark);
+}
+
+.connectTitle {
+  font-size: var(--fs-15);
+  font-weight: var(--weight-bold);
+}
+
+.keyLabel {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-14);
+  color: var(--accent);
+}
+
+.key {
+  display: inline-block;
+  margin-top: var(--sp-2);
+  padding: var(--sp-2h) var(--sp-3);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--fs-14);
+  letter-spacing: var(--ls-wide);
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  margin-top: var(--sp-3);
+}
+
+@media (--bp-mobile) {
+  .card {
+    padding: var(--sp-5) var(--sp-4);
+  }
+
+  .connect {
+    grid-template-columns: 1fr;
+  }
+}

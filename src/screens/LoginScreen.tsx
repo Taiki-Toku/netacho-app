@@ -27,6 +27,7 @@ function failureMessage(result: AuthResult & { ok: false }, sending = false): st
     case 'session-expired':
       return 'ログインの途中で時間が切れました。「ログイン画面に戻る」から入り直してください。'
     case 'needs-aal2':
+    case 'wrong-current-password':
     case 'weak-password':
     case 'reauth-needed':
     case 'unknown':

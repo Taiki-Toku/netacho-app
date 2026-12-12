@@ -38,6 +38,7 @@ import { SavedScreen } from './screens/SavedScreen.tsx'
 import { SearchScreen } from './screens/SearchScreen.tsx'
 import { SettingsScreen } from './screens/SettingsScreen.tsx'
 import { TimelineScreen } from './screens/TimelineScreen.tsx'
+import { SecurityPages } from './screens/security/SecurityPages.tsx'
 import { VulnDetailScreen } from './screens/VulnDetailScreen.tsx'
 import { VulnScreen } from './screens/VulnScreen.tsx'
 import styles from './App.module.css'
@@ -72,7 +73,11 @@ function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: bo
     case 'timeline':
       return <TimelineScreen data={data} tag={route.tag} />
     case 'settings':
-      return <SettingsScreen loadedAt={loadedAt} />
+      return route.page === undefined ? (
+        <SettingsScreen loadedAt={loadedAt} />
+      ) : (
+        <SecurityPages page={route.page} fallback={<SettingsScreen loadedAt={loadedAt} />} />
+      )
   }
 }
 

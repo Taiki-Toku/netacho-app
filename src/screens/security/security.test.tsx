@@ -1,0 +1,157 @@
+// ログインとセキュリティのページ(詳細設計 9.3、TST-AUTH2-07・08)
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { hrefFor, parseHash } from '../../app/router.ts'
+import { PASSWORD_MIN_LENGTH } from '../../data/backend.ts'
+import { MOCK_TOTP, mockBackend } from '../../test/mockBackend.ts'
+import { AuthenticatorScreen, factorName } from './AuthenticatorScreen.tsx'
+import { PasswordScreen } from './PasswordScreen.tsx'
+import { SecurityScreen } from './SecurityScreen.tsx'
+
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  if (originalClipboard === undefined) Reflect.deleteProperty(navigator, 'clipboard')
+  else Object.defineProperty(navigator, 'clipboard', originalClipboard)
+})
+
+describe('アドレス', () => {
+  it('設定の中のページを読み書きできる。知らないページはログインとセキュリティ', () => {
+    expect(parseHash('#/settings/security')).toEqual({ name: 'settings', page: 'security' })
+    expect(parseHash('#/settings/security/password')).toEqual({ name: 'settings', page: 'password' })
+    expect(parseHash('#/settings/security/authenticator')).toEqual({ name: 'settings', page: 'authenticator' })
+    expect(parseHash('#/settings/security/other')).toEqual({ name: 'settings', page: 'security' })
+    expect(parseHash('#/settings/other')).toEqual({ name: 'settings' })
+    expect(hrefFor({ name: 'settings', page: 'password' })).toBe('#/settings/security/password')
+    expect(hrefFor({ name: 'settings', page: 'security' })).toBe('#/settings/security')
+  })
+})
+
+describe('ログインとセキュリティ', () => {
+  it('二段階認証が未登録なら「未登録」と登録の入口を出す', async () => {
+    const backend = mockBackend({ signedIn: true })
+    render(<SecurityScreen auth={backend.auth} />)
+    expect(await screen.findByText('未登録')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /パスワードを再設定/ })).toHaveAttribute('href', '#/settings/security/password')
+    expect(screen.getByRole('link', { name: /認証アプリを登録/ })).toHaveAttribute('href', '#/settings/security/authenticator')
+  })
+
+  it('TST-AUTH2-07 削除:確かめてから削除し、一覧から消えて「未登録」になる', async () => {
+    const backend = mockBackend({ signedIn: true, factors: [{ id: 'factor-1', name: 'iPhone', verified: true }] })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<SecurityScreen auth={backend.auth} />)
+    expect(await screen.findByText('登録済み')).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: '登録済みの認証アプリ' })
+    fireEvent.click(within(list).getByRole('button', { name: '削除' }))
+    expect(await screen.findByText('「iPhone」を削除しました。')).toBeInTheDocument()
+    expect(backend.auth.removeTotp).toHaveBeenCalledWith('factor-1')
+    expect(await screen.findByText('未登録')).toBeInTheDocument()
+  })
+
+  it('TST-AUTH2-07 削除に失敗したら、理由と次にすることを出す', async () => {
+    const backend = mockBackend({ signedIn: true, factors: [{ id: 'factor-1', name: 'iPhone', verified: true }] })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    backend.auth.removeTotp
+      .mockResolvedValueOnce({ ok: false, reason: 'needs-aal2', code: 'insufficient_aal' })
+      .mockResolvedValueOnce({ ok: false, reason: 'unknown', code: 'AuthUnknownError' })
+    render(<SecurityScreen auth={backend.auth} />)
+    const list = await screen.findByRole('list', { name: '登録済みの認証アプリ' })
+    fireEvent.click(within(list).getByRole('button', { name: '削除' }))
+    expect(await screen.findByText(/パスワードとコードでログインし直してから/)).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: '削除' }))
+    expect(await screen.findByText(/エラーコード AuthUnknownError をお知らせください/)).toBeInTheDocument()
+  })
+})
+
+describe('パスワードを再設定', () => {
+  function fill(current: string, next: string, again: string) {
+    fireEvent.change(screen.getByLabelText('現在のパスワード'), { target: { value: current } })
+    fireEvent.change(screen.getByLabelText('新しいパスワード'), { target: { value: next } })
+    fireEvent.change(screen.getByLabelText('新しいパスワード(確認)'), { target: { value: again } })
+  }
+
+  it('TST-AUTH2-08 現在のパスワードと、15文字以上で一致する新しいパスワードがあるときだけ送れる。送ったら欄を空にする', async () => {
+    const backend = mockBackend({ signedIn: true })
+    render(<PasswordScreen auth={backend.auth} email="owner@example.com" />)
+    expect(screen.getByLabelText('現在のパスワード')).toHaveAttribute('autocomplete', 'current-password')
+    expect(screen.getByLabelText('新しいパスワード')).toHaveAttribute('autocomplete', 'new-password')
+    expect(document.querySelector('input[autocomplete="username"]')).toHaveValue('owner@example.com')
+    const button = screen.getByRole('button', { name: '再設定内容を確認' })
+    const good = 'a'.repeat(PASSWORD_MIN_LENGTH)
+    fill('', good, good)
+    expect(button).toBeDisabled()
+    fill('old-password', good.slice(1), good.slice(1))
+    expect(button).toBeDisabled()
+    fill('old-password', good, `${good}x`)
+    expect(button).toBeDisabled()
+    expect(screen.getByText('新しいパスワードが一致しません。')).toBeInTheDocument()
+    fill('old-password', good, good)
+    fireEvent.click(button)
+    expect(await screen.findByText('パスワードを再設定しました。')).toBeInTheDocument()
+    expect(backend.auth.setPassword).toHaveBeenCalledWith(good, 'old-password')
+    expect(screen.getByLabelText('現在のパスワード')).toHaveValue('')
+    expect(screen.getByLabelText('新しいパスワード')).toHaveValue('')
+  })
+
+  it('TST-AUTH2-08 現在のパスワードが違うときは、その旨を出す', async () => {
+    const backend = mockBackend({ signedIn: true })
+    backend.auth.setPassword.mockResolvedValueOnce({ ok: false, reason: 'wrong-current-password', code: 'current_password_mismatch' })
+    render(<PasswordScreen auth={backend.auth} email="owner@example.com" />)
+    const good = 'b'.repeat(PASSWORD_MIN_LENGTH)
+    fill('wrong', good, good)
+    fireEvent.click(screen.getByRole('button', { name: '再設定内容を確認' }))
+    expect(await screen.findByText('現在のパスワードが正しくありません。')).toBeInTheDocument()
+  })
+})
+
+describe('認証アプリを登録', () => {
+  const now = () => new Date(2026, 11, 12, 19, 5)
+
+  it('名前は登録した日時', () => {
+    expect(factorName(now())).toBe('認証アプリ 2026-12-12 19:05')
+  })
+
+  it('TST-AUTH2-07 開くと登録を始め、QR とセットアップキーを出す(端末で開くリンクは出さない)。6桁で確認すると登録が終わる', async () => {
+    const backend = mockBackend({ signedIn: true })
+    render(<AuthenticatorScreen auth={backend.auth} now={now} />)
+    const qr = await screen.findByRole('img', { name: '認証アプリで読み取る QR コード' })
+    expect(qr.querySelector('path')?.getAttribute('d')).toBe('M3 3h3v3h-3z')
+    expect(backend.auth.enrollTotp).toHaveBeenCalledTimes(1)
+    expect(backend.auth.enrollTotp).toHaveBeenCalledWith('認証アプリ 2026-12-12 19:05')
+    expect(screen.getByText('JBSW Y3DP EHPK 3PXP')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /開く/ })).not.toBeInTheDocument()
+    const input = screen.getByLabelText('アプリに表示された6桁のコード')
+    fireEvent.change(input, { target: { value: '000000' } })
+    fireEvent.click(screen.getByRole('button', { name: '登録を確認' }))
+    expect(await screen.findByText(/コードが正しくないか/)).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: MOCK_TOTP } })
+    fireEvent.click(screen.getByRole('button', { name: '登録を確認' }))
+    expect(await screen.findByText('認証アプリを登録しました。')).toBeInTheDocument()
+    // 確認したらセットアップキーは画面から消える
+    expect(screen.queryByText('JBSW Y3DP EHPK 3PXP')).not.toBeInTheDocument()
+  })
+
+  it('TST-AUTH2-07 セットアップキーをコピーでき、失敗したら長押しを案内する。QR が読めないときは理由を出す', async () => {
+    const backend = mockBackend({ signedIn: true })
+    backend.auth.enrollTotp.mockResolvedValueOnce({ id: 'f', secret: 'ABCDEFGH', uri: null, qr: null })
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    render(<AuthenticatorScreen auth={backend.auth} now={now} />)
+    const copy = await screen.findByRole('button', { name: 'キーをコピー' })
+    expect(screen.getByText(/QR コードを表示できませんでした/)).toBeInTheDocument()
+    fireEvent.click(copy)
+    expect(await screen.findByText(/セットアップキーをコピーしました/)).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith('ABCDEFGH')
+    fireEvent.click(copy)
+    expect(await screen.findByText(/長押しして選択してください/)).toBeInTheDocument()
+  })
+
+  it('登録を始められないときは、その旨を出す', async () => {
+    const backend = mockBackend({ signedIn: true })
+    backend.auth.enrollTotp.mockRejectedValueOnce(new Error('x'))
+    render(<AuthenticatorScreen auth={backend.auth} now={now} />)
+    expect(await screen.findByText(/登録を始められませんでした/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '登録を確認' })).toBeDisabled()
+  })
+})
