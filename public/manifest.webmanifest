@@ -1,7 +1,7 @@
 {
   "name": "NODAL",
   "short_name": "NODAL",
-  "description": "毎朝のAIネタと公式情報を読む。Clarity in the Network.",
+  "description": "毎朝の AI のニュースと公式情報を読む。Clarity in the Network.",
   "lang": "ja",
   "start_url": "/",
   "scope": "./",
