@@ -1,7 +1,7 @@
 // アプリの骨組み(仕様 3 章):上のバー + 左メニュー(PC)/ジャンルのタブ(スマホ)+ 中央 + 右の列(PC)+ 下のメニュー(スマホ)
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { navigate, parseHash, screenKey, useRoute, type Route } from './app/router.ts'
-import { AccountContext, type Account } from './app/session.ts'
+import { isSettingsLike, navigate, parseHash, screenKey, useRoute, type AccountPage, type Route } from './app/router.ts'
+import { AccountContext, useAccount, type Account } from './app/session.ts'
 import { EmptyState } from './components/EmptyState.tsx'
 import { ErrorState } from './components/ErrorState.tsx'
 import { GenreTabs, neighborTabs } from './components/GenreTabs.tsx'
@@ -38,7 +38,7 @@ import { SavedScreen } from './screens/SavedScreen.tsx'
 import { SearchScreen } from './screens/SearchScreen.tsx'
 import { SettingsScreen } from './screens/SettingsScreen.tsx'
 import { TimelineScreen } from './screens/TimelineScreen.tsx'
-import { SecurityPages } from './screens/security/SecurityPages.tsx'
+import { AccountScreen } from './screens/account/AccountScreen.tsx'
 import { WeeklyScreen } from './screens/WeeklyScreen.tsx'
 import { VulnDetailScreen } from './screens/VulnDetailScreen.tsx'
 import { VulnScreen } from './screens/VulnScreen.tsx'
@@ -76,12 +76,16 @@ function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: bo
     case 'weekly':
       return <WeeklyScreen data={data} end={route.end} />
     case 'settings':
-      return route.page === undefined ? (
-        <SettingsScreen loadedAt={loadedAt} />
-      ) : (
-        <SecurityPages page={route.page} fallback={<SettingsScreen loadedAt={loadedAt} />} />
-      )
+      return <SettingsScreen loadedAt={loadedAt} />
+    case 'account':
+      return <AccountRoute page={route.page} loadedAt={loadedAt} />
   }
+}
+
+/** アカウント:ログイン中だけ。ログインしていない(見本のデータ)ときは設定へ */
+function AccountRoute({ page, loadedAt }: { page: AccountPage; loadedAt: Date }) {
+  const account = useAccount()
+  return account === null ? <SettingsScreen loadedAt={loadedAt} /> : <AccountScreen account={account} page={page} />
 }
 
 /**
@@ -103,6 +107,7 @@ function isListHash(hash: string): boolean {
     case 'item':
     case 'vuln-detail':
     case 'settings':
+    case 'account':
       return false
   }
 }
@@ -112,7 +117,7 @@ function isListHash(hash: string): boolean {
  * 一覧はいつも。詳細も、設定へ移る・設定から戻るときだけは位置を保つ(設定を見て戻ったら、読んでいた所から続ける)
  */
 function keepsPosition(hash: string, other: string): boolean {
-  return isListHash(hash) || parseHash(other).name === 'settings'
+  return isListHash(hash) || isSettingsLike(parseHash(other))
 }
 
 /** 右の列を出す画面(詳細と脆弱性の一覧では出さない) */
@@ -218,9 +223,9 @@ function Shell() {
               <LoadingState />
             ) : state.status === 'error' ? (
               <ErrorState detail={state.message} onRetry={reload} />
-            ) : state.data.source === 'supabase' && state.data.items.length === 0 && route.name !== 'settings' ? (
+            ) : state.data.source === 'supabase' && state.data.items.length === 0 && !isSettingsLike(route) ? (
               // Supabase から1本も読めないとき。RLS で許可ユーザー以外は 0 行になる(エラーにはならない)。
-              // 設定の画面だけは出す(ログアウトのボタンがあるため)
+              // 設定とアカウントの画面だけは出す(アカウントにログアウトのボタンがあるため)
               <EmptyState title="表示できるニュースがありません" text="このアカウントには閲覧の許可がない可能性があります。" spaced />
             ) : (
               <div className={hasRail(route) ? styles.contentGrid : route.name === 'item' ? styles.contentDetail : styles.contentSingle}>

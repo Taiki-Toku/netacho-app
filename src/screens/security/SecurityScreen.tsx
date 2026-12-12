@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { hrefFor } from '../../app/router.ts'
 import type { AuthApi, TotpFactor } from '../../data/backend.ts'
-import { Icon } from '../../components/Icon.tsx'
 import pageStyles from '../../components/page.module.css'
 import { failureText } from './securityText.ts'
 import styles from './security.module.css'
@@ -49,10 +48,6 @@ export function SecurityScreen({ auth }: { auth: AuthApi }) {
 
   return (
     <section aria-labelledby="security-title">
-      <a className={styles.back} href={hrefFor({ name: 'settings' })}>
-        <Icon name="back" />
-        設定に戻る
-      </a>
       <p className={styles.kicker}>ACCOUNT / SECURITY</p>
       <h1 id="security-title" className={pageStyles.heading} tabIndex={-1}>
         ログインとセキュリティ
@@ -66,7 +61,7 @@ export function SecurityScreen({ auth }: { auth: AuthApi }) {
             パスワード
           </h2>
           <p className={styles.text}>定期的な変更や、使い回しを避けることでアカウントを保護できます。</p>
-          <a className={styles.primary} href={hrefFor({ name: 'settings', page: 'password' })}>
+          <a className={styles.primary} href={hrefFor({ name: 'account', page: 'password' })}>
             パスワードを再設定
             <span aria-hidden="true">→</span>
           </a>
@@ -95,7 +90,7 @@ export function SecurityScreen({ auth }: { auth: AuthApi }) {
               ))}
             </ul>
           ) : null}
-          <a className={styles.primary} href={hrefFor({ name: 'settings', page: 'authenticator' })}>
+          <a className={styles.primary} href={hrefFor({ name: 'account', page: 'authenticator' })}>
             {registered ? '認証アプリを追加' : '認証アプリを登録'}
             <span aria-hidden="true">→</span>
           </a>

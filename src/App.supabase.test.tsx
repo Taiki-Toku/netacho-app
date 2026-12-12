@@ -167,8 +167,8 @@ describe('Supabase モード:ネタの読み込み', () => {
     renderSupabase(mockBackend({ signedIn: true }))
     expect(await screen.findByText('表示できるニュースがありません')).toBeInTheDocument()
     expect(screen.getByText('このアカウントには閲覧の許可がない可能性があります。')).toBeInTheDocument()
-    window.location.hash = '#/settings'
-    expect(await waitForHeading('設定')).toBeInTheDocument()
+    window.location.hash = '#/account'
+    expect(await waitForHeading('プロフィール')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ログアウト' })).toBeInTheDocument()
   })
 
@@ -325,8 +325,8 @@ describe('Supabase モード:ログアウト', () => {
 
   it('設定の画面にメールアドレスを出し(基盤の名前は出さない)、ログアウトで、ネタを手放してログイン画面に戻る', async () => {
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
-    renderSupabase(backend, '#/settings')
-    await waitForHeading('設定')
+    renderSupabase(backend, '#/account')
+    await waitForHeading('プロフィール')
     expect(screen.getByText('owner@example.com')).toBeInTheDocument()
     expect(screen.queryByText(/Supabase/)).not.toBeInTheDocument()
     expect(screen.queryByText('ログインしていません。見本のデータを表示しています。')).not.toBeInTheDocument()
@@ -345,14 +345,21 @@ describe('Supabase モード:ログアウト', () => {
     expect(backend.loadItems).toHaveBeenCalledTimes(2)
   })
 
-  it('設定の「ログインとセキュリティ」の見出しの行を押すと、そのページに移る', async () => {
+  it('設定の「アカウント」の見出しの行を押すと、Account に移る。Profile と Security の区分を行き来できる', async () => {
     renderSupabase(mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) }), '#/settings')
     await waitForHeading('設定')
-    const link = screen.getByRole('link', { name: /SECURITY \/ 02.*ログインとセキュリティ/ })
-    expect(link).toHaveAttribute('href', '#/settings/security')
-    fireEvent.click(link)
-    window.location.hash = '#/settings/security'
+    expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '保存と記録をすべて削除' })).not.toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /ACCOUNT \/ 01.*アカウント/ })
+    expect(link).toHaveAttribute('href', '#/account')
+    window.location.hash = '#/account'
+    expect(await waitForHeading('プロフィール')).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'アカウントの区分' })
+    expect(within(nav).getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Security' })).toHaveAttribute('href', '#/account/security')
+    window.location.hash = '#/account/security'
     expect(await waitForHeading('ログインとセキュリティ')).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'アカウントの区分' })).getByRole('link', { name: 'Security' })).toHaveAttribute('aria-current', 'page')
     window.location.hash = ''
   })
 
@@ -367,7 +374,7 @@ describe('Supabase モード:ログアウト', () => {
     expect(button).toHaveAttribute('aria-expanded', 'true')
     const panel = () => document.getElementById(button.getAttribute('aria-controls') ?? '')!
     expect(within(panel()).getByText('owner@example.com')).toBeInTheDocument()
-    expect(within(panel()).getByRole('link', { name: 'Account' })).toHaveAttribute('href', '#/settings/security')
+    expect(within(panel()).getByRole('link', { name: 'Account' })).toHaveAttribute('href', '#/account')
     expect(within(panel()).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/settings')
     expect(within(panel()).getByRole('link', { name: 'Saved' })).toHaveAttribute('href', '#/saved')
     expect(within(panel()).getByRole('link', { name: 'Weekly digest' })).toHaveAttribute('href', '#/weekly')
@@ -401,12 +408,12 @@ describe('Supabase モード:ログアウト', () => {
   it('TST-PREF-08 ログアウトで端末の nodal-user と nodal-feed-seen を消す', async () => {
     const firstId = fullSample.items[0]?.id ?? ''
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), accountSaved: [firstId] })
-    window.location.hash = '#/settings'
+    window.location.hash = '#/account'
     const local = freshUserStore()
     window.localStorage.setItem('nodal-user', JSON.stringify({ saved: [], feedback: { x: { memo: '架空のめも' } } }))
     window.localStorage.setItem('nodal-feed-seen', JSON.stringify({ feed: '2026-12-01T00:00:00.000Z', vuln: null }))
     render(<App backend={backend} userStore={local} />)
-    await waitForHeading('設定')
+    await waitForHeading('プロフィール')
     expect(await screen.findByText('1件')).toBeInTheDocument()
     expect(screen.getByText('保存はアカウントに残り、ほかの端末でも見られます。ログアウトすると、この端末に残した記録は消えます。')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }))
@@ -419,13 +426,13 @@ describe('Supabase モード:ログアウト', () => {
 
   it('TST-PREF-08 アカウントへ移せていない端末の保存だけは、ログアウトでも残す(前の版の評価・メモは消す)', async () => {
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), savesFail: true })
-    window.location.hash = '#/settings'
+    window.location.hash = '#/account'
     window.localStorage.clear()
     window.localStorage.setItem('nodal-user', JSON.stringify({ saved: ['x'], feedback: { x: { memo: '架空のめも' } } }))
     window.localStorage.setItem('nodal-feed-seen', JSON.stringify({ feed: '2026-12-01T00:00:00.000Z', vuln: null }))
     const { createLocalUserStore } = await import('./data/userStore.ts')
     render(<App backend={backend} userStore={createLocalUserStore(window.localStorage)} />)
-    await waitForHeading('設定')
+    await waitForHeading('プロフィール')
     await waitFor(() => {
       expect(backend.saves.importIds).toHaveBeenCalled()
     })
@@ -506,8 +513,8 @@ describe('Supabase モード:開いた記事の記録(詳細設計 7.5)', () => 
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), accountSaved: [] })
     backend.account.opened.push('x')
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderSupabase(backend, '#/settings')
-    await waitForHeading('設定')
+    renderSupabase(backend, '#/account')
+    await waitForHeading('プロフィール')
     fireEvent.click(screen.getByRole('button', { name: '保存と記録をすべて削除' }))
     await waitFor(() => {
       expect(backend.opens.removeAll).toHaveBeenCalledTimes(1)

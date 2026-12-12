@@ -17,14 +17,19 @@ afterEach(() => {
 })
 
 describe('アドレス', () => {
-  it('設定の中のページを読み書きできる。知らないページはログインとセキュリティ', () => {
-    expect(parseHash('#/settings/security')).toEqual({ name: 'settings', page: 'security' })
-    expect(parseHash('#/settings/security/password')).toEqual({ name: 'settings', page: 'password' })
-    expect(parseHash('#/settings/security/authenticator')).toEqual({ name: 'settings', page: 'authenticator' })
-    expect(parseHash('#/settings/security/other')).toEqual({ name: 'settings', page: 'security' })
+  it('アカウントのページを読み書きできる。前の版の #/settings/security… もアカウントへ', () => {
+    expect(parseHash('#/account')).toEqual({ name: 'account', page: 'profile' })
+    expect(parseHash('#/account/security')).toEqual({ name: 'account', page: 'security' })
+    expect(parseHash('#/account/security/password')).toEqual({ name: 'account', page: 'password' })
+    expect(parseHash('#/account/security/authenticator')).toEqual({ name: 'account', page: 'authenticator' })
+    expect(parseHash('#/account/security/other')).toEqual({ name: 'account', page: 'security' })
+    expect(parseHash('#/account/other')).toEqual({ name: 'account', page: 'profile' })
+    expect(parseHash('#/settings/security/password')).toEqual({ name: 'account', page: 'password' })
+    expect(parseHash('#/settings/security')).toEqual({ name: 'account', page: 'security' })
     expect(parseHash('#/settings/other')).toEqual({ name: 'settings' })
-    expect(hrefFor({ name: 'settings', page: 'password' })).toBe('#/settings/security/password')
-    expect(hrefFor({ name: 'settings', page: 'security' })).toBe('#/settings/security')
+    expect(hrefFor({ name: 'account', page: 'profile' })).toBe('#/account')
+    expect(hrefFor({ name: 'account', page: 'security' })).toBe('#/account/security')
+    expect(hrefFor({ name: 'account', page: 'password' })).toBe('#/account/security/password')
   })
 })
 
@@ -33,8 +38,8 @@ describe('ログインとセキュリティ', () => {
     const backend = mockBackend({ signedIn: true })
     render(<SecurityScreen auth={backend.auth} />)
     expect(await screen.findByText('未登録')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /パスワードを再設定/ })).toHaveAttribute('href', '#/settings/security/password')
-    expect(screen.getByRole('link', { name: /認証アプリを登録/ })).toHaveAttribute('href', '#/settings/security/authenticator')
+    expect(screen.getByRole('link', { name: /パスワードを再設定/ })).toHaveAttribute('href', '#/account/security/password')
+    expect(screen.getByRole('link', { name: /認証アプリを登録/ })).toHaveAttribute('href', '#/account/security/authenticator')
   })
 
   it('TST-AUTH2-07 削除:確かめてから削除し、一覧から消えて「未登録」になる', async () => {

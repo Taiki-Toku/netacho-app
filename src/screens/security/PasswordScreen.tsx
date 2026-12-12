@@ -18,7 +18,7 @@ export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string |
 
   const mismatch = confirmation !== '' && password !== confirmation
   const canSubmit = !busy && current !== '' && password.length >= PASSWORD_MIN_LENGTH && password === confirmation
-  const securityHref = hrefFor({ name: 'settings', page: 'security' })
+  const securityHref = hrefFor({ name: 'account', page: 'security' })
 
   async function submit(event: FormEvent) {
     event.preventDefault()
