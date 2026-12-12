@@ -77,9 +77,11 @@ export function RightRail({ data }: { data: LoadedData }) {
                     (design_spec v3.9 の 4-1、課題 K-060)。省略は見た目だけで、全文は読み上げで取れる */}
                 <span className={styles.product}>{entry.product}</span>
                 {/* 訳があるときは、原文(英日の翻訳の元)に lang="en" を付ける */}
-                <strong className={styles.original} lang={entry.title !== '' && entry.titleJa !== undefined ? 'en' : undefined}>
-                  {entry.title}
-                </strong>
+                {entry.title !== '' ? (
+                  <strong className={styles.original} lang={entry.titleJa !== undefined ? 'en' : undefined}>
+                    {entry.title}
+                  </strong>
+                ) : null}
                 {/* 原文の下、時刻の上に訳を1行で。訳が無ければ何も出さない */}
                 <TranslationLine original={entry.title} translation={entry.titleJa} />
                 <span>{entry.publishedAt === '' ? PUBLISHED_UNKNOWN : formatJstDateTime(entry.publishedAt)}</span>

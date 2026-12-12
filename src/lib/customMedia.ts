@@ -14,8 +14,8 @@ export const CUSTOM_MEDIA = {
 
 export type CustomMediaName = keyof typeof CUSTOM_MEDIA
 
-// @media の条件の中の「(--名前)」。名前は小文字・数字・ハイフンだけ
-const NAME_IN_PARAMS = /\(\s*(--[a-z0-9-]+)\s*\)/g
+// @media の条件の中の「(--名前)」。書き間違い(大文字・_ など)も拾い、知らない名前としてビルドを止める
+const NAME_IN_PARAMS = /\(\s*(--[^\s)]+)\s*\)/g
 
 function isCustomMediaName(name: string): name is CustomMediaName {
   return Object.hasOwn(CUSTOM_MEDIA, name)

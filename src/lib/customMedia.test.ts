@@ -21,6 +21,8 @@ describe('expandCustomMedia(K-059 ブレークポイント)', () => {
   it('知らない名前はビルドを止める', () => {
     expect(() => expandCustomMedia('(--bp-tablet)')).toThrow('--bp-tablet')
     expect(() => expandCustomMedia('(--constructor)')).toThrow()
+    expect(() => expandCustomMedia('(--BP-mobile)')).toThrow()
+    expect(() => expandCustomMedia('(--bp_mobile)')).toThrow()
   })
 
   it('値は design_spec 2 章の区切りと同じ', () => {
