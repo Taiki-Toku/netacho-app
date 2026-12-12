@@ -13,7 +13,7 @@ export interface RemoteUserStore extends UserStore {
 export const MESSAGES = {
   toggleFailed: '保存を変えられませんでした。通信を確かめてください',
   loadFailed: '保存を読み込めませんでした',
-  importFailed: 'この端末の保存をアカウントに移せませんでした(次に開いたときにもう一度試します)',
+  importFailed: 'この端末の保存をアカウントに移せませんでした。次に開いたときにもう一度試します。',
   clearFailed: 'アカウントの保存と記録を消せませんでした',
   imported: (count: number) => `この端末の保存${count}件をアカウントに移しました`,
   importedNone: 'この端末の保存は、すでにアカウントにありました',

@@ -135,3 +135,62 @@
 .qrDark {
   fill: var(--qr-dark);
 }
+
+/* パスワードの欄と「表示」のボタンを横に並べる */
+.passwordRow {
+  display: flex;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.passwordRow .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.reveal {
+  flex: none;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 var(--sp-3);
+  border: var(--line-thin) solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--fs-13);
+  cursor: pointer;
+}
+
+.reveal:focus-visible {
+  outline: var(--line-strong) solid var(--accent-strong);
+  outline-offset: var(--line-strong);
+}
+
+/* 条件の一覧:満たしたら印と色を変える(色だけに頼らず、印と読み上げの文も変える) */
+.rules {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--fs-13);
+}
+
+.met,
+.unmet {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.met {
+  color: var(--accent-strong);
+}
+
+.unmet {
+  color: var(--muted);
+}
+
+.met::before {
+  content: '✓';
+}
+
+.unmet::before {
+  content: '–';
+}

@@ -7,7 +7,7 @@ describe('公式のお知らせ', () => {
   it('脆弱性以外の公式フィードを新しい順に並べ、AIによる要約はしていないと明記する', async () => {
     renderApp('#/feed', sample)
     expect(await waitForHeading('公式のお知らせ')).toBeInTheDocument()
-    expect(screen.getByText(/AIによる要約はしていません/)).toBeInTheDocument()
+    expect(screen.getByText(/AI による要約はしていません/)).toBeInTheDocument()
     const rows = screen.getByRole('list', { name: '公式のお知らせ' }).querySelectorAll('li')
     expect(rows).toHaveLength(9)
     expect(rows[0]).toHaveTextContent('サンプルクラウド')

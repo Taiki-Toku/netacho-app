@@ -31,7 +31,7 @@ describe('Supabase モード:ログイン', () => {
     expect(screen.getByLabelText('メールアドレス')).toHaveAttribute('autocomplete', 'username')
     expect(screen.getByLabelText('パスワード')).toHaveAttribute('type', 'password')
     expect(screen.getByLabelText('パスワード')).toHaveAttribute('autocomplete', 'current-password')
-    expect(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'メールでコードを受け取る' })).toBeInTheDocument()
     expect(backend.loadItems).not.toHaveBeenCalled()
   })
 
@@ -39,7 +39,7 @@ describe('Supabase モード:ログイン', () => {
     const backend = mockBackend({ loadItems: () => Promise.resolve(fullSample.items) })
     renderSupabase(backend, '#/saved')
     await waitForHeading('ログイン')
-    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: ' owner@example.com ' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
 
@@ -69,7 +69,7 @@ describe('Supabase モード:ログイン', () => {
     const backend = mockBackend({ verifyResult: { ok: false, reason: 'invalid-code', code: 'otp_expired' } })
     renderSupabase(backend)
     await waitForHeading('ログイン')
-    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
     fireEvent.change(await screen.findByLabelText('6桁のコード'), { target: { value: '000000' } })
@@ -87,7 +87,7 @@ describe('Supabase モード:ログイン', () => {
       .mockResolvedValueOnce({ ok: false, reason: 'unknown', code: 'unexpected_failure' })
     renderSupabase(backend)
     await waitForHeading('ログイン')
-    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'someone@example.com' } })
     const send = screen.getByRole('button', { name: 'コードを送る' })
     for (const text of [
@@ -108,7 +108,7 @@ describe('Supabase モード:ログイン', () => {
     await act(async () => {
       await vi.runOnlyPendingTimersAsync()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
@@ -140,7 +140,7 @@ describe('Supabase モード:ログイン', () => {
   it('「メールアドレスを変える」で最初の欄に戻る', async () => {
     renderSupabase(mockBackend())
     await waitForHeading('ログイン')
-    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
     fireEvent.click(await screen.findByRole('button', { name: 'メールアドレスを変える' }))
@@ -166,7 +166,7 @@ describe('Supabase モード:ネタの読み込み', () => {
   it('0件のときは、許可ユーザーでない可能性を出す。設定の画面は出る(ログアウトできる)', async () => {
     renderSupabase(mockBackend({ signedIn: true }))
     expect(await screen.findByText('表示できるニュースがありません')).toBeInTheDocument()
-    expect(screen.getByText('(許可ユーザーに登録されていない可能性があります)')).toBeInTheDocument()
+    expect(screen.getByText('このアカウントには閲覧の許可がない可能性があります。')).toBeInTheDocument()
     window.location.hash = '#/settings'
     expect(await waitForHeading('設定')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ログアウト' })).toBeInTheDocument()
@@ -329,14 +329,14 @@ describe('Supabase モード:ログアウト', () => {
     await waitForHeading('設定')
     expect(screen.getByText('owner@example.com')).toBeInTheDocument()
     expect(screen.queryByText(/Supabase/)).not.toBeInTheDocument()
-    expect(screen.queryByText('ログインなし(見本のデータ)')).not.toBeInTheDocument()
+    expect(screen.queryByText('ログインしていません。見本のデータを表示しています。')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }))
     expect(await waitForHeading('ログイン')).toBeInTheDocument()
     expect(backend.auth.signOut).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
 
     // 同じ人がもう一度ログインすると、ネタは読み直す(前に読んだものを持ち越さない)
-    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
     fireEvent.change(await screen.findByLabelText('6桁のコード'), { target: { value: '123456' } })
@@ -403,7 +403,7 @@ describe('Supabase モード:ログアウト', () => {
     window.location.hash = '#/settings'
     render(<App load={() => Promise.resolve(fullSample)} userStore={freshUserStore()} />)
     await waitForHeading('設定')
-    expect(screen.getByText('ログインなし(見本のデータ)')).toBeInTheDocument()
+    expect(screen.getByText('ログインしていません。見本のデータを表示しています。')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
   })
 })
@@ -511,7 +511,7 @@ describe('Supabase モード:メールを使わないログイン(詳細設計 9
     const backend = mockBackend({ factors: [app], loadItems: () => Promise.resolve(fullSample.items) })
     renderSupabase(backend)
     await waitForHeading('ログイン')
-    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
     fireEvent.change(await screen.findByLabelText('6桁のコード'), { target: { value: '123456' } })

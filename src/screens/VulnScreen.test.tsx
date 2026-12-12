@@ -9,7 +9,7 @@ describe('脆弱性', () => {
     expect(await waitForHeading('脆弱性')).toBeInTheDocument()
     const stats = screen.getByRole('navigation', { name: '深刻度で絞り込む' })
     expect(within(stats).getAllByRole('link').map((a) => a.textContent)).toEqual(['Critical2', 'High1', 'Medium1', 'Low1'])
-    expect(screen.getByText('すべてを表示中。5件(新しい順)')).toBeInTheDocument()
+    expect(screen.getByText('すべてを表示中。5件・新しい順')).toBeInTheDocument()
     const cards = screen.getByRole('list', { name: '脆弱性の一覧' }).querySelectorAll('li')
     expect(cards).toHaveLength(5)
     const first = cards[0]!
@@ -30,7 +30,7 @@ describe('脆弱性', () => {
     expect(critical).toHaveAttribute('href', '#/vuln?sev=critical')
     follow(critical)
     expect(window.location.hash).toBe('#/vuln?sev=critical')
-    await screen.findByText('Criticalだけを表示中。2件(新しい順)')
+    await screen.findByText('Criticalだけを表示中。2件・新しい順')
     expect(within(stats).getByRole('link', { name: 'Critical2' })).toHaveAttribute('aria-current', 'true')
     expect(within(stats).getByRole('link', { name: 'Critical2' })).toHaveAttribute('href', '#/vuln')
     expect(screen.getByRole('list', { name: '脆弱性の一覧' }).querySelectorAll('li')).toHaveLength(2)
@@ -38,14 +38,14 @@ describe('脆弱性', () => {
 
     follow(within(stats).getByRole('link', { name: 'Critical2' }))
     expect(window.location.hash).toBe('#/vuln')
-    await screen.findByText('すべてを表示中。5件(新しい順)')
+    await screen.findByText('すべてを表示中。5件・新しい順')
     window.location.hash = ''
   })
 
   it('URL に深刻度が入った状態で開いても同じ表示になる。0件なら案内', async () => {
     renderApp('#/vuln?sev=low', sample)
     await waitForHeading('脆弱性')
-    expect(await screen.findByText('Lowだけを表示中。1件(新しい順)')).toBeInTheDocument()
+    expect(await screen.findByText('Lowだけを表示中。1件・新しい順')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'CVE-2026-90005' })).toBeInTheDocument()
     window.location.hash = ''
   })
@@ -56,7 +56,7 @@ describe('脆弱性', () => {
     expect(screen.queryByRole('list', { name: '脆弱性の一覧' })).not.toBeInTheDocument()
     cleanup()
     renderApp('#/vuln?sev=critical', { ...sample, feed: [] })
-    expect(await screen.findByText('Criticalだけを表示中。0件(新しい順)')).toBeInTheDocument()
+    expect(await screen.findByText('Criticalだけを表示中。0件・新しい順')).toBeInTheDocument()
     expect(screen.getByText('公式情報はまだありません')).toBeInTheDocument()
     window.location.hash = ''
   })
@@ -122,12 +122,12 @@ describe('脆弱性のカード全体を押せる(依頼 13-2、詳細設計 5.6
 
   it('TST-VULN-01 絞りがあるとき、カードのリンクに ?sev= が付く。「すべて」なら付けない。トップ・さがすのカードも付けない', async () => {
     renderApp('#/vuln?sev=critical', sample)
-    await screen.findByText('Criticalだけを表示中。2件(新しい順)')
+    await screen.findByText('Criticalだけを表示中。2件・新しい順')
     expect(screen.getByRole('link', { name: 'CVE-2026-90001' })).toHaveAttribute('href', '#/vuln/feed-007?sev=critical')
     expect(screen.getByRole('link', { name: 'CVE-2026-90003' })).toHaveAttribute('href', '#/vuln/feed-009?sev=critical')
 
     window.location.hash = '#/vuln'
-    await screen.findByText('すべてを表示中。5件(新しい順)')
+    await screen.findByText('すべてを表示中。5件・新しい順')
     expect(within(screen.getByRole('list', { name: '脆弱性の一覧' })).getByRole('link', { name: 'CVE-2026-90001' })).toHaveAttribute(
       'href',
       '#/vuln/feed-007',

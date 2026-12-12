@@ -98,7 +98,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
       <div className={styles.card}>
         <Part id="settings-account" eyebrow="ACCOUNT / 01" title="アカウント">
           {account === null ? (
-            <p className={styles.text}>ログインなし(見本のデータ)</p>
+            <p className={styles.text}>ログインしていません。見本のデータを表示しています。</p>
           ) : (
             <>
               <Rows rows={[{ label: 'メールアドレス', value: account.email ?? '—' }]} />
@@ -110,7 +110,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
         </Part>
         {account !== null ? (
           <Part id="settings-signin" eyebrow="SIGN-IN / 02" title="ログインの方法" badge="ACCOUNT">
-            <LoginMethods auth={account.auth} />
+            <LoginMethods auth={account.auth} email={account.email} />
           </Part>
         ) : null}
         <Part
@@ -128,7 +128,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
                 ? [
                     {
                       label: '前の版の評価・メモ',
-                      value: signedIn ? `${counts.legacyFeedback}件(この端末だけ。ログアウトで消えます)` : `${counts.legacyFeedback}件(画面では使っていません)`,
+                      value: signedIn ? `${counts.legacyFeedback}件。この端末だけに残り、ログアウトで消えます` : `${counts.legacyFeedback}件。今は使っていません`,
                     },
                   ]
                 : []),

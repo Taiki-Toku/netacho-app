@@ -38,7 +38,7 @@ describe('系譜タイムライン', () => {
     renderApp(hrefFor({ name: 'timeline', tag: TAG }), sample)
     expect(await waitForHeading(`「${TAG}」の年表`)).toBeInTheDocument()
     const expected = itemsWithTag(sample.items, TAG)
-    expect(screen.getByText((text) => text.startsWith(`${String(expected.length)}件(古い順)`))).toBeInTheDocument()
+    expect(screen.getByText((text) => text.startsWith(`${String(expected.length)}件・古い順`))).toBeInTheDocument()
     const lists = screen.getAllByRole('list', { name: /月のニュース$/ })
     expect(lists.reduce((sum, list) => sum + within(list).getAllByRole('heading', { level: 3 }).length, 0)).toBe(expected.length)
     expect(screen.getByRole('link', { name: `「${TAG}」をさがすで見る` })).toBeInTheDocument()

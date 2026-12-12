@@ -24,10 +24,14 @@ function failureMessage(result: AuthResult & { ok: false }, sending = false): st
       return 'このメールアドレスでは使えません。'
     case 'network':
       return '通信に失敗しました。電波の状態を確かめて、もう一度試してください。'
+    case 'session-expired':
+      return 'ログインの途中で時間が切れました。「最初からやり直す」から入り直してください。'
+    case 'needs-aal2':
     case 'weak-password':
     case 'reauth-needed':
     case 'unknown':
-      return result.code === undefined ? 'ログインできませんでした。' : `ログインできませんでした(${result.code})。`
+      // ログイン画面では、supabase-js が作る名前の記号(AuthApiError_400 など)は出さない(登録の有無の見分けに使われないように)
+      return result.code === undefined || /Error(_\d+)?$/.test(result.code) ? 'ログインできませんでした。' : `ログインできませんでした(${result.code})。`
   }
 }
 
@@ -235,7 +239,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
             </button>
             <div className={styles.actions}>
               <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => { goToStep('email') }}>
-                メールでコードを受け取る(予備)
+                メールでコードを受け取る
               </button>
             </div>
           </form>
