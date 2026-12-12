@@ -225,8 +225,11 @@ export function classifyAuthError(error: unknown): AuthResult & { ok: false } {
   if (code !== undefined && NEEDS_AAL2.has(code)) return { ok: false, reason: 'needs-aal2', code }
   if (code !== undefined && WRONG_CURRENT_PASSWORD.has(code)) return { ok: false, reason: 'wrong-current-password', code }
   if ((code !== undefined && SESSION_EXPIRED.has(code)) || name === 'AuthSessionMissingError' || name === 'AuthInvalidTokenResponseError') return { ok: false, reason: 'session-expired', code }
-  // 通信そのものが失敗した(supabase-js は AuthRetryableFetchError を返す。status は 0 のことがある)
-  if (record.name === 'AuthRetryableFetchError' || record.status === 0) return { ok: false, reason: 'network', code }
+  // 通信そのものが失敗した(supabase-js は AuthRetryableFetchError を返す。status は 0 のことがある)。
+  // supabase-js は 500〜530 の応答も AuthRetryableFetchError にするが、500 はサーバーが断った結果(使えない招待の登録など)なので
+  // 通信の失敗にしない。502〜504 は途中の中継の失敗なので通信の失敗のまま
+  const retryable = record.name === 'AuthRetryableFetchError' && (status === undefined || (status >= 502 && status <= 504))
+  if (retryable || record.status === 0) return { ok: false, reason: 'network', code }
   if (code !== undefined && INVALID_CODE.has(code)) return { ok: false, reason: 'invalid-code', code }
   if (code !== undefined && INVALID_CREDENTIALS.has(code)) return { ok: false, reason: 'invalid-credentials', code }
   if (code !== undefined && WEAK_PASSWORD.has(code)) return { ok: false, reason: 'weak-password', code }
