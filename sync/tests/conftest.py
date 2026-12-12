@@ -32,6 +32,7 @@ def db_urls() -> tuple[str, str]:
     assert admin and sync
     with psycopg.connect(admin, autocommit=True) as c:
         c.execute("delete from public.item_feedback")
+        c.execute("delete from public.user_saves")
         c.execute("delete from public.feed_entries")
         c.execute("delete from public.items")
         c.execute("delete from public.sync_state")

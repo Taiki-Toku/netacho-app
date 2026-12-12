@@ -2,14 +2,14 @@
 import { render, screen } from '@testing-library/react'
 import { App } from '../App.tsx'
 import type { LoadedData } from '../data/source.ts'
-import { createLocalUserStore, type UserStore } from '../data/userStore.ts'
+import { createLocalUserStore, type LocalUserStore } from '../data/userStore.ts'
 
-export function freshUserStore(): UserStore {
+export function freshUserStore(): LocalUserStore {
   window.localStorage.clear()
   return createLocalUserStore(window.localStorage)
 }
 
-export function renderApp(hash: string, data: LoadedData, userStore: UserStore = freshUserStore()) {
+export function renderApp(hash: string, data: LoadedData, userStore: LocalUserStore = freshUserStore()) {
   window.location.hash = hash
   render(<App load={() => Promise.resolve(data)} userStore={userStore} />)
   return userStore

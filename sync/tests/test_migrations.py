@@ -99,4 +99,4 @@ def test_tst_sync_19_0003_twice_fails(db_urls: tuple[str, str], admin_sql: Any) 
         admin_sql("select policyname from pg_policies where tablename = 'sync_state' order by 1"),
     )
     assert before == after
-    assert [v for (v,) in after[0]] == ["0001", "0002", "0003"]
+    assert [v for (v,) in after[0]][:3] == ["0001", "0002", "0003"]

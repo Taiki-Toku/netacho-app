@@ -1,0 +1,100 @@
+// Supabase モードの保存の置き場(詳細設計 7.3)。UserStore の形は localStorage 版と同じなので、画面は変えない。
+// - 保存はアカウント(user_saves)に置く。付け外しは先に画面を変え、失敗したら元に戻して知らせる(楽観的な更新)
+// - 端末に残っているフェーズ1の保存は、start() で1回だけアカウントへ移し、移せたら端末の保存だけを消す
+// - 前の版の評価・メモ(feedback)は端末のまま(アカウントへは上げない。メモに会社の情報が入りうるため)
+import { IMPORT_CHUNK, type SavesApi } from './backend.ts'
+import type { LocalUserStore, UserState, UserStore } from './userStore.ts'
+
+export interface RemoteUserStore extends UserStore {
+  /** 端末の保存を移し、アカウントの保存を読む。失敗しても例外は投げない(知らせを出す) */
+  start: () => Promise<void>
+}
+
+export const MESSAGES = {
+  toggleFailed: '保存を変えられませんでした。通信を確かめてください',
+  loadFailed: '保存を読み込めませんでした',
+  importFailed: 'この端末の保存をアカウントに移せませんでした(次に開いたときにもう一度試します)',
+  clearFailed: 'アカウントの保存を消せませんでした',
+  imported: (count: number) => `この端末の保存${count}件をアカウントに移しました`,
+} as const
+
+export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, notify: (message: string) => void): RemoteUserStore {
+  let state: UserState = { saved: [], feedback: local.getState().feedback }
+  let loaded = false
+  // 読み込みが終わる前に付け外ししたもの(読み込んだ一覧に重ねる)
+  const pending = new Map<string, boolean>()
+  const listeners = new Set<() => void>()
+
+  function commit(saved: readonly string[]) {
+    state = { saved, feedback: local.getState().feedback }
+    for (const listener of listeners) listener()
+  }
+
+  function apply(saved: readonly string[], id: string, on: boolean): readonly string[] {
+    const without = saved.filter((other) => other !== id)
+    return on ? [...without, id] : without
+  }
+
+  async function importDeviceSaves() {
+    const deviceSaved = local.getState().saved
+    if (deviceSaved.length === 0) return
+    try {
+      for (let start = 0; start < deviceSaved.length; start += IMPORT_CHUNK) {
+        await saves.importIds(deviceSaved.slice(start, start + IMPORT_CHUNK))
+      }
+    } catch {
+      // 端末の保存は消さずに残し、次に開いたときにもう一度試す
+      notify(MESSAGES.importFailed)
+      return
+    }
+    local.clearSaved()
+    notify(MESSAGES.imported(deviceSaved.length))
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    async start() {
+      await importDeviceSaves()
+      let ids: string[]
+      try {
+        ids = await saves.list()
+      } catch {
+        notify(MESSAGES.loadFailed)
+        return
+      }
+      let saved: readonly string[] = ids
+      for (const [id, on] of pending) saved = apply(saved, id, on)
+      pending.clear()
+      loaded = true
+      commit(saved)
+    },
+    toggleSaved(id) {
+      const on = !state.saved.includes(id)
+      commit(apply(state.saved, id, on))
+      if (!loaded) pending.set(id, on)
+      const request = on ? saves.add(id) : saves.remove(id)
+      request.catch(() => {
+        // 画面がまだこの操作のままなら元に戻す(後から別の操作をしていれば、そちらを優先する)
+        if (state.saved.includes(id) === on) commit(apply(state.saved, id, !on))
+        if (!loaded) pending.set(id, !on)
+        notify(MESSAGES.toggleFailed)
+      })
+      return on
+    },
+    clear() {
+      // 端末(保存の残りと前の版の評価・メモ)はすぐ消し、アカウントの保存は通信で消す
+      local.clear()
+      pending.clear()
+      commit([])
+      saves.removeAll().catch(() => {
+        notify(MESSAGES.clearFailed)
+      })
+    },
+  }
+}

@@ -1,5 +1,5 @@
 // アプリの骨組み(仕様 3 章):上のバー + 左メニュー(PC)/ジャンルのタブ(スマホ)+ 中央 + 右の列(PC)+ 下のメニュー(スマホ)
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { navigate, parseHash, screenKey, useRoute, type Route } from './app/router.ts'
 import { AccountContext, type Account } from './app/session.ts'
 import { EmptyState } from './components/EmptyState.tsx'
@@ -11,14 +11,15 @@ import { PullIndicator } from './components/PullIndicator.tsx'
 import { RightRail } from './components/RightRail.tsx'
 import { ScrollTopButton } from './components/ScrollTopButton.tsx'
 import { Sidebar } from './components/Sidebar.tsx'
-import { ToastProvider } from './components/Toast.tsx'
+import { ToastProvider, useToast } from './components/Toast.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { DataProvider, useData, useReloadData } from './data/DataProvider.tsx'
 import { feedErrorMessage, type Backend } from './data/backend.ts'
 import { createDefaultFeedSeenStore, FeedSeenProvider, seenGroupOf, useFeedSeen, useFeedSeenStore, type FeedSeenStore, type SeenGroup } from './data/feedSeen.ts'
 import { announcements, countNew, latestDate, vulnerabilities } from './data/queries.ts'
 import { supabaseData, type LoadedData } from './data/source.ts'
-import { createDefaultUserStore, UserStoreProvider, useUserState, type UserStore } from './data/userStore.ts'
+import { createRemoteUserStore } from './data/remoteUserStore.ts'
+import { createDefaultUserStore, UserStoreProvider, useUserState, type LocalUserStore } from './data/userStore.ts'
 import { formatDateHeader, tokyoToday } from './lib/format.ts'
 import { useMediaQuery } from './lib/useMediaQuery.ts'
 import { useScrollMemory } from './lib/useScrollMemory.ts'
@@ -223,8 +224,25 @@ function Shell() {
 
 type SessionState = 'checking' | 'signedOut' | 'signedIn'
 
+/** ログイン中だけ置く、保存の置き場(アカウント。詳細設計 7.3)。ログインのたびに作り直す */
+function AccountSaves({ backend, localStore, children }: { backend: Backend; localStore: LocalUserStore; children: ReactNode }) {
+  const toast = useToast()
+  const remote = useMemo(() => createRemoteUserStore(backend.saves, localStore, toast.show), [backend, localStore, toast])
+  useEffect(() => {
+    void remote.start()
+  }, [remote])
+  return <UserStoreProvider value={remote}>{children}</UserStoreProvider>
+}
+
+interface SupabaseRootProps {
+  backend: Backend
+  /** 端末の置き場(フェーズ1の保存を移す元。ログアウトで消す) */
+  localStore: LocalUserStore
+  seenStore: FeedSeenStore
+}
+
 /** Supabase モード:セッションが無ければログインだけを出し、あればネタを Supabase から読んで画面を出す */
-function SupabaseRoot({ backend }: { backend: Backend }) {
+function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   const [session, setSession] = useState<SessionState>('checking')
   // ログイン中の人のメールアドレス(設定の画面に出す)
   const [email, setEmail] = useState<string | null>(null)
@@ -257,15 +275,19 @@ function SupabaseRoot({ backend }: { backend: Backend }) {
     setSession('signedIn')
   }, [])
 
-  // ログアウト:すぐに DataProvider ごと外して、読み込んだネタを手放す(終わるまでは読み込み中の表示。ボタンも消える)
+  // ログアウト:すぐに DataProvider ごと外して、読み込んだネタを手放す(終わるまでは読み込み中の表示。ボタンも消える)。
+  // 端末に残したデータも消す(ASVS V14.3.1。詳細設計 7.4)。ただし、まだアカウントへ移せていない端末の保存があるときは
+  // 消すと戻せないので、端末の保存(nodal-user)だけは残し、次のログインで移す
   const signOut = useCallback(() => {
+    seenStore.clear()
+    if (localStore.getState().saved.length === 0) localStore.clear()
     setSession('checking')
     void backend.auth.signOut().finally(() => {
       setSession('signedOut')
       // 通信の失敗でログアウトの知らせが来ないときも、メールアドレスを手放す
       setEmail(null)
     })
-  }, [backend])
+  }, [backend, localStore, seenStore])
 
   const account = useMemo<Account>(() => ({ email, signOut }), [email, signOut])
 
@@ -279,9 +301,11 @@ function SupabaseRoot({ backend }: { backend: Backend }) {
   if (session === 'signedOut') return <LoginScreen auth={backend.auth} onSignedIn={onSignedIn} />
   return (
     <AccountContext value={account}>
-      <DataProvider load={load}>
-        <Shell />
-      </DataProvider>
+      <AccountSaves backend={backend} localStore={localStore}>
+        <DataProvider load={load}>
+          <Shell />
+        </DataProvider>
+      </AccountSaves>
     </AccountContext>
   )
 }
@@ -289,8 +313,9 @@ function SupabaseRoot({ backend }: { backend: Backend }) {
 interface AppProps {
   /** 試験で差し替えるため */
   load?: () => Promise<LoadedData>
-  /** 保存(と前の版の評価・メモ)の置き場。試験で差し替えるため。既定は端末の localStorage */
-  userStore?: UserStore
+  /** 端末の保存(と前の版の評価・メモ)の置き場。試験で差し替えるため。既定は端末の localStorage。
+   *  Supabase モードでは、ログイン中の保存はアカウントに置き、ここはフェーズ1の保存を移す元になる */
+  userStore?: LocalUserStore
   /** 公式情報を前に見た時刻の置き場。試験で差し替えるため。既定は端末の localStorage */
   feedSeenStore?: FeedSeenStore
   /** Supabase モードのときだけ渡す(main.tsx が環境変数を見て決める)。無ければ今までどおり local-data → fixtures */
@@ -309,7 +334,7 @@ export function App({ load, userStore, feedSeenStore, backend }: AppProps) {
             <Shell />
           </DataProvider>
         ) : (
-          <SupabaseRoot backend={backend} />
+          <SupabaseRoot backend={backend} localStore={store} seenStore={seenStore} />
         )}
       </ToastProvider>
       </FeedSeenProvider>

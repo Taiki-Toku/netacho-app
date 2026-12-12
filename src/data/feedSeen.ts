@@ -14,6 +14,8 @@ export interface FeedSeenStore {
   subscribe: (listener: () => void) => () => void
   /** その群を見た時刻を書く */
   markSeen: (group: SeenGroup, at: string) => void
+  /** 端末の記録を消す(ログアウトのとき。ASVS V14.3.1、詳細設計 7.4) */
+  clear: () => void
 }
 
 const STORAGE_KEY = 'nodal-feed-seen'
@@ -81,6 +83,15 @@ export function createLocalFeedSeenStore(storage: Storage | null): FeedSeenStore
         storage?.setItem(STORAGE_KEY, JSON.stringify(state))
       } catch {
         // 書けなくても、画面の中では反映しておく
+      }
+      for (const listener of listeners) listener()
+    },
+    clear() {
+      state = EMPTY
+      try {
+        storage?.removeItem(STORAGE_KEY)
+      } catch {
+        // 消せなくても、画面の中では空にしておく
       }
       for (const listener of listeners) listener()
     },

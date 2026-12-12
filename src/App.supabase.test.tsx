@@ -335,6 +335,43 @@ describe('Supabase モード:ログアウト', () => {
     expect(backend.loadItems).toHaveBeenCalledTimes(2)
   })
 
+  it('TST-PREF-08 ログアウトで端末の nodal-user と nodal-feed-seen を消す', async () => {
+    const firstId = fullSample.items[0]?.id ?? ''
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), accountSaved: [firstId] })
+    window.location.hash = '#/settings'
+    const local = freshUserStore()
+    window.localStorage.setItem('nodal-user', JSON.stringify({ saved: [], feedback: { x: { memo: '架空のめも' } } }))
+    window.localStorage.setItem('nodal-feed-seen', JSON.stringify({ feed: '2026-12-01T00:00:00.000Z', vuln: null }))
+    render(<App backend={backend} userStore={local} />)
+    await waitForHeading('設定')
+    expect(await screen.findByText('1件')).toBeInTheDocument()
+    expect(screen.getByText('保存はアカウントに残り、ほかの端末でも見られます。ログアウトすると、この端末に残した記録は消えます。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }))
+    await waitForHeading('ログイン')
+    expect(window.localStorage.getItem('nodal-user')).toBeNull()
+    expect(window.localStorage.getItem('nodal-feed-seen')).toBeNull()
+    // アカウントの保存は残る
+    expect(backend.account.saved).toEqual([firstId])
+  })
+
+  it('TST-PREF-08 アカウントへ移せていない端末の保存は、ログアウトでも消さない(次のログインで移す)', async () => {
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items), savesFail: true })
+    window.location.hash = '#/settings'
+    window.localStorage.clear()
+    window.localStorage.setItem('nodal-user', JSON.stringify({ saved: ['x'], feedback: {} }))
+    window.localStorage.setItem('nodal-feed-seen', JSON.stringify({ feed: '2026-12-01T00:00:00.000Z', vuln: null }))
+    const { createLocalUserStore } = await import('./data/userStore.ts')
+    render(<App backend={backend} userStore={createLocalUserStore(window.localStorage)} />)
+    await waitForHeading('設定')
+    await waitFor(() => {
+      expect(backend.saves.importIds).toHaveBeenCalled()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'ログアウト' }))
+    await waitForHeading('ログイン')
+    expect(JSON.parse(window.localStorage.getItem('nodal-user') ?? '{}')).toEqual({ saved: ['x'], feedback: {} })
+    expect(window.localStorage.getItem('nodal-feed-seen')).toBeNull()
+  })
+
   it('Supabase モードでないときは、設定の画面にログアウトのボタンを出さない', async () => {
     window.location.hash = '#/settings'
     render(<App load={() => Promise.resolve(fullSample)} userStore={freshUserStore()} />)

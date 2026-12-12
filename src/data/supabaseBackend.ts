@@ -1,12 +1,22 @@
 // Supabase のクライアントを作る所(アプリの中でここ1か所だけ)。画面は Backend の関数だけを使い、クライアントには触れない。
 // 使う鍵は publishable キー(ブラウザーに配ってよい鍵)だけ。読める行は Supabase 側の RLS が決める(items・feed_entries は許可ユーザーだけ)。
 import { createClient } from '@supabase/supabase-js'
-import { classifyAuthError, FEED_DAYS, FeedLoadError, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig } from './backend.ts'
+import { classifyAuthError, FEED_DAYS, FeedLoadError, IMPORT_CHUNK, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig } from './backend.ts'
 import { FEED_COLUMNS, rowsToFeed } from './feedRow.ts'
 import { ITEM_COLUMNS, rowsToItems } from './itemRow.ts'
 
 const MAX_ITEMS = 1000
 const MAX_FEED = 1000
+/** 保存を読む件数の上限(毎日数件の見込みで、数年分) */
+const MAX_SAVES = 5000
+/** 同じ行がすでにある(保存済み)。保存の追加では失敗にしない */
+const UNIQUE_VIOLATION = '23505'
+
+/** 保存の読み書きの失敗。サーバーの文言は持たず、検査を通った code だけを持つ */
+function savesError(code: unknown): Error {
+  const safe = safeErrorCode(code)
+  return new Error(safe === undefined ? '保存を読み書きできませんでした' : `保存を読み書きできませんでした(${safe})`)
+}
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** 環境変数が2つともあれば Supabase の Backend を作り、無ければ undefined(今までどおり local-data → fixtures)。作り方は試験で差し替える */
@@ -62,6 +72,39 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
         } catch {
           // local は通信しないので、ここには来ない想定
         }
+      },
+    },
+    saves: {
+      async list() {
+        const { data, error } = await client.from('user_saves').select('item_id').order('saved_at', { ascending: true }).limit(MAX_SAVES)
+        if (error !== null) throw savesError(error.code)
+        // 形が違う行は捨てる(外から来たデータとして扱う)
+        return (data as unknown[]).flatMap((row) => {
+          const id = typeof row === 'object' && row !== null ? (row as Record<string, unknown>).item_id : undefined
+          return typeof id === 'string' ? [id] : []
+        })
+      },
+      async add(id) {
+        // owner_id は送らない(DB の既定でログイン中の本人になり、RLS が本人以外を拒む)
+        const { error } = await client.from('user_saves').insert({ item_id: id })
+        if (error !== null && error.code !== UNIQUE_VIOLATION) throw savesError(error.code)
+      },
+      async remove(id) {
+        const { error } = await client.from('user_saves').delete().eq('item_id', id)
+        if (error !== null) throw savesError(error.code)
+      },
+      async removeAll() {
+        // 条件なしの delete は PostgREST が受けないことがあるため、すべての行に当たる条件を付ける。消えるのは RLS で本人の行だけ
+        const { error } = await client.from('user_saves').delete().neq('item_id', '')
+        if (error !== null) throw savesError(error.code)
+      },
+      async importIds(ids) {
+        if (ids.length > IMPORT_CHUNK) throw new Error('importIds:件数が多すぎます')
+        const response = await client.rpc('import_saves', { ids: [...ids] })
+        if (response.error !== null) throw savesError(response.error.code)
+        // 関数の型を生成していないので、返り値は形を確かめてから使う
+        const count: unknown = response.data
+        return typeof count === 'number' ? count : 0
       },
     },
     async loadItems() {

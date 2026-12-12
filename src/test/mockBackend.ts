@@ -1,6 +1,6 @@
 // Supabase モードの試験用の Backend。通信はせず、ログインの状態とネタ・公式フィードの一覧を手元で持つ
 import { vi } from 'vitest'
-import type { AuthApi, AuthResult, Backend } from '../data/backend.ts'
+import type { AuthApi, AuthResult, Backend, SavesApi } from '../data/backend.ts'
 import type { FeedEntry, Item } from '../data/types.ts'
 
 interface MockOptions {
@@ -10,6 +10,10 @@ interface MockOptions {
   verifyResult?: AuthResult
   /** ログイン中の人のメールアドレス(架空) */
   email?: string
+  /** アカウントに最初からある保存(保存した順) */
+  accountSaved?: string[]
+  /** true なら保存の読み書きがすべて失敗する */
+  savesFail?: boolean
 }
 
 export function mockBackend({
@@ -18,7 +22,39 @@ export function mockBackend({
   loadFeed = () => Promise.resolve([]),
   verifyResult = { ok: true },
   email = 'owner@example.com',
+  accountSaved = [],
+  savesFail = false,
 }: MockOptions = {}) {
+  // アカウントの保存(user_saves の代わり。本人の行だけ)
+  const account = { saved: [...accountSaved], fail: savesFail }
+  function guard(): Promise<void> {
+    return account.fail ? Promise.reject(new Error('保存を読み書きできませんでした')) : Promise.resolve()
+  }
+  const saves = {
+    list: vi.fn<SavesApi['list']>(() => guard().then(() => [...account.saved])),
+    add: vi.fn<SavesApi['add']>((id) =>
+      guard().then(() => {
+        if (!account.saved.includes(id)) account.saved.push(id)
+      }),
+    ),
+    remove: vi.fn<SavesApi['remove']>((id) =>
+      guard().then(() => {
+        account.saved = account.saved.filter((other) => other !== id)
+      }),
+    ),
+    removeAll: vi.fn<SavesApi['removeAll']>(() =>
+      guard().then(() => {
+        account.saved = []
+      }),
+    ),
+    importIds: vi.fn<SavesApi['importIds']>((ids) =>
+      guard().then(() => {
+        const added = ids.filter((id, index) => !account.saved.includes(id) && ids.indexOf(id) === index)
+        account.saved.push(...added)
+        return added.length
+      }),
+    ),
+  }
   let current = signedIn
   let listener: ((signedIn: boolean, email: string | null) => void) | undefined
   function set(value: boolean) {
@@ -44,8 +80,9 @@ export function mockBackend({
         return Promise.resolve()
       }),
     },
+    saves,
     loadItems: vi.fn(loadItems),
     loadFeed: vi.fn(loadFeed),
   } satisfies Backend
-  return backend
+  return Object.assign(backend, { account })
 }
