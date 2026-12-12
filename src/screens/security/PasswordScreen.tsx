@@ -85,7 +85,7 @@ export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string |
         </div>
         <div className={styles.field}>
           <label className={styles.label} htmlFor="password-confirm">
-            新しいパスワード(確認)
+            新しいパスワードを確認
           </label>
           <input
             id="password-confirm"
