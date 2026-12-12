@@ -50,6 +50,11 @@ export function ArchiveScreen({ data, date, today }: ArchiveScreenProps) {
         <EmptyState title="まだバックナンバーはありません" text="前の日の配信が届くと、ここで読めます。" spaced />
       ) : (
         <>
+          <p className={styles.weeklyLink}>
+            <a className={pageStyles.textLink} href={hrefFor({ name: 'weekly', end: known ? selected : latest })}>
+              この日までの1週間をまとめて読む
+            </a>
+          </p>
           <nav className={styles.picker} aria-label="配信日を選ぶ">
             <DayLink date={prev} label="前の日" />
             <label className="visually-hidden" htmlFor="archive-date">

@@ -313,7 +313,7 @@ export function topTags(items: readonly Item[], limit: number): { tag: string; c
 /** ジャンルの並び(sortOrder)でニュースを分ける。ジャンルの無い・知らないジャンルのものは最後の「その他」 */
 export function groupByGenre(items: readonly Item[], genres: readonly Genre[]): { id: string | null; label: string; items: Item[] }[] {
   const ordered = [...genres].sort((a, b) => a.sortOrder - b.sortOrder)
-  const groups = ordered.map((genre) => ({ id: genre.id as string | null, label: genre.label, items: items.filter((item) => item.genre === genre.id) }))
+  const groups = ordered.map((genre) => ({ id: genre.id, label: genre.label, items: items.filter((item) => item.genre === genre.id) }))
   const known = new Set(ordered.map((genre) => genre.id))
   const rest = items.filter((item) => item.genre === null || !known.has(item.genre))
   return [...groups, { id: null, label: 'その他', items: rest }].filter((group) => group.items.length > 0)

@@ -69,3 +69,8 @@
     flex: 1 1 0;
   }
 }
+
+/* 週刊のまとめへの入口(FUT-04、詳細設計 12章) */
+.weeklyLink {
+  margin-top: var(--sp-3);
+}
