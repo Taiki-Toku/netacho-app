@@ -12,6 +12,10 @@ function queryBuilder() {
     gte: (...args: unknown[]) => record('gte', args),
     order: (...args: unknown[]) => record('order', args),
     limit: (...args: unknown[]) => record('limit', args),
+    insert: (...args: unknown[]) => record('insert', args),
+    delete: (...args: unknown[]) => record('delete', args),
+    eq: (...args: unknown[]) => record('eq', args),
+    neq: (...args: unknown[]) => record('neq', args),
     then: (resolve: (value: typeof queryResult) => unknown) => Promise.resolve(queryResult).then(resolve),
   }
   function record(name: string, args: unknown[]) {
@@ -25,8 +29,13 @@ const from = vi.fn((table: string) => {
   return queryBuilder()
 })
 
+const rpc = vi.fn((name: string, args: unknown) => {
+  queryCalls.push(['rpc', [name, args]])
+  return Promise.resolve(queryResult)
+})
+
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ auth: { signOut }, from }),
+  createClient: () => ({ auth: { signOut }, from, rpc }),
 }))
 
 const { createSupabaseBackend } = await import('./supabaseBackend.ts')
@@ -121,5 +130,61 @@ describe('ログアウト', () => {
     signOut.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce({ error: null })
     await expect(createSupabaseBackend({ url: 'https://example.supabase.co', publishableKey: 'k' }).auth.signOut()).resolves.toBeUndefined()
     expect(signOut.mock.calls).toEqual([[], [{ scope: 'local' }]])
+  })
+})
+
+describe('アカウントの保存(user_saves。詳細設計 7.2・7.3)', () => {
+  const config = { url: 'https://example.supabase.co', publishableKey: 'k' }
+
+  beforeEach(() => {
+    queryCalls = []
+    queryResult = { data: [], error: null }
+  })
+
+  it('TST-PREF-06 一覧は item_id だけを保存した順に読み、形の違う行は捨てる', async () => {
+    queryResult = { data: [{ item_id: 'a' }, { item_id: 3 }, null, { item_id: 'b' }], error: null }
+    expect(await createSupabaseBackend(config).saves.list()).toEqual(['a', 'b'])
+    expect(queryCalls).toEqual([
+      ['from', ['user_saves']],
+      ['select', ['item_id']],
+      ['order', ['saved_at', { ascending: true }]],
+      ['limit', [5000]],
+    ])
+  })
+
+  it('TST-PREF-06 追加は item_id だけを送り(owner_id は送らない)、保存済み(23505)は失敗にしない', async () => {
+    const saves = createSupabaseBackend(config).saves
+    await saves.add('a')
+    expect(queryCalls).toEqual([
+      ['from', ['user_saves']],
+      ['insert', [{ item_id: 'a' }]],
+    ])
+    queryResult = { data: null, error: { code: '23505', message: 'duplicate' } }
+    await expect(saves.add('a')).resolves.toBeUndefined()
+    queryResult = { data: null, error: { code: '42501', message: 'サーバーの文言' } }
+    await expect(saves.add('a')).rejects.toThrow('保存を読み書きできませんでした(42501)')
+  })
+
+  it('TST-PREF-06 外すのは item_id で、すべて削除は全行に当たる条件で消す', async () => {
+    const saves = createSupabaseBackend(config).saves
+    await saves.remove('a')
+    await saves.removeAll()
+    expect(queryCalls).toEqual([
+      ['from', ['user_saves']],
+      ['delete', []],
+      ['eq', ['item_id', 'a']],
+      ['from', ['user_saves']],
+      ['delete', []],
+      ['neq', ['item_id', '']],
+    ])
+  })
+
+  it('TST-PREF-07 移し替えは import_saves を呼び、入れた件数を返す。501 件は送らない', async () => {
+    const saves = createSupabaseBackend(config).saves
+    queryResult = { data: 2, error: null }
+    expect(await saves.importIds(['a', 'b'])).toBe(2)
+    expect(queryCalls).toEqual([['rpc', ['import_saves', { ids: ['a', 'b'] }]]])
+    await expect(saves.importIds(Array.from({ length: 501 }, (_, i) => String(i)))).rejects.toThrow()
+    expect(queryCalls).toHaveLength(1)
   })
 })

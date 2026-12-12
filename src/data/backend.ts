@@ -24,8 +24,26 @@ export interface AuthApi {
 /** 公式フィードを読む期間(今から何日前まで)。トップの脆弱性ウォッチの「Critical n件(90日)」もこの値を出す(詳細設計 5.10.6) */
 export const FEED_DAYS = 90
 
+/** アカウントの保存(user_saves。詳細設計 7.2・7.3)。本人の行だけが RLS で見える。どれも失敗したら例外を投げる */
+export interface SavesApi {
+  /** 保存した記事の id(保存した順。古いものが先) */
+  list(): Promise<string[]>
+  /** 保存する(保存済みでも失敗にしない) */
+  add(id: string): Promise<void>
+  /** 保存から外す(無くても失敗にしない) */
+  remove(id: string): Promise<void>
+  /** 自分の保存をすべて消す */
+  removeAll(): Promise<void>
+  /** 端末の保存を移す(1回に IMPORT_CHUNK 件まで)。入れた件数を返す */
+  importIds(ids: readonly string[]): Promise<number>
+}
+
+/** import_saves に1回で渡す件数の上限(0004 の関数の上限と同じ) */
+export const IMPORT_CHUNK = 500
+
 export interface Backend {
   auth: AuthApi
+  saves: SavesApi
   /** ネタの一覧(新しい順・最大 1000 件)。読めなければ例外を投げる */
   loadItems(): Promise<Item[]>
   /** 公式フィード(sort_at が 90 日前以後、新しい順・最大 1000 件)。読めなければ FeedLoadError を投げる */

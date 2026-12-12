@@ -1,5 +1,6 @@
-// 自分の操作(保存)の置き場。いまは端末の中(localStorage)に保存する。
-// 読み書きはこのモジュールにまとめ、あとで Supabase に差し替えられるようにする(UserStore の形を守れば画面は変えなくてよい)。
+// 自分の操作(保存)の置き場。見本のデータのモードでは端末の中(localStorage)に保存する。
+// Supabase モードでは remoteUserStore.ts が同じ UserStore の形でアカウント(user_saves)に保存する(詳細設計 7.3)。
+// 端末の localStorage は、フェーズ1の保存をアカウントへ1回だけ移す元と、前の版の評価・メモの置き場として残る。
 // 前の版で付けた評価・メモ(feedback)は画面では使わないが、読み込み・書き戻しの形はそのまま残す
 // (保存の付け外しで一緒に書き戻され、消えない。消すのは「すべて削除」だけ。詳細設計 5.7.1)。
 //
@@ -27,6 +28,14 @@ export interface UserStore {
   toggleSaved: (id: string) => boolean
   /** 保存と前の版の評価・メモをすべて消す(この端末の置き場ごと消す。設定の画面の「すべて削除」) */
   clear: () => void
+}
+
+/** 端末の置き場。アカウントへ移したあとに、端末の保存だけを消せる(評価・メモは残す) */
+export interface LocalUserStore extends UserStore {
+  /** 端末の保存だけを空にする(アカウントへ移せたあと。詳細設計 7.3) */
+  clearSaved: () => void
+  /** 前の版の評価・メモを消し、保存だけを残す(移せていない保存があるときのログアウト。詳細設計 7.4) */
+  clearFeedback: () => void
 }
 
 const STORAGE_KEY = 'nodal-user'
@@ -73,7 +82,7 @@ export function countUserData(state: UserState): { saved: number; legacyFeedback
 }
 
 /** localStorage が使えない環境(無効化、容量切れ)でも落ちないよう、読み書きは try で包む */
-export function createLocalUserStore(storage: Storage | null): UserStore {
+export function createLocalUserStore(storage: Storage | null): LocalUserStore {
   let state: UserState = EMPTY
   try {
     state = parseState(storage?.getItem(STORAGE_KEY) ?? null)
@@ -105,6 +114,13 @@ export function createLocalUserStore(storage: Storage | null): UserStore {
       commit({ ...state, saved: saved ? state.saved.filter((other) => other !== id) : [...state.saved, id] })
       return !saved
     },
+    clearSaved() {
+      if (state.saved.length === 0) return
+      commit({ ...state, saved: [] })
+    },
+    clearFeedback() {
+      commit({ ...state, feedback: {} })
+    },
     clear() {
       // 空の値を書くのではなく、キーごと消す。消すのはこのアプリのキー(nodal-user)だけ
       state = EMPTY
@@ -127,7 +143,7 @@ function defaultStorage(): Storage | null {
 }
 
 /** アプリで使う既定の置き場(端末の localStorage) */
-export function createDefaultUserStore(): UserStore {
+export function createDefaultUserStore(): LocalUserStore {
   return createLocalUserStore(defaultStorage())
 }
 

@@ -1,4 +1,5 @@
-// 設定(仕様 4 章の 8):アカウント(ログアウト)、この端末のデータ(保存の件数、残っていれば前の版の評価・メモの件数、削除)、このアプリについて(版と最後に読み込んだ時刻)
+// 設定(仕様 4 章の 8):アカウント(ログアウト)、保存(件数、残っていれば前の版の評価・メモの件数、削除)、このアプリについて(版と最後に読み込んだ時刻)
+// Supabase モード(ログインあり)では保存はアカウントにあり、ログアウトで端末のデータが消える(詳細設計 7.4)
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { hrefFor, settingsOrigin } from '../app/router.ts'
 import { useAccount } from '../app/session.ts'
@@ -10,6 +11,7 @@ import pageStyles from '../components/page.module.css'
 import styles from './SettingsScreen.module.css'
 
 const CONFIRM_TEXT = 'この端末の NODAL のデータ(保存と、前の版の評価・メモ)をすべて削除します。元に戻せません。'
+const CONFIRM_TEXT_ACCOUNT = 'アカウントの保存と、この端末に残っている前の版の評価・メモをすべて削除します。元に戻せません。'
 
 interface PartProps {
   id: string
@@ -62,10 +64,12 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
   // 削除のあとの知らせ(aria-live の欄は最初から置き、文言だけを入れる。後から欄を足すと読み上げられないことがある)
   const [notice, setNotice] = useState('')
 
+  const signedIn = account !== null
+
   function clearDeviceData() {
-    if (!window.confirm(CONFIRM_TEXT)) return
+    if (!window.confirm(signedIn ? CONFIRM_TEXT_ACCOUNT : CONFIRM_TEXT)) return
     store.clear()
-    setNotice('この端末のデータを削除しました')
+    setNotice(signedIn ? '保存を削除しました' : 'この端末のデータを削除しました')
   }
 
   // 「戻る」は、設定を開く前に見ていた画面へ(ジャンルのタブ・絞り込み・開いていた詳細は URL に入っている)。
@@ -103,22 +107,36 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
             </>
           )}
         </Part>
-        <Part id="settings-device" eyebrow="THIS DEVICE / 02" title="この端末のデータ" badge="DEVICE ONLY">
+        <Part
+          id="settings-device"
+          eyebrow={signedIn ? 'SAVED / 02' : 'THIS DEVICE / 02'}
+          title={signedIn ? '保存' : 'この端末のデータ'}
+          badge={signedIn ? 'ACCOUNT' : 'DEVICE ONLY'}
+        >
           {/* 前の版で付けた評価・メモは画面では使わないが、メモには会社の情報が入りうるため、残っているときだけ件数を出し、
               下の「すべて削除」で消せることが分かるようにする(詳細設計 5.7.1、REQ-F-17) */}
           <Rows
             rows={[
               { label: '保存', value: `${counts.saved}件` },
-              ...(counts.legacyFeedback > 0 ? [{ label: '前の版の評価・メモ', value: `${counts.legacyFeedback}件(画面では使っていません)` }] : []),
+              ...(counts.legacyFeedback > 0
+                ? [
+                    {
+                      label: '前の版の評価・メモ',
+                      value: signedIn ? `${counts.legacyFeedback}件(この端末だけ。ログアウトで消えます)` : `${counts.legacyFeedback}件(画面では使っていません)`,
+                    },
+                  ]
+                : []),
             ]}
           />
           <button type="button" className={styles.danger} onClick={clearDeviceData}>
-            この端末の NODAL データをすべて削除
+            {signedIn ? '保存をすべて削除' : 'この端末の NODAL データをすべて削除'}
           </button>
           <p className={styles.status} aria-live="polite">
             {notice}
           </p>
-          <p className={styles.note}>ログアウトしても、このデータは消えません。この端末にだけあります。</p>
+          <p className={styles.note}>
+            {signedIn ? '保存はアカウントに残り、ほかの端末でも見られます。ログアウトすると、この端末に残した記録は消えます。' : 'このデータは、この端末にだけあります。'}
+          </p>
         </Part>
         <Part id="settings-about" eyebrow="ABOUT / 03" title="このアプリについて">
           <div className={styles.brand}>
