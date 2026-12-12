@@ -6,6 +6,8 @@
   合えば1つのトランザクションで upsert する(消さない。値が違う行だけを上書きする)
 - SQL は sql.SQL と値の引数で組み、列の名前と型はこのファイルの固定の一覧から作る
 - 書くファイルは --out の下の feed/ と usage.jsonl だけ。パスは DB の時刻の年と月(整数)から固定の形で作る
+- saves.jsonl:保存(user_saves)を、0008 の関数 backup_user_saves() で item_id と saved_at だけ書き出す(運用設計の案 8.2)。
+  0008 が本番にまだ無いときは書かずに飛ばす(saves.jsonl は前のまま残る)。戻しは feed-restore では行わない(運用手順書の SQL)
 - git の操作はしない(ワークフローが行う)。ログと要約には件数・月・不正な行のファイル名と行番号だけを渡す
 """
 
@@ -91,6 +93,8 @@ MAX_LISTED = 20  # 要約に並べる不正な行の数
 
 FEED_DIR = "feed"
 USAGE_FILE = "usage.jsonl"
+SAVES_FILE = "saves.jsonl"
+SAVES_NAMES = ("item_id", "saved_at")
 
 
 class BackupError(Exception):
@@ -210,23 +214,41 @@ def month_key(first_seen_at: dt.datetime) -> str:
 class BackupResult:
     months: list[tuple[str, int]] = field(default_factory=list)  # (YYYY-MM, 行数)
     usage: int = 0
+    saves: int | None = None  # None:0008 が無く書かなかった
 
     @property
     def total(self) -> int:
         return sum(n for _, n in self.months)
 
 
+SELECT_SAVES = sql.SQL("select item_id, saved_at from public.backup_user_saves()")
+
+
 def read_all(conn: psycopg.Connection[Any]) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
     """2表を1つの読むだけのトランザクション(同じ時点のスナップショット)で読む。"""
+    entries, usage, _ = read_all_with_saves(conn)
+    return entries, usage
+
+
+def read_all_with_saves(
+    conn: psycopg.Connection[Any],
+) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]], list[tuple[Any, ...]] | None]:
+    """2表と保存を、1つの読むだけのトランザクションで読む。保存の関数が無い(0008 の前)ときだけ、保存は None。"""
     try:
         with conn.transaction():
             conn.execute("set transaction isolation level repeatable read, read only")
             conn.execute("set local statement_timeout = '120s'")
             entries = conn.execute(SELECT_ENTRIES).fetchall()
             usage = conn.execute(SELECT_USAGE).fetchall()
+            saves: list[tuple[Any, ...]] | None
+            try:
+                with conn.transaction():  # セーブポイント:関数が無くても、外のトランザクションを壊さない
+                    saves = conn.execute(SELECT_SAVES).fetchall()
+            except psycopg.errors.UndefinedFunction:
+                saves = None
     except psycopg.Error:
         raise DbError("E-DB-READ") from None
-    return entries, usage
+    return entries, usage, saves
 
 
 def _check_dir(path: str) -> None:
@@ -284,10 +306,29 @@ def write_backup(out_dir: str, entries: list[tuple[Any, ...]], usage: list[tuple
     return result
 
 
+def write_saves(out_dir: str, saves: list[tuple[Any, ...]]) -> int:
+    """saves.jsonl を書き直す(item_id と saved_at だけ。item_id・saved_at の順)。"""
+    _check_dir(out_dir)
+    path = os.path.join(out_dir, SAVES_FILE)
+    try:
+        if os.path.lexists(path):
+            if os.path.isdir(path) and not os.path.islink(path):
+                raise BackupError("E-BACKUP-OUT")
+            os.unlink(path)
+        rows = sorted(saves, key=lambda r: (r[0], r[1]))
+        _write_new(path, b"".join(_line(SAVES_NAMES, r) for r in rows))
+    except OSError:
+        raise BackupError("E-BACKUP-WRITE") from None
+    return len(rows)
+
+
 def backup(conn: psycopg.Connection[Any], out_dir: str) -> BackupResult:
     _check_dir(out_dir)  # DB を読む前に、書き出し先を確かめる
-    entries, usage = read_all(conn)
-    return write_backup(out_dir, entries, usage)
+    entries, usage, saves = read_all_with_saves(conn)
+    result = write_backup(out_dir, entries, usage)
+    if saves is not None:
+        result.saves = write_saves(out_dir, saves)
+    return result
 
 
 # ---------------------------------------------------------------

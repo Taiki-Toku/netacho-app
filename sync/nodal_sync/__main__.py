@@ -618,7 +618,7 @@ def _feed_backup(args: argparse.Namespace, env: Mapping[str, str], out: TextIO, 
         _say(out, e.code)
         report.emit_summary(summary.render(), env, out)
         return 2
-    summary.months, summary.usage = res.months, res.usage
+    summary.months, summary.usage, summary.saves = res.months, res.usage, res.saves
     report.emit_summary(summary.render(), env, out)
     report.log(out, "feed-backup を終えました(終了コード 0)")
     return 0

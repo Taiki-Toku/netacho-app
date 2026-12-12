@@ -223,6 +223,7 @@ class BackupSummary:
     stop_code: str | None = None
     months: list[tuple[str, int]] = field(default_factory=list)
     usage: int = 0
+    saves: int | None = None
 
     def render(self) -> str:
         out = ["## nodal-sync feed-backup", ""]
@@ -232,6 +233,7 @@ class BackupSummary:
         out += [
             f"- feed_entries:{sum(n for _, n in self.months)} 行({len(self.months)} か月)",
             f"- feed_translate_usage:{self.usage} 行",
+            f"- user_saves:{self.saves} 行" if self.saves is not None else "- user_saves:書いていない(0008 が未適用)",
             "",
             "| 月(日本時間) | 行 |",
             "|---|---|",

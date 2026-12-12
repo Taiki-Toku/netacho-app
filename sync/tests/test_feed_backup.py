@@ -148,7 +148,7 @@ def test_tst_bk_01_month_split_order_and_stable_bytes(sqlrun: Any, bk_db: str, t
     out1.mkdir()
     assert run_backup(bk_db, out1) == 0
     got = files(out1)
-    assert sorted(got) == ["feed/2026-10.jsonl", "feed/2026-11.jsonl", "usage.jsonl"]
+    assert sorted(got) == ["feed/2026-10.jsonl", "feed/2026-11.jsonl", "saves.jsonl", "usage.jsonl"]
     oct_rows = read_rows(out1 / "feed" / "2026-10.jsonl")
     nov_rows = read_rows(out1 / "feed" / "2026-11.jsonl")
     assert [r["id"] for r in oct_rows] == [_id(3)]
@@ -236,7 +236,7 @@ def test_tst_bk_02_no_generated_column_no_source_state_no_values(sqlrun: Any, bk
     out = io.StringIO()
     assert run_backup(bk_db, d, summary=summary, out=out) == 0
     got = files(d)
-    assert sorted(got) == ["feed/2026-11.jsonl", "usage.jsonl"]
+    assert sorted(got) == ["feed/2026-11.jsonl", "saves.jsonl", "usage.jsonl"]
     assert got["usage.jsonl"] == b""
     blob = b"".join(got.values())
     assert b"sort_at" not in blob and SECRET_ETAG.encode() not in blob and b"consecutive_failures" not in blob
@@ -544,7 +544,7 @@ def test_tst_bk_05_round_trip(sqlrun: Any, bk_db: str, tmp_path: Path, fb: Any) 
     a.mkdir()
     assert run_backup(bk_db, a) == 0
     first = files(a)
-    assert sorted(first) == ["feed/2026-10.jsonl", "feed/2026-11.jsonl", "usage.jsonl"]
+    assert sorted(first) == ["feed/2026-10.jsonl", "feed/2026-11.jsonl", "saves.jsonl", "usage.jsonl"]
 
     sqlrun("delete from public.feed_entries")
     sqlrun("delete from public.feed_translate_usage")
