@@ -1,19 +1,24 @@
 // 公式のお知らせ:RSS をそのまま並べる。「AIによる要約はしていません」と明記(仕様 4 章 3)
+import { useMemo } from 'react'
 import type { FeedFilter } from '../app/router.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { FeedRow } from '../components/FeedRow.tsx'
 import { FilterChips } from '../components/FilterChips.tsx'
-import { announcements } from '../data/queries.ts'
+import { announcements, explainerIndex, isNewEntry } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
 import pageStyles from '../components/page.module.css'
 
 interface FeedScreenProps {
   data: LoadedData
   kind: FeedFilter
+  /** この画面に入る前に見た時刻。これより後に入った行に「新着」の印を付ける。null なら付けない */
+  newSince?: string | null
 }
 
-export function FeedScreen({ data, kind }: FeedScreenProps) {
+export function FeedScreen({ data, kind, newSince = null }: FeedScreenProps) {
   const entries = announcements(data.feed, kind)
+  // 解説の記事は、読み込み済みのネタから引く(問い合わせを増やさない。詳細設計 5.12.2)
+  const explainers = useMemo(() => explainerIndex(data.items), [data.items])
   return (
     <section aria-labelledby="feed-title">
       <h1 id="feed-title" className={pageStyles.heading} tabIndex={-1}>
@@ -34,7 +39,7 @@ export function FeedScreen({ data, kind }: FeedScreenProps) {
       ) : (
         <ul className={pageStyles.list} aria-label="公式のお知らせ">
           {entries.map((entry) => (
-            <FeedRow key={entry.id} entry={entry} />
+            <FeedRow key={entry.id} entry={entry} isNew={isNewEntry(entry, newSince)} explainer={explainers.get(entry.id)} />
           ))}
         </ul>
       )}

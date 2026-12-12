@@ -15,7 +15,8 @@ import { ToastProvider } from './components/Toast.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { DataProvider, useData, useReloadData } from './data/DataProvider.tsx'
 import { feedErrorMessage, type Backend } from './data/backend.ts'
-import { latestDate, vulnerabilities } from './data/queries.ts'
+import { createDefaultFeedSeenStore, FeedSeenProvider, seenGroupOf, useFeedSeen, useFeedSeenStore, type FeedSeenStore, type SeenGroup } from './data/feedSeen.ts'
+import { announcements, countNew, latestDate, vulnerabilities } from './data/queries.ts'
 import { supabaseData, type LoadedData } from './data/source.ts'
 import { createDefaultUserStore, UserStoreProvider, useUserState, type UserStore } from './data/userStore.ts'
 import { formatDateHeader, tokyoToday } from './lib/format.ts'
@@ -35,16 +36,22 @@ import { VulnDetailScreen } from './screens/VulnDetailScreen.tsx'
 import { VulnScreen } from './screens/VulnScreen.tsx'
 import styles from './App.module.css'
 
-function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: boolean) {
+/** 公式情報の「新着」(詳細設計 5.12.3)。newSince は一覧の行に印を付ける基準(画面に入る前に見た時刻) */
+interface Freshness {
+  newSince: string | null
+  newVulnCount: number
+}
+
+function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: boolean, fresh: Freshness) {
   switch (route.name) {
     case 'home':
-      return <HomeScreen data={data} intro={homeIntro} />
+      return <HomeScreen data={data} intro={homeIntro} newVulnCount={fresh.newVulnCount} />
     case 'genre':
       return <GenreScreen data={data} id={route.id} kind={route.kind} />
     case 'feed':
-      return <FeedScreen data={data} kind={route.kind} />
+      return <FeedScreen data={data} kind={route.kind} newSince={fresh.newSince} />
     case 'vuln':
-      return <VulnScreen data={data} severity={route.severity} />
+      return <VulnScreen data={data} severity={route.severity} newSince={fresh.newSince} />
     case 'vuln-detail':
       return <VulnDetailScreen data={data} id={route.id} severity={route.severity ?? 'all'} />
     case 'item':
@@ -112,6 +119,32 @@ function Shell() {
   const vulnCount = data === null ? 0 : vulnerabilities(data.feed).length
   const date = data === null ? null : latestDate(data.items)
 
+  // 公式情報の「新着」(詳細設計 5.12.3)。前に見た時刻は端末の中だけ(DB には書かない)
+  const seenStore = useFeedSeenStore()
+  const seen = useFeedSeen()
+  const newFeedCount = data === null ? 0 : countNew(announcements(data.feed), seen.feed)
+  const newVulnCount = data === null ? 0 : countNew(vulnerabilities(data.feed), seen.vuln)
+  // 一覧の行の「新着」は、その群の画面に入る前に見た時刻で決める(入った直後に時刻を書き換えても、印は消さない)。
+  // 群が変わったときだけ描画中に取り直す(トップの登場アニメと同じ形)
+  const group = seenGroupOf(route)
+  const [shownGroup, setShownGroup] = useState<SeenGroup | null>(null)
+  const [newSince, setNewSince] = useState<string | null>(null)
+  if (shownGroup !== group) {
+    setShownGroup(group)
+    setNewSince(group === null ? null : seen[group])
+  }
+  // 初めて使う端末では、今の時刻を「見た時刻」にする(過去 90 日の全部を新着にしない)
+  useEffect(() => {
+    const now = new Date().toISOString()
+    const initial = seenStore.getState()
+    if (initial.feed === null) seenStore.markSeen('feed', now)
+    if (initial.vuln === null) seenStore.markSeen('vuln', now)
+  }, [seenStore])
+  // 公式情報の画面を開いたら(読めたときだけ)、その群を見た時刻を今にする。開いたまま読み直したときも今にする
+  useEffect(() => {
+    if (group !== null && data !== null) seenStore.markSeen(group, new Date().toISOString())
+  }, [group, data, seenStore])
+
   // トップの登場アニメは最初の表示だけ:トップを表示したあとで別の画面に移ったら、以後は付けない。
   // 描画中に前の画面と比べて state を直す(React の推奨する形。StrictMode の2回の mount でも途中で切れない)
   const [homeIntroPlayed, setHomeIntroPlayed] = useState(false)
@@ -156,7 +189,7 @@ function Shell() {
         <TopBar route={route} dateLabel={date === null ? '' : formatDateHeader(date)} data={data} />
         <GenreTabs route={route} genres={genres} />
         <div className={styles.workspace}>
-          <Sidebar route={route} genres={genres} vulnCount={vulnCount} savedCount={savedCount} />
+          <Sidebar route={route} genres={genres} vulnCount={vulnCount} savedCount={savedCount} newFeedCount={newFeedCount} newVulnCount={newVulnCount} />
           <main id="main" className={styles.main} tabIndex={-1}>
             {state.status === 'loading' ? (
               <LoadingState />
@@ -174,7 +207,7 @@ function Shell() {
                   className={tabSwipe ? `${styles.mainColumn} ${styles.tabSwipe}` : styles.mainColumn}
                   {...(tabSwipe ? tabSwipeHandlers : {})}
                 >
-                  {screenFor(route, state.data, state.loadedAt, !homeIntroPlayed)}
+                  {screenFor(route, state.data, state.loadedAt, !homeIntroPlayed, { newSince, newVulnCount })}
                 </section>
                 {hasRail(route) ? <RightRail data={state.data} /> : null}
               </div>
@@ -183,7 +216,7 @@ function Shell() {
         </div>
       </div>
       <ScrollTopButton />
-      <MobileNav route={route} />
+      <MobileNav route={route} newFeedCount={newFeedCount} newVulnCount={newVulnCount} />
     </div>
   )
 }
@@ -258,14 +291,18 @@ interface AppProps {
   load?: () => Promise<LoadedData>
   /** 保存(と前の版の評価・メモ)の置き場。試験で差し替えるため。既定は端末の localStorage */
   userStore?: UserStore
+  /** 公式情報を前に見た時刻の置き場。試験で差し替えるため。既定は端末の localStorage */
+  feedSeenStore?: FeedSeenStore
   /** Supabase モードのときだけ渡す(main.tsx が環境変数を見て決める)。無ければ今までどおり local-data → fixtures */
   backend?: Backend
 }
 
-export function App({ load, userStore, backend }: AppProps) {
+export function App({ load, userStore, feedSeenStore, backend }: AppProps) {
   const store = useMemo(() => userStore ?? createDefaultUserStore(), [userStore])
+  const seenStore = useMemo(() => feedSeenStore ?? createDefaultFeedSeenStore(), [feedSeenStore])
   return (
     <UserStoreProvider value={store}>
+      <FeedSeenProvider value={seenStore}>
       <ToastProvider>
         {backend === undefined ? (
           <DataProvider load={load}>
@@ -275,6 +312,7 @@ export function App({ load, userStore, backend }: AppProps) {
           <SupabaseRoot backend={backend} />
         )}
       </ToastProvider>
+      </FeedSeenProvider>
     </UserStoreProvider>
   )
 }

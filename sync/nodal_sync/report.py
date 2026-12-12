@@ -152,6 +152,32 @@ class TranslateSummary:
                 f"X-metered-usage {self.metered}/今月の累計 {month}/止まった理由 {self.stop or '-'}")
 
 
+NOTIFY_SKIPPED = {
+    "dry-run": "通知:dry-run のため送らない",
+    "no-notify": "通知:--no-notify のため送らない",
+    "no-config": "通知なし(設定なし)",
+    "no-creds": "通知なし(設定なし)",
+}
+
+
+@dataclass
+class NotifySummary:
+    """重要な速報のメールの行(詳細設計 3.16.4)。件数と状態だけ。題・宛先・キーは持たない。"""
+    state: str = ""         # dry-run / no-notify / no-config / no-creds / none / sent / failed / skipped
+    candidates: int = 0     # この回で新しく入った行・exploited が立った行
+    matched: int = 0        # 条件に当たった行(dry-run では「送るはずだった件数」)
+    stop: str | None = None  # E-NOTIFY・E-NOTIFY(HTTP nnn)・E-DB-*
+
+    def render(self) -> str:
+        if self.state in NOTIFY_SKIPPED:
+            extra = f"(当たる行 {self.matched})" if self.state == "no-notify" else ""
+            return f"- {NOTIFY_SKIPPED[self.state]}{extra}"
+        if self.state == "skipped":
+            return f"- 通知:候補を読めなかった {self.stop or '-'}"
+        result = {"none": "送らない(当たる行なし)", "sent": "1通送った", "failed": "送れなかった"}.get(self.state, self.state)
+        return f"- 通知:候補 {self.candidates}/当たった {self.matched}/{result}/止まった理由 {self.stop or '-'}"
+
+
 @dataclass
 class FeedSummary:
     dry_run: bool = False
@@ -159,6 +185,7 @@ class FeedSummary:
     sources: list[FeedSourceSummary] = field(default_factory=list)
     pending: int | None = None
     translate: TranslateSummary | None = None
+    notify: NotifySummary | None = None
 
     def render(self) -> str:
         out = ["## nodal-sync feed", ""]
@@ -175,6 +202,8 @@ class FeedSummary:
         ]
         if self.translate is not None:
             out.append(self.translate.render())
+        if self.notify is not None:
+            out.append(self.notify.render())
         out += [
             "",
             "| 取得先 | 結果 | 記事 | 追加 | 更新 | まとめた | 変化なし | 古くて入れない | filter で外した | 不正 | 続けての失敗 |",

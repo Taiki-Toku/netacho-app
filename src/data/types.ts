@@ -44,6 +44,11 @@ export interface Item {
   publishedAt: string
   /** 記事の画像。無いことがある。表示の前に imageHref(src/lib/safeUrl.ts)で検査する */
   imageUrl?: string
+  /**
+   * もとにした公式フィードの id(items.related_feed_ids。詳細設計 3.15・5.12.2)。無ければ項目ごと無い。
+   * 公式フィードの行から「解説を読む」でこの記事へ移るために使う
+   */
+  relatedFeedIds?: string[]
 }
 
 export interface Genre {
@@ -84,4 +89,13 @@ export interface FeedEntry {
    * 外から来た信用しないデータ。表示は React の標準の描画だけで、リンクにしない(詳細設計 5.3、design_spec 3-3)
    */
   titleJa?: string
+  /**
+   * 説明文(原文。JVN は日本語、それ以外は多くが英語)。空でないときだけ持つ(詳細設計 5.12.1)。
+   * 外から来た信用しないデータ。表示は React の標準の描画だけで、リンクにしない
+   */
+  summary?: string
+  /** 説明文の機械翻訳(先頭 400 字の訳。4,000 字まで)。翻訳が済んだ行で、空でないときだけ持つ。扱いは titleJa と同じ */
+  summaryJa?: string
+  /** 最初に取った時刻(ISO 8601。first_seen_at)。「新着」の判定に使う(詳細設計 5.12.3)。見本・local-data には無い */
+  firstSeenAt?: string
 }

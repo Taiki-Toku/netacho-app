@@ -14,7 +14,9 @@ from .schema import JsonFileError, has_bad_chars, parse_json_strict
 
 MAX_CONFIG_BYTES = 64 * 1024
 TOP_KEYS = frozenset({"watch_products", "sources"})
-TOP_OPTIONAL_KEYS = frozenset({"watch_tiers"})  # 段2の一覧(依頼 18-5。K-065)
+TOP_OPTIONAL_KEYS = frozenset({"watch_tiers", "notify"})  # 段2の一覧(依頼 18-5。K-065)・重要な速報のメール(詳細設計 3.16)
+NOTIFY_KEYS = frozenset({"cvss_min", "outage_words"})
+MAX_NOTIFY_WORDS = 20
 TIER_KEYS = frozenset({"min_cvss", "words"})
 REQUIRED_KEYS = frozenset({"id", "kind", "vendor", "product", "format", "url", "lang", "translate",
                            "filter", "enabled"})
@@ -77,10 +79,18 @@ class WatchTier:
 
 
 @dataclass(frozen=True)
+class NotifyRule:
+    """重要な速報のメールの条件(詳細設計 3.16.2)。vuln は KEV か cvss_min 以上、outage は復旧済みでなく語を含む。"""
+    cvss_min: Decimal
+    outage_words: tuple[str, ...]  # casefold したもの
+
+
+@dataclass(frozen=True)
 class FeedConfig:
     watch_products: tuple[str, ...]  # casefold したもの
     sources: tuple[Source, ...]
     watch_tiers: tuple[WatchTier, ...] = ()
+    notify: NotifyRule | None = None  # 無ければメールを送らない
 
 
 def _is_int(v: Any) -> bool:
@@ -160,6 +170,26 @@ def _parse_tiers(v: Any) -> tuple[WatchTier, ...]:
     return tuple(out)
 
 
+def _parse_notify(v: Any) -> NotifyRule:
+    """notify:cvss_min(0〜10、小数第1位まで)と outage_words(1〜20 個、1つ 3〜60 字)だけを持つ。"""
+    if not isinstance(v, dict) or set(v) != NOTIFY_KEYS:
+        raise FeedConfigError("E-FEED-CONFIG-NOTIFY")
+    try:
+        cvss_min = _parse_min_cvss(v["cvss_min"])
+    except FeedConfigError:
+        raise FeedConfigError("E-FEED-CONFIG-NOTIFY") from None
+    words = v["outage_words"]
+    if not isinstance(words, list) or not 1 <= len(words) <= MAX_NOTIFY_WORDS:
+        raise FeedConfigError("E-FEED-CONFIG-NOTIFY")
+    try:
+        parsed = tuple(_name(w).strip().casefold() for w in words)
+    except FeedConfigError:
+        raise FeedConfigError("E-FEED-CONFIG-NOTIFY") from None
+    if any(not MIN_WATCH_LEN <= len(w) <= MAX_WATCH_LEN for w in parsed):
+        raise FeedConfigError("E-FEED-CONFIG-NOTIFY")
+    return NotifyRule(cvss_min=cvss_min, outage_words=parsed)
+
+
 def _parse_source(obj: Any) -> Source:
     """取得先1つ。表に無いキー・足りないキー・型の違いは設定の誤り。"""
     if not isinstance(obj, dict):
@@ -227,7 +257,8 @@ def parse_feed_config(obj: Any) -> FeedConfig:
     # watch-tiers の取得先があるのに watch_tiers が無い設定は誤り(書き忘れで段2が黙って外れるのを防ぐ。source-match と同じ決まり)
     if not tiers and any(s.filter == "watch-tiers" for s in sources):
         raise FeedConfigError("E-FEED-CONFIG-TIERS")
-    return FeedConfig(watch_products=watch, sources=tuple(sources), watch_tiers=tiers)
+    notify = _parse_notify(obj["notify"]) if "notify" in obj else None
+    return FeedConfig(watch_products=watch, sources=tuple(sources), watch_tiers=tiers, notify=notify)
 
 
 def load_feed_config(path: str) -> FeedConfig:

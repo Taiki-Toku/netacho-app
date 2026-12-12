@@ -1,5 +1,6 @@
 // 左メニュー(1101px 以上):ジャンル(トップ + ジャンル)、公式情報(公式のお知らせ、脆弱性)、自分用(保存、バックナンバー)
 import { hrefFor, type Route } from '../app/router.ts'
+import { formatNewCount } from '../data/feedSeen.ts'
 import type { Genre } from '../data/types.ts'
 import { Icon, type IconName } from './Icon.tsx'
 import styles from './Sidebar.module.css'
@@ -9,6 +10,9 @@ interface SidebarProps {
   genres: readonly Genre[]
   vulnCount: number
   savedCount: number
+  /** 公式のお知らせ・脆弱性の新着の件数(詳細設計 5.12.3)。0 なら印を出さない */
+  newFeedCount?: number
+  newVulnCount?: number
 }
 
 /** いまの画面がこのメニューに当たるか */
@@ -35,20 +39,29 @@ interface NavLinkProps {
   label: string
   icon?: IconName
   count?: number
+  /** 新着の件数。1 以上のときだけ「新着 N」を出す */
+  fresh?: number
 }
 
-function NavLink({ route, target, label, icon, count }: NavLinkProps) {
+function NavLink({ route, target, label, icon, count, fresh }: NavLinkProps) {
   const current = isCurrent(route, target)
   return (
     <a className={current ? styles.linkOn : styles.link} href={hrefFor(target)} aria-current={current ? 'page' : undefined}>
       {icon !== undefined ? <Icon name={icon} /> : null}
       {label}
+      {/* 新着の件数は小さな札(スマホの下のメニューと同じ)。読み上げには「新着」を添える */}
+      {fresh !== undefined && fresh > 0 ? (
+        <span className={styles.fresh}>
+          <span className="visually-hidden">新着</span>
+          {formatNewCount(fresh)}
+        </span>
+      ) : null}
       {count !== undefined ? <span className={styles.count}>{count}</span> : null}
     </a>
   )
 }
 
-export function Sidebar({ route, genres, vulnCount, savedCount }: SidebarProps) {
+export function Sidebar({ route, genres, vulnCount, savedCount, newFeedCount = 0, newVulnCount = 0 }: SidebarProps) {
   return (
     <aside className={styles.sidebar}>
       <p className={styles.groupLabel} id="side-genres">
@@ -64,8 +77,8 @@ export function Sidebar({ route, genres, vulnCount, savedCount }: SidebarProps) 
         OFFICIAL
       </p>
       <nav className={styles.group} aria-labelledby="side-official">
-        <NavLink route={route} target={{ name: 'feed', kind: 'all' }} label="公式のお知らせ" icon="feed" />
-        <NavLink route={route} target={{ name: 'vuln', severity: 'all' }} label="脆弱性" icon="shield" count={vulnCount} />
+        <NavLink route={route} target={{ name: 'feed', kind: 'all' }} label="公式のお知らせ" icon="feed" fresh={newFeedCount} />
+        <NavLink route={route} target={{ name: 'vuln', severity: 'all' }} label="脆弱性" icon="shield" count={vulnCount} fresh={newVulnCount} />
       </nav>
       <p className={styles.groupLabel} id="side-mine">
         LIBRARY

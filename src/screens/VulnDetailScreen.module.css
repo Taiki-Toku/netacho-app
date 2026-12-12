@@ -118,6 +118,27 @@
   color: var(--ink-soft);
 }
 
+/* 説明(詳細設計 5.12.1)と翌朝の解説へのリンク(5.12.2)。見出しは番組のコーナー名のように小さく、上に区切りの線 */
+.explain {
+  margin: var(--sp-5) 0 0;
+  padding: var(--sp-4) 0 0;
+  border-top: var(--line-thin) solid var(--line);
+}
+
+.explainHeading {
+  margin: 0;
+  font-size: var(--fs-12);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--ls-label);
+  color: var(--muted);
+}
+
+.explainNone {
+  margin: var(--sp-1h) 0 0;
+  font-size: var(--fs-14);
+  color: var(--muted);
+}
+
 .fields {
   margin: var(--sp-4) 0 0;
 }

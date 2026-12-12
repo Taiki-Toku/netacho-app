@@ -26,6 +26,22 @@
     gap: var(--sp-1);
     color: var(--muted);
     font-size: var(--fs-12);
+    position: relative;
+  }
+
+  /* 新着の件数(詳細設計 5.12.3)。アイコンの右上に小さな札で出す */
+  .fresh {
+    position: absolute;
+    top: var(--sp-1);
+    left: calc(50% + var(--sp-2));
+    padding: 0 var(--sp-1);
+    border-radius: var(--radius-xs);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: var(--fs-12);
+    font-weight: var(--weight-bold);
+    line-height: var(--lh-tight);
+    font-variant-numeric: tabular-nums;
   }
 
   .item:focus-visible,
