@@ -207,7 +207,6 @@ export function LoginMethods({ auth, email }: { auth: AuthApi; email: string | n
             <span className="visually-hidden">{matches ? '、満たしています' : '、まだ満たしていません'}</span>
           </li>
         </ul>
-        <p className={styles.note}>パスワードマネージャーで生成した、ほかで使っていないパスワードをおすすめします。</p>
         <button type="submit" className={styles.button} disabled={!canSave}>
           パスワードを変更
         </button>
