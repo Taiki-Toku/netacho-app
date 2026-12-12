@@ -6,7 +6,7 @@ import { FeedLoadError } from './data/backend.ts'
 import { rowsToFeed } from './data/feedRow.ts'
 import type { FeedEntry } from './data/types.ts'
 import genresJson from '../fixtures/genres.json'
-import { mockBackend } from './test/mockBackend.ts'
+import { MOCK_TOTP, mockBackend } from './test/mockBackend.ts'
 import { freshUserStore, waitForHeading } from './test/renderApp.tsx'
 import { fullSample } from './test/sampleData.ts'
 
@@ -26,8 +26,12 @@ describe('Supabase モード:ログイン', () => {
     renderSupabase(backend)
     expect(await waitForHeading('ログイン')).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    // ふだんはパスワード(パスワードマネージャーが埋められる autocomplete)。メールのコードは予備
     expect(screen.getByLabelText('メールアドレス')).toHaveAttribute('type', 'email')
-    expect(screen.getByLabelText('メールアドレス')).toHaveAttribute('autocomplete', 'email')
+    expect(screen.getByLabelText('メールアドレス')).toHaveAttribute('autocomplete', 'username')
+    expect(screen.getByLabelText('パスワード')).toHaveAttribute('type', 'password')
+    expect(screen.getByLabelText('パスワード')).toHaveAttribute('autocomplete', 'current-password')
+    expect(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' })).toBeInTheDocument()
     expect(backend.loadItems).not.toHaveBeenCalled()
   })
 
@@ -35,6 +39,7 @@ describe('Supabase モード:ログイン', () => {
     const backend = mockBackend({ loadItems: () => Promise.resolve(fullSample.items) })
     renderSupabase(backend, '#/saved')
     await waitForHeading('ログイン')
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: ' owner@example.com ' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
 
@@ -64,6 +69,7 @@ describe('Supabase モード:ログイン', () => {
     const backend = mockBackend({ verifyResult: { ok: false, reason: 'invalid-code', code: 'otp_expired' } })
     renderSupabase(backend)
     await waitForHeading('ログイン')
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
     fireEvent.change(await screen.findByLabelText('6桁のコード'), { target: { value: '000000' } })
@@ -81,6 +87,7 @@ describe('Supabase モード:ログイン', () => {
       .mockResolvedValueOnce({ ok: false, reason: 'unknown', code: 'unexpected_failure' })
     renderSupabase(backend)
     await waitForHeading('ログイン')
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'someone@example.com' } })
     const send = screen.getByRole('button', { name: 'コードを送る' })
     for (const text of [
@@ -101,6 +108,7 @@ describe('Supabase モード:ログイン', () => {
     await act(async () => {
       await vi.runOnlyPendingTimersAsync()
     })
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
@@ -132,6 +140,7 @@ describe('Supabase モード:ログイン', () => {
   it('「メールアドレスを変える」で最初の欄に戻る', async () => {
     renderSupabase(mockBackend())
     await waitForHeading('ログイン')
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
     fireEvent.click(await screen.findByRole('button', { name: 'メールアドレスを変える' }))
@@ -327,6 +336,7 @@ describe('Supabase モード:ログアウト', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
 
     // 同じ人がもう一度ログインすると、ネタは読み直す(前に読んだものを持ち越さない)
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
     fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
     fireEvent.change(await screen.findByLabelText('6桁のコード'), { target: { value: '123456' } })
@@ -382,7 +392,7 @@ describe('Supabase モード:ログアウト', () => {
     await waitForHeading('今日のニュース')
     const onChange = backend.auth.watchSession.mock.calls[0]?.[0]
     act(() => {
-      onChange?.(false, null)
+      onChange?.('signed-out', null)
     })
     await waitForHeading('ログイン')
     expect(window.localStorage.getItem('nodal-user')).toBeNull()
@@ -451,5 +461,83 @@ describe('Supabase モード:開いた記事の記録(詳細設計 7.5)', () => 
     })
     expect(backend.account.opened).toEqual([])
     confirm.mockRestore()
+  })
+})
+
+describe('Supabase モード:メールを使わないログイン(詳細設計 9.3)', () => {
+  const app = { id: 'factor-1', name: 'iPhone', verified: true }
+
+  async function signInWithPassword(password = 'correct horse battery staple') {
+    await waitForHeading('ログイン')
+    fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: ' owner@example.com ' } })
+    fireEvent.change(screen.getByLabelText('パスワード'), { target: { value: password } })
+    fireEvent.click(screen.getByRole('button', { name: 'ログイン' }))
+  }
+
+  it('TST-AUTH2-05 認証アプリが無ければ、パスワードだけでホームが出る', async () => {
+    const backend = mockBackend({ loadItems: () => Promise.resolve(fullSample.items) })
+    renderSupabase(backend)
+    await signInWithPassword()
+    expect(await waitForHeading('今日のニュース')).toBeInTheDocument()
+    expect(backend.auth.signInWithPassword).toHaveBeenCalledWith('owner@example.com', 'correct horse battery staple')
+    expect(backend.auth.sendCode).not.toHaveBeenCalled()
+  })
+
+  it('TST-AUTH2-05 認証アプリがあれば6桁の画面になり、正しい6桁でデータが出る。違えば知らせ、データは読まない', async () => {
+    const backend = mockBackend({ factors: [app], loadItems: () => Promise.resolve(fullSample.items) })
+    renderSupabase(backend)
+    await signInWithPassword()
+    const totp = await screen.findByLabelText('認証アプリの6桁')
+    expect(totp).toHaveAttribute('autocomplete', 'one-time-code')
+    expect(backend.loadItems).not.toHaveBeenCalled()
+    fireEvent.change(totp, { target: { value: '000000' } })
+    fireEvent.click(screen.getByRole('button', { name: '確かめる' }))
+    expect(await screen.findByText('コードが違うか、期限が切れています。')).toHaveAttribute('aria-live', 'polite')
+    expect(backend.loadItems).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('認証アプリの6桁'), { target: { value: MOCK_TOTP } })
+    fireEvent.click(screen.getByRole('button', { name: '確かめる' }))
+    expect(await waitForHeading('今日のニュース')).toBeInTheDocument()
+  })
+
+  it('TST-AUTH2-05 パスワードが違えば知らせ、欄を空にする', async () => {
+    const backend = mockBackend({ passwordResult: { ok: false, reason: 'invalid-credentials', code: 'invalid_credentials' } })
+    renderSupabase(backend)
+    await signInWithPassword('wrong')
+    expect(await screen.findByText('メールアドレスかパスワードが違います。')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByLabelText('パスワード')).toHaveValue('')
+  })
+
+  it('TST-AUTH2-06 メールの予備で入っても、認証アプリがあれば6桁を求める', async () => {
+    const backend = mockBackend({ factors: [app], loadItems: () => Promise.resolve(fullSample.items) })
+    renderSupabase(backend)
+    await waitForHeading('ログイン')
+    fireEvent.click(screen.getByRole('button', { name: 'メールでコードを受け取る(予備)' }))
+    fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: 'owner@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'コードを送る' }))
+    fireEvent.change(await screen.findByLabelText('6桁のコード'), { target: { value: '123456' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ログイン' }))
+    expect(await screen.findByLabelText('認証アプリの6桁')).toBeInTheDocument()
+    expect(backend.loadItems).not.toHaveBeenCalled()
+  })
+
+  it('TST-AUTH2-06 2段目待ちで開き直すと6桁の欄から始まり、「最初からやり直す」でログアウトする', async () => {
+    const backend = mockBackend({ factors: [app], secondStep: true })
+    renderSupabase(backend)
+    expect(await screen.findByLabelText('認証アプリの6桁')).toBeInTheDocument()
+    expect(backend.loadItems).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '最初からやり直す' }))
+    expect(await screen.findByLabelText('パスワード')).toBeInTheDocument()
+    expect(backend.auth.signOut).toHaveBeenCalled()
+  })
+
+  it('TST-AUTH2-05 段が分からないとき(needsSecondStep が true)は6桁の欄に倒し、データは読まない', async () => {
+    const backend = mockBackend({ loadItems: () => Promise.resolve(fullSample.items) })
+    // 1段目は通ったが、見張りの知らせが来ず、段の問い合わせは「2段目が要る」(失敗時の安全側)
+    backend.auth.signInWithPassword.mockResolvedValueOnce({ ok: true })
+    backend.auth.needsSecondStep.mockResolvedValueOnce(true)
+    renderSupabase(backend)
+    await signInWithPassword()
+    expect(await screen.findByLabelText('認証アプリの6桁')).toBeInTheDocument()
+    expect(backend.loadItems).not.toHaveBeenCalled()
   })
 })

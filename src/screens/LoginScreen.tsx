@@ -1,5 +1,7 @@
-// ログイン(Supabase モードで、セッションが無いときだけ出す)。メールに届く6桁のコードでログインする。
-// 1. メールアドレスを入れて「コードを送る」 2. 届いたコードを入れて「ログイン」。送り直しは送ってから 60 秒は押せない
+// ログイン(Supabase モードで、セッションが無いとき・2段目がまだのときだけ出す。詳細設計 9.3)。
+// ふだんは メールアドレス+パスワード → 認証アプリの6桁(登録済みなら)。
+// 予備:メールに届く6桁のコード(1. メールアドレスを入れて「コードを送る」 2. 届いたコードを入れる。送り直しは 60 秒あとから)。
+// 予備で入っても、認証アプリを登録済みなら6桁を求める(データを守るのは DB の RLS。0007)
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BrandMark } from '../components/BrandMark.tsx'
 import type { AuthApi, AuthResult } from '../data/backend.ts'
@@ -9,16 +11,21 @@ import styles from './LoginScreen.module.css'
 export const RESEND_WAIT_SECONDS = 60
 const CODE_LENGTH = 6
 
-function failureMessage(result: AuthResult & { ok: false }): string {
+/** sending:メールのコードを送る・確かめる段のとき true(回数の上限の文言を分ける) */
+function failureMessage(result: AuthResult & { ok: false }, sending = false): string {
   switch (result.reason) {
     case 'invalid-code':
       return 'コードが違うか、期限が切れています。'
+    case 'invalid-credentials':
+      return 'メールアドレスかパスワードが違います。'
     case 'rate-limit':
-      return 'コードを送る回数の上限に達しました。しばらく待ってから、もう一度試してください。'
+      return sending ? 'コードを送る回数の上限に達しました。しばらく待ってから、もう一度試してください。' : '回数の上限に達しました。しばらく待ってから、もう一度試してください。'
     case 'not-allowed':
       return 'このメールアドレスでは使えません。'
     case 'network':
       return '通信に失敗しました。電波の状態を確かめて、もう一度試してください。'
+    case 'weak-password':
+    case 'reauth-needed':
     case 'unknown':
       return result.code === undefined ? 'ログインできませんでした。' : `ログインできませんでした(${result.code})。`
   }
@@ -27,12 +34,23 @@ function failureMessage(result: AuthResult & { ok: false }): string {
 interface LoginScreenProps {
   auth: AuthApi
   onSignedIn: () => void
+  /** true:1段目は済んでいて、認証アプリの6桁だけが要る(開き直したときなど)。最初の表示だけで読む(変わるときは呼ぶ側が key で作り直す) */
+  secondStep?: boolean
 }
 
-export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
-  const [step, setStep] = useState<'email' | 'code'>('email')
+type Step = 'password' | 'email' | 'code' | 'totp'
+
+/** 6桁の欄:数字以外は入れない(全角の数字・空白・ハイフンを貼り付けても、半角の数字だけが残る) */
+function digitsOnly(value: string): string {
+  return value.normalize('NFKC').replace(/\D/g, '').slice(0, CODE_LENGTH)
+}
+
+export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScreenProps) {
+  const [step, setStep] = useState<Step>(secondStep ? 'totp' : 'password')
   const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
+  const [totp, setTotp] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   // 送り直せるようになる時刻と、今の時刻(1秒ごとに進める)。
@@ -42,6 +60,7 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
   const wait = Math.max(0, Math.ceil((resendAt - now) / 1000))
   const emailRef = useRef<HTMLInputElement>(null)
   const codeRef = useRef<HTMLInputElement>(null)
+  const totpRef = useRef<HTMLInputElement>(null)
   const firstStep = useRef(true)
 
   // 欄が切り替わったら、新しい欄に入力の位置を移す(iPhone はすぐにキーボードとコードの候補を出す)。最初の表示では動かさない
@@ -50,7 +69,7 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
       firstStep.current = false
       return
     }
-    const target = step === 'code' ? codeRef.current : emailRef.current
+    const target = step === 'code' ? codeRef.current : step === 'totp' ? totpRef.current : emailRef.current
     target?.focus()
   }, [step])
 
@@ -79,8 +98,21 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
       setResendAt(time + RESEND_WAIT_SECONDS * 1000)
       setMessage('コードを送りました。メールに届いた6桁の数字を入れてください。')
     } else {
-      setMessage(failureMessage(result))
+      setMessage(failureMessage(result, true))
     }
+  }
+
+  // 1段目が済んだら、認証アプリが要るかを確かめる。要れば6桁の欄へ、要らなければログイン済み
+  async function afterFirstStep() {
+    if (await auth.needsSecondStep()) {
+      setBusy(false)
+      setPassword('')
+      setCode('')
+      setStep('totp')
+      setMessage('認証アプリに出ている6桁の数字を入れてください。')
+      return
+    }
+    onSignedIn()
   }
 
   async function verify() {
@@ -88,11 +120,47 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
     setMessage('確かめています…')
     const result = await auth.verifyCode(email.trim(), code)
     if (result.ok) {
+      await afterFirstStep()
+      return
+    }
+    setBusy(false)
+    setMessage(failureMessage(result, true))
+  }
+
+  async function signInWithPassword() {
+    setBusy(true)
+    setMessage('確かめています…')
+    const result = await auth.signInWithPassword(email.trim(), password)
+    if (result.ok) {
+      await afterFirstStep()
+      return
+    }
+    setBusy(false)
+    setPassword('')
+    setMessage(failureMessage(result))
+  }
+
+  async function verifyTotp() {
+    setBusy(true)
+    setMessage('確かめています…')
+    const result = await auth.verifyTotp(totp)
+    if (result.ok) {
       onSignedIn()
       return
     }
     setBusy(false)
+    setTotp('')
     setMessage(failureMessage(result))
+  }
+
+  function onSubmitPassword(event: FormEvent) {
+    event.preventDefault()
+    if (!busy && password !== '') void signInWithPassword()
+  }
+
+  function onSubmitTotp(event: FormEvent) {
+    event.preventDefault()
+    if (!busy && totp.length === CODE_LENGTH) void verifyTotp()
   }
 
   function onSubmitEmail(event: FormEvent) {
@@ -105,10 +173,22 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
     if (!busy && code.length === CODE_LENGTH) void verify()
   }
 
-  function changeEmail() {
-    setStep('email')
+  function goToStep(next: Step) {
+    setStep(next)
+    setPassword('')
     setCode('')
     setMessage('')
+  }
+
+  // 2段目をやめる:1段目のセッションも捨てて、最初からやり直す
+  function startOver() {
+    setBusy(true)
+    void auth.signOut().finally(() => {
+      setBusy(false)
+      setTotp('')
+      setStep('password')
+      setMessage('')
+    })
   }
 
   return (
@@ -119,7 +199,77 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
           <span className={styles.brandName}>NODAL</span>
         </div>
         <h1 className={pageStyles.heading}>ログイン</h1>
-        {step === 'email' ? (
+        {step === 'password' ? (
+          <form className={styles.form} onSubmit={onSubmitPassword}>
+            <label className={styles.label} htmlFor="login-email">
+              メールアドレス
+            </label>
+            <input
+              ref={emailRef}
+              id="login-email"
+              className={styles.input}
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value)
+              }}
+            />
+            <label className={styles.label} htmlFor="login-password">
+              パスワード
+            </label>
+            <input
+              id="login-password"
+              className={styles.input}
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+              }}
+            />
+            <button type="submit" className={styles.primary} disabled={busy || password === ''}>
+              ログイン
+            </button>
+            <div className={styles.actions}>
+              <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => { goToStep('email') }}>
+                メールでコードを受け取る(予備)
+              </button>
+            </div>
+          </form>
+        ) : step === 'totp' ? (
+          <form className={styles.form} onSubmit={onSubmitTotp}>
+            <p className={styles.sentTo}>2段目:認証アプリ</p>
+            <label className={styles.label} htmlFor="login-totp">
+              認証アプリの6桁
+            </label>
+            <input
+              ref={totpRef}
+              id="login-totp"
+              className={styles.input}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={CODE_LENGTH}
+              required
+              value={totp}
+              onChange={(event) => {
+                setTotp(digitsOnly(event.target.value))
+              }}
+            />
+            <button type="submit" className={styles.primary} disabled={busy || totp.length !== CODE_LENGTH}>
+              確かめる
+            </button>
+            <div className={styles.actions}>
+              <button type="button" className={pageStyles.textLink} disabled={busy} onClick={startOver}>
+                最初からやり直す
+              </button>
+            </div>
+          </form>
+        ) : step === 'email' ? (
           <form className={styles.form} onSubmit={onSubmitEmail}>
             <label className={styles.label} htmlFor="login-email">
               メールアドレス
@@ -139,6 +289,11 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
             <button type="submit" className={styles.primary} disabled={busy}>
               コードを送る
             </button>
+            <div className={styles.actions}>
+              <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => { goToStep('password') }}>
+                パスワードでログインする
+              </button>
+            </div>
           </form>
         ) : (
           <form className={styles.form} onSubmit={onSubmitCode}>
@@ -160,8 +315,7 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
               required
               value={code}
               onChange={(event) => {
-                // 数字以外は入れない(全角の数字・空白・ハイフンを貼り付けても、半角の数字だけが残る)
-                setCode(event.target.value.normalize('NFKC').replace(/\D/g, '').slice(0, CODE_LENGTH))
+                setCode(digitsOnly(event.target.value))
               }}
             />
             <button type="submit" className={styles.primary} disabled={busy || code.length !== CODE_LENGTH}>
@@ -172,7 +326,7 @@ export function LoginScreen({ auth, onSignedIn }: LoginScreenProps) {
                 コードを送り直す
               </button>
               {wait > 0 ? <span className={styles.wait}>あと{wait}秒</span> : null}
-              <button type="button" className={pageStyles.textLink} disabled={busy} onClick={changeEmail}>
+              <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => { goToStep('email') }}>
                 メールアドレスを変える
               </button>
             </div>

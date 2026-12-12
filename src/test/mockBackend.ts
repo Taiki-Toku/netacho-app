@@ -1,6 +1,6 @@
 // Supabase モードの試験用の Backend。通信はせず、ログインの状態とネタ・公式フィードの一覧を手元で持つ
 import { vi } from 'vitest'
-import type { AuthApi, AuthResult, Backend, OpensApi, SavesApi } from '../data/backend.ts'
+import type { AuthApi, AuthResult, Backend, OpensApi, SavesApi, SessionStatus, TotpFactor } from '../data/backend.ts'
 import type { FeedEntry, Item } from '../data/types.ts'
 
 interface MockOptions {
@@ -14,7 +14,16 @@ interface MockOptions {
   accountSaved?: string[]
   /** true なら保存の読み書きがすべて失敗する */
   savesFail?: boolean
+  /** パスワードでのログインの結果 */
+  passwordResult?: AuthResult
+  /** 登録済みの認証アプリ(あれば、1段目のあとは6桁を求める) */
+  factors?: TotpFactor[]
+  /** 最初の状態を2段目待ちにする(認証アプリがあり、aal1 のまま開き直した) */
+  secondStep?: boolean
 }
+
+/** 試験の認証アプリで通る6桁 */
+export const MOCK_TOTP = '246810'
 
 export function mockBackend({
   signedIn = false,
@@ -24,6 +33,9 @@ export function mockBackend({
   email = 'owner@example.com',
   accountSaved = [],
   savesFail = false,
+  passwordResult = { ok: true },
+  factors = [],
+  secondStep = false,
 }: MockOptions = {}) {
   // アカウントの保存(user_saves の代わり。本人の行だけ)
   const account = { saved: [...accountSaved], fail: savesFail, opened: [] as string[] }
@@ -55,11 +67,16 @@ export function mockBackend({
       }),
     ),
   }
-  let current = signedIn
-  let listener: ((signedIn: boolean, email: string | null) => void) | undefined
-  function set(value: boolean) {
+  // ログインの状態(SessionStatus)。認証アプリが verified なら、1段目のあとは2段目待ち
+  const totp = { factors: factors.map((factor) => ({ ...factor })), pending: null as string | null }
+  let current: SessionStatus = secondStep ? 'needs-second-step' : signedIn ? 'signed-in' : 'signed-out'
+  let listener: ((status: SessionStatus, email: string | null) => void) | undefined
+  function set(value: SessionStatus) {
     current = value
-    listener?.(value, value ? email : null)
+    listener?.(value, value === 'signed-out' ? null : email)
+  }
+  function firstStepDone() {
+    set(totp.factors.some((factor) => factor.verified) ? 'needs-second-step' : 'signed-in')
   }
   const opens = {
     record: vi.fn<OpensApi['record']>((id) =>
@@ -75,20 +92,49 @@ export function mockBackend({
   }
   const backend = {
     auth: {
-      watchSession: vi.fn((onChange: (signedIn: boolean, email: string | null) => void) => {
+      watchSession: vi.fn((onChange: (status: SessionStatus, email: string | null) => void) => {
         listener = onChange
-        onChange(current, current ? email : null)
+        onChange(current, current === 'signed-out' ? null : email)
         return () => {
           listener = undefined
         }
       }),
       sendCode: vi.fn<AuthApi['sendCode']>(() => Promise.resolve({ ok: true })),
       verifyCode: vi.fn<AuthApi['verifyCode']>(() => {
-        if (verifyResult.ok) set(true)
+        if (verifyResult.ok) firstStepDone()
         return Promise.resolve(verifyResult)
       }),
+      signInWithPassword: vi.fn<AuthApi['signInWithPassword']>(() => {
+        if (passwordResult.ok) firstStepDone()
+        return Promise.resolve(passwordResult)
+      }),
+      needsSecondStep: vi.fn<AuthApi['needsSecondStep']>(() => Promise.resolve(current === 'needs-second-step')),
+      verifyTotp: vi.fn<AuthApi['verifyTotp']>((code) => {
+        if (code !== MOCK_TOTP) return Promise.resolve({ ok: false, reason: 'invalid-code', code: 'mfa_verification_failed' })
+        set('signed-in')
+        return Promise.resolve({ ok: true })
+      }),
+      listTotp: vi.fn<AuthApi['listTotp']>(() => Promise.resolve(totp.factors.map((factor) => ({ ...factor })))),
+      enrollTotp: vi.fn<AuthApi['enrollTotp']>((name) => {
+        totp.factors = totp.factors.filter((factor) => factor.verified)
+        const id = `factor-${totp.factors.length + 1}`
+        totp.factors.push({ id, name, verified: false })
+        return Promise.resolve({ id, secret: 'JBSWY3DPEHPK3PXP', uri: `otpauth://totp/NODAL:${encodeURIComponent(email)}?secret=JBSWY3DPEHPK3PXP` })
+      }),
+      confirmTotp: vi.fn<AuthApi['confirmTotp']>((id, code) => {
+        const factor = totp.factors.find((other) => other.id === id)
+        if (factor === undefined || code !== MOCK_TOTP) return Promise.resolve({ ok: false, reason: 'invalid-code', code: 'mfa_verification_failed' })
+        factor.verified = true
+        set('signed-in')
+        return Promise.resolve({ ok: true })
+      }),
+      removeTotp: vi.fn<AuthApi['removeTotp']>((id) => {
+        totp.factors = totp.factors.filter((factor) => factor.id !== id)
+        return Promise.resolve({ ok: true })
+      }),
+      setPassword: vi.fn<AuthApi['setPassword']>(() => Promise.resolve({ ok: true })),
       signOut: vi.fn((): Promise<void> => {
-        set(false)
+        set('signed-out')
         return Promise.resolve()
       }),
     },
@@ -97,5 +143,5 @@ export function mockBackend({
     loadItems: vi.fn(loadItems),
     loadFeed: vi.fn(loadFeed),
   } satisfies Backend
-  return Object.assign(backend, { account })
+  return Object.assign(backend, { account, totp })
 }

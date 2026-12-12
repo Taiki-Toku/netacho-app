@@ -1,10 +1,11 @@
-// 設定(仕様 4 章の 8):アカウント(ログアウト)、保存(件数、残っていれば前の版の評価・メモの件数、削除)、このアプリについて(版と最後に読み込んだ時刻)
+// 設定(仕様 4 章の 8):アカウント(ログアウト)、ログインの方法(ログイン中だけ。パスワードと認証アプリ。詳細設計 9.3)、保存(件数、残っていれば前の版の評価・メモの件数、削除)、このアプリについて(版と最後に読み込んだ時刻)
 // Supabase モード(ログインあり)では保存はアカウントにあり、ログアウトで端末のデータが消える(詳細設計 7.4)
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { hrefFor, settingsOrigin } from '../app/router.ts'
 import { useAccount } from '../app/session.ts'
 import { BrandMark } from '../components/BrandMark.tsx'
 import { Icon } from '../components/Icon.tsx'
+import { LoginMethods } from '../components/LoginMethods.tsx'
 import { countUserData, useUserState, useUserStore } from '../data/userStore.ts'
 import { formatLoadedAt } from '../lib/format.ts'
 import pageStyles from '../components/page.module.css'
@@ -107,9 +108,14 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
             </>
           )}
         </Part>
+        {account !== null ? (
+          <Part id="settings-signin" eyebrow="SIGN-IN / 02" title="ログインの方法" badge="ACCOUNT">
+            <LoginMethods auth={account.auth} />
+          </Part>
+        ) : null}
         <Part
           id="settings-device"
-          eyebrow={signedIn ? 'SAVED / 02' : 'THIS DEVICE / 02'}
+          eyebrow={signedIn ? 'SAVED / 03' : 'THIS DEVICE / 02'}
           title={signedIn ? '保存' : 'この端末のデータ'}
           badge={signedIn ? 'ACCOUNT' : 'DEVICE ONLY'}
         >
@@ -138,7 +144,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
             {signedIn ? '保存はアカウントに残り、ほかの端末でも見られます。ログアウトすると、この端末に残した記録は消えます。' : 'このデータは、この端末にだけあります。'}
           </p>
         </Part>
-        <Part id="settings-about" eyebrow="ABOUT / 03" title="このアプリについて">
+        <Part id="settings-about" eyebrow={signedIn ? 'ABOUT / 04' : 'ABOUT / 03'} title="このアプリについて">
           <div className={styles.brand}>
             <BrandMark />
             <span className={styles.brandName}>NODAL</span>

@@ -1,7 +1,8 @@
 // Supabase のクライアントを作る所(アプリの中でここ1か所だけ)。画面は Backend の関数だけを使い、クライアントには触れない。
 // 使う鍵は publishable キー(ブラウザーに配ってよい鍵)だけ。読める行は Supabase 側の RLS が決める(items・feed_entries は許可ユーザーだけ)。
 import { createClient } from '@supabase/supabase-js'
-import { classifyAuthError, FEED_DAYS, FeedLoadError, IMPORT_CHUNK, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig } from './backend.ts'
+import { classifyAuthError, FEED_DAYS, FeedLoadError, IMPORT_CHUNK, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig, type TotpEnrollment } from './backend.ts'
+import { sessionStatus } from './sessionStatus.ts'
 import { FEED_COLUMNS, rowsToFeed } from './feedRow.ts'
 import { ITEM_COLUMNS, rowsToItems } from './itemRow.ts'
 
@@ -18,6 +19,17 @@ function savesError(code: unknown): Error {
   return new Error(safe === undefined ? '保存を読み書きできませんでした' : `保存を読み書きできませんでした(${safe})`)
 }
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/** 認証アプリの操作の失敗。サーバーの文言は持たず、検査を通った code だけを持つ */
+function totpError(code: unknown): Error {
+  const safe = safeErrorCode(code)
+  return new Error(safe === undefined ? '認証アプリの設定を読み書きできませんでした' : `認証アプリの設定を読み書きできませんでした(${safe})`)
+}
+
+/** 追加の応答を画面に渡す形にする。uri は otpauth://totp/ で始まるときだけ(リンクにするため。詳細設計 9.3) */
+export function enrollmentOf(id: string, secret: string, uri: string): TotpEnrollment {
+  return { id, secret, uri: uri.startsWith('otpauth://totp/') ? uri : null }
+}
 
 /** 環境変数が2つともあれば Supabase の Backend を作り、無ければ undefined(今までどおり local-data → fixtures)。作り方は試験で差し替える */
 export function backendFromEnv(
@@ -49,8 +61,10 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
     auth: {
       watchSession(onChange) {
         // 登録すると INITIAL_SESSION で今の状態が届く。中で await しない(supabase-js の注意書きのとおり)
+        // 認証アプリを登録済みで2段目がまだなら needs-second-step(画面は6桁の欄だけを出す。詳細設計 9.3)
         const { data } = client.auth.onAuthStateChange((_event, session) => {
-          onChange(session !== null, session?.user.email ?? null)
+          const status = sessionStatus(session)
+          onChange(status, status === 'signed-out' ? null : (session?.user.email ?? null))
         })
         return () => {
           data.subscription.unsubscribe()
@@ -58,6 +72,58 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
       },
       sendCode: (email) => call(() => client.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })),
       verifyCode: (email, token) => call(() => client.auth.verifyOtp({ email, token, type: 'email' })),
+      signInWithPassword: (email, password) => call(() => client.auth.signInWithPassword({ email, password })),
+      async needsSecondStep() {
+        try {
+          // 分からないとき(失敗・例外)は、安全な側(2段目待ち)に倒す。登録が無ければ6桁は通らず、「最初からやり直す」で戻れる
+          const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel()
+          if (error !== null) return true
+          return data.currentLevel !== data.nextLevel
+        } catch {
+          return true
+        }
+      },
+      async verifyTotp(code) {
+        // 登録済みの認証アプリ(verified の TOTP)を順に試す。要素ごとに秘密が違うので、合う1つで通る
+        let factors: { id: string }[]
+        try {
+          const { data, error } = await client.auth.mfa.listFactors()
+          if (error !== null) return classifyAuthError(error)
+          factors = data.totp
+        } catch (error: unknown) {
+          return classifyAuthError(error)
+        }
+        let last: AuthResult = { ok: false, reason: 'invalid-code' }
+        for (const factor of factors) {
+          last = await call(() => client.auth.mfa.challengeAndVerify({ factorId: factor.id, code }))
+          if (last.ok || last.reason !== 'invalid-code') return last
+        }
+        return last
+      },
+      async listTotp() {
+        const { data, error } = await client.auth.mfa.listFactors()
+        if (error !== null) throw totpError(error.code)
+        return data.all
+          .filter((factor) => factor.factor_type === 'totp')
+          .map((factor) => ({ id: factor.id, name: factor.friendly_name ?? '', verified: factor.status === 'verified' }))
+      },
+      async enrollTotp(name) {
+        // 前に途中で止めた要素(unverified)を外してから足す(名前の重なりで断られないように)
+        const listed = await client.auth.mfa.listFactors()
+        if (listed.error !== null) throw totpError(listed.error.code)
+        for (const factor of listed.data.all) {
+          if (factor.factor_type === 'totp' && factor.status === 'unverified') {
+            const removed = await client.auth.mfa.unenroll({ factorId: factor.id })
+            if (removed.error !== null) throw totpError(removed.error.code)
+          }
+        }
+        const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: name })
+        if (error !== null) throw totpError(error.code)
+        return enrollmentOf(data.id, data.totp.secret, data.totp.uri)
+      },
+      confirmTotp: (id, code) => call(() => client.auth.mfa.challengeAndVerify({ factorId: id, code })),
+      removeTotp: (id) => call(() => client.auth.mfa.unenroll({ factorId: id })),
+      setPassword: (password) => call(() => client.auth.updateUser({ password })),
       async signOut() {
         // 既定(global)はサーバーの側でもセッションを無効にする。ただし通信に失敗すると、例外を投げずに error を返し、
         // 端末のセッションを消さない。そのときは端末だけのログアウト(local)で、端末のセッションを確実に消す

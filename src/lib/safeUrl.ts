@@ -23,6 +23,22 @@ export function httpsHref(value: string): string | null {
 }
 
 /**
+ * 認証アプリに渡す otpauth://totp/ の URI なら、整えた href を返す(詳細設計 9.3)。
+ * https: だけをリンクにする決まりの例外。外から来たデータではなく、Supabase の Auth の応答(自分の秘密の登録)にだけ使う
+ */
+export function otpauthHref(value: string): string | null {
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'otpauth:' || url.hostname !== 'totp') return null
+  if (url.username !== '' || url.password !== '') return null
+  return url.href
+}
+
+/**
  * 画像のホスト名が IP アドレスか localhost なら true(K-056)。
  * og:image に IP アドレスが入ることはまず無く、プライベートの範囲の表を持つより漏れが少ないので、IP アドレスはすべて止める。
  * DNS 名の先がプライベートの宛先の場合は、ブラウザでは判定できない(詳細設計 5.1.2)。
