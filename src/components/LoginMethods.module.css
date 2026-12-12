@@ -116,6 +116,13 @@
   gap: var(--sp-2);
 }
 
+/* スマホでは同じ画面の QR を読めないので、開く・コピーの後ろに回す(PC では先頭) */
+@media (--bp-mobile) {
+  .qrFigure {
+    order: 1;
+  }
+}
+
 .qr {
   width: var(--qr-size);
   height: var(--qr-size);

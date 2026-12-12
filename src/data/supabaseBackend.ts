@@ -2,7 +2,7 @@
 // 使う鍵は publishable キー(ブラウザーに配ってよい鍵)だけ。読める行は Supabase 側の RLS が決める(items・feed_entries は許可ユーザーだけ)。
 import { createClient } from '@supabase/supabase-js'
 import { classifyAuthError, FEED_DAYS, FeedLoadError, IMPORT_CHUNK, safeErrorCode, supabaseConfigFrom, type AuthResult, type Backend, type SupabaseConfig, type TotpEnrollment } from './backend.ts'
-import { sessionStatus } from './sessionStatus.ts'
+import { aalOf, sessionStatus, statusFromServer } from './sessionStatus.ts'
 import { qrPathOf } from '../lib/qrSvg.ts'
 import { FEED_COLUMNS, rowsToFeed } from './feedRow.ts'
 import { ITEM_COLUMNS, rowsToItems } from './itemRow.ts'
@@ -61,13 +61,26 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
   return {
     auth: {
       watchSession(onChange) {
-        // 登録すると INITIAL_SESSION で今の状態が届く。中で await しない(supabase-js の注意書きのとおり)
-        // 認証アプリを登録済みで2段目がまだなら needs-second-step(画面は6桁の欄だけを出す。詳細設計 9.3)
+        // 登録すると INITIAL_SESSION で今の状態が届く。中で await しない(supabase-js の注意書きのとおり)。
+        // ログインの直後の応答には user.factors が入らないことがあり、そのまま判定すると、2段目の前に「ログイン済み」と
+        // 出してしまう(ニュースの無い画面が一度出る)。そこで aal2 でないセッションは、Auth から利用者を読み直してから知らせる。
+        // 読み直しの間は何も知らせない(画面はログインの画面のまま)。古い読み直しの結果は捨てる。読み直せなければ2段目待ち
+        let latest = 0
         const { data } = client.auth.onAuthStateChange((_event, session) => {
-          const status = sessionStatus(session)
-          onChange(status, status === 'signed-out' ? null : (session?.user.email ?? null))
+          const seq = ++latest
+          const quick = sessionStatus(session)
+          if (session === null || quick !== 'signed-in' || aalOf(session.access_token) === 'aal2') {
+            onChange(quick, quick === 'signed-out' ? null : (session?.user.email ?? null))
+            return
+          }
+          setTimeout(() => {
+            void statusFromServer(session, () => client.auth.getUser(session.access_token)).then((status) => {
+              if (seq === latest) onChange(status, session.user.email ?? null)
+            })
+          }, 0)
         })
         return () => {
+          latest = -1
           data.subscription.unsubscribe()
         }
       },
@@ -77,7 +90,10 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
       async needsSecondStep() {
         try {
           // 分からないとき(失敗・例外)は、安全な側(2段目待ち)に倒す。登録が無ければ6桁は通らず、「最初からやり直す」で戻れる
-          const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel()
+          // 利用者を Auth から読み直して決める(セッションの中の user.factors はログインの直後に空のことがある)
+          const { data: current } = await client.auth.getSession()
+          if (current.session === null) return true
+          const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel(current.session.access_token)
           if (error !== null) return true
           return data.currentLevel !== data.nextLevel
         } catch {
