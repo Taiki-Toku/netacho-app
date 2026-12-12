@@ -292,9 +292,9 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   }, [backend])
 
   const onSignedIn = useCallback(() => {
-    // ログインしたらホームから始める(前にログアウトした画面に戻らない)
+    // ログインしたらホームから始める(前にログアウトした画面に戻らない)。
+    // 画面をログイン済みにするのは watchSession の知らせ(signed-in)だけ。ここで決めると、2段目待ちを上書きしうる(詳細設計 9.3)
     navigate({ name: 'home' })
-    setSession('signedIn')
   }, [])
 
   // ログアウト:すぐに DataProvider ごと外して、読み込んだネタを手放す(終わるまでは読み込み中の表示。ボタンも消える)。

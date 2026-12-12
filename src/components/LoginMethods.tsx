@@ -83,8 +83,9 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
       setEnrollment(await auth.enrollTotp(trimmed))
       setCode('')
       setNotice('認証アプリに登録し、出てきた6桁を入れて確定してください。')
-    } catch (error: unknown) {
-      setNotice(error instanceof Error ? error.message : '認証アプリを追加できませんでした。')
+    } catch {
+      // 例外の文言(supabase-js の内部の文など)は出さない
+      setNotice('認証アプリを追加できませんでした。しばらく待ってから、もう一度試してください。')
     }
     setBusy(false)
   }

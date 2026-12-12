@@ -11,14 +11,15 @@ import styles from './LoginScreen.module.css'
 export const RESEND_WAIT_SECONDS = 60
 const CODE_LENGTH = 6
 
-function failureMessage(result: AuthResult & { ok: false }): string {
+/** sending:メールのコードを送る・確かめる段のとき true(回数の上限の文言を分ける) */
+function failureMessage(result: AuthResult & { ok: false }, sending = false): string {
   switch (result.reason) {
     case 'invalid-code':
       return 'コードが違うか、期限が切れています。'
     case 'invalid-credentials':
       return 'メールアドレスかパスワードが違います。'
     case 'rate-limit':
-      return 'コードを送る回数の上限に達しました。しばらく待ってから、もう一度試してください。'
+      return sending ? 'コードを送る回数の上限に達しました。しばらく待ってから、もう一度試してください。' : '回数の上限に達しました。しばらく待ってから、もう一度試してください。'
     case 'not-allowed':
       return 'このメールアドレスでは使えません。'
     case 'network':
@@ -97,7 +98,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
       setResendAt(time + RESEND_WAIT_SECONDS * 1000)
       setMessage('コードを送りました。メールに届いた6桁の数字を入れてください。')
     } else {
-      setMessage(failureMessage(result))
+      setMessage(failureMessage(result, true))
     }
   }
 
@@ -123,7 +124,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
       return
     }
     setBusy(false)
-    setMessage(failureMessage(result))
+    setMessage(failureMessage(result, true))
   }
 
   async function signInWithPassword() {

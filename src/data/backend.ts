@@ -48,7 +48,7 @@ export interface AuthApi {
   verifyCode(email: string, token: string): Promise<AuthResult>
   /** メールアドレスとパスワードでログインする(1段目) */
   signInWithPassword(email: string, password: string): Promise<AuthResult>
-  /** 1段目のあと、認証アプリの6桁がまだ要るか(登録済みの要素があり、今のセッションが aal1)。分からなければ false */
+  /** 1段目のあと、認証アプリの6桁がまだ要るか(登録済みの要素があり、今のセッションが aal1)。分からなければ true(安全な側) */
   needsSecondStep(): Promise<boolean>
   /** 認証アプリの6桁で2段目を済ませる(登録済みの要素を順に試す) */
   verifyTotp(code: string): Promise<AuthResult>

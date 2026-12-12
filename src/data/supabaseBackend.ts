@@ -75,10 +75,12 @@ export function createSupabaseBackend(config: SupabaseConfig, now: () => Date = 
       signInWithPassword: (email, password) => call(() => client.auth.signInWithPassword({ email, password })),
       async needsSecondStep() {
         try {
+          // 分からないとき(失敗・例外)は、安全な側(2段目待ち)に倒す。登録が無ければ6桁は通らず、「最初からやり直す」で戻れる
           const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel()
-          return error === null && data.currentLevel === 'aal1' && data.nextLevel === 'aal2'
+          if (error !== null) return true
+          return data.currentLevel !== data.nextLevel
         } catch {
-          return false
+          return true
         }
       },
       async verifyTotp(code) {

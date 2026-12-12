@@ -529,4 +529,15 @@ describe('Supabase モード:メールを使わないログイン(詳細設計 9
     expect(await screen.findByLabelText('パスワード')).toBeInTheDocument()
     expect(backend.auth.signOut).toHaveBeenCalled()
   })
+
+  it('TST-AUTH2-05 段が分からないとき(needsSecondStep が true)は6桁の欄に倒し、データは読まない', async () => {
+    const backend = mockBackend({ loadItems: () => Promise.resolve(fullSample.items) })
+    // 1段目は通ったが、見張りの知らせが来ず、段の問い合わせは「2段目が要る」(失敗時の安全側)
+    backend.auth.signInWithPassword.mockResolvedValueOnce({ ok: true })
+    backend.auth.needsSecondStep.mockResolvedValueOnce(true)
+    renderSupabase(backend)
+    await signInWithPassword()
+    expect(await screen.findByLabelText('認証アプリの6桁')).toBeInTheDocument()
+    expect(backend.loadItems).not.toHaveBeenCalled()
+  })
 })
