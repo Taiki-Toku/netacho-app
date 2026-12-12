@@ -22,6 +22,7 @@ import { createOpenRecorder, OpenRecorderProvider } from './data/openRecorder.ts
 import { createRemoteUserStore } from './data/remoteUserStore.ts'
 import { createDefaultUserStore, UserStoreProvider, useUserState, type LocalUserStore } from './data/userStore.ts'
 import { formatDateHeader, tokyoToday } from './lib/format.ts'
+import { CUSTOM_MEDIA } from './lib/customMedia.ts'
 import { useMediaQuery } from './lib/useMediaQuery.ts'
 import { useScrollMemory } from './lib/useScrollMemory.ts'
 import { useSwipe } from './lib/useSwipe.ts'
@@ -164,7 +165,7 @@ function Shell() {
 
   // スマホでは、トップ・ジャンルの一覧を左右にスワイプして隣のタブへ移る(K-082)。
   // 移り方はタブを押したときと同じ(URL が変わり、「戻る」で戻れる)。端のタブの外へは移らない
-  const mobile = useMediaQuery('(max-width: 767px)')
+  const mobile = useMediaQuery(CUSTOM_MEDIA['--bp-mobile'])
   const neighbors = neighborTabs(route, genres)
   const tabSwipe = mobile && state.status === 'ready' && (neighbors.prev !== null || neighbors.next !== null)
   const tabSwipeRef = useRef<HTMLElement>(null)

@@ -3,11 +3,12 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import packageJson from './package.json'
 import { shortCommit } from './src/lib/buildInfo.ts'
+import { customMediaPlugin } from './src/lib/customMedia.ts'
 import { securityHeaders } from './src/lib/securityHeaders.ts'
 
 // Vite(ビルド・開発サーバー)と Vitest(試験)の設定を1つにまとめている。
 // vitest/config の defineConfig は Vite の設定に test の項目を足したもの。
-// このファイルと、ここから読み込むファイル(src/lib/buildInfo.ts・src/lib/securityHeaders.ts)は、ci.yml の workflow-guard の対象。
+// このファイルと、ここから読み込むファイル(src/lib/buildInfo.ts・src/lib/securityHeaders.ts・src/lib/customMedia.ts)は、ci.yml の workflow-guard の対象。
 // ここで読み込むファイルを増やしたら、workflow-guard の対象にも足す
 export default defineConfig(({ mode }) => {
   // 版の表示に使うコミット。Cloudflare Pages のビルドでは CF_PAGES_COMMIT_SHA が入る(手元では無いので local)。
@@ -32,6 +33,10 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
+    css: {
+      // CSS の @media (--bp-mobile) などの名前を、src/lib/customMedia.ts の値に置き換える(K-059。ブレークポイントを1か所に)
+      postcss: { plugins: [customMediaPlugin] },
+    },
     build: {
       // 小さな画像・フォントを data: の URL にして埋め込むのを止める(埋め込むと CSP に data: を足すことになる)
       assetsInlineLimit: 0,

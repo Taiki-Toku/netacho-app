@@ -2,7 +2,7 @@
   width: var(--brand-mark-w);
   height: var(--brand-mark-h);
   flex: none;
-  stroke-width: 8;
+  stroke-width: var(--brand-mark-stroke);
   stroke-linejoin: round;
 }
 

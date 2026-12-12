@@ -76,7 +76,7 @@ describe('公式のお知らせの訳(詳細設計 5.3)', () => {
     window.location.hash = ''
   })
 
-  it('TST-TRUI-03 トップの右の欄のお知らせにも、原文と時刻の間に訳を出す', async () => {
+  it('TST-TRUI-03・TST-DEBT-03 トップの右の欄のお知らせは、製品名・原文・訳・時刻の順に縦に並ぶ', async () => {
     renderApp('', translated)
     await waitForHeading('今日のニュース')
     const rail = screen.getByRole('complementary', { name: '補助の情報' })
@@ -84,11 +84,23 @@ describe('公式のお知らせの訳(詳細設計 5.3)', () => {
     expect(line).toHaveAttribute('lang', 'ja')
     expect(line).toHaveTextContent('機械翻訳架空の訳の見出し')
     const item = line.closest('li')!
-    expect(item.querySelector('strong [lang="en"]')).toHaveTextContent(/仮想マシンの起動に失敗する/)
-    expect(line.previousElementSibling?.tagName).toBe('STRONG')
+    // 1行目は製品名だけ、2行目は原文だけ(製品名と原文を「:」でつながない。K-060)
+    const [product, original] = [...item.children]
+    expect(product?.tagName).toBe('SPAN')
+    expect(product?.textContent).not.toMatch(/仮想マシンの起動に失敗する/)
+    expect(original?.tagName).toBe('STRONG')
+    expect(original).toHaveAttribute('lang', 'en')
+    expect(original).toHaveTextContent(/仮想マシンの起動に失敗する/)
+    expect(line.previousElementSibling).toBe(original)
     expect(line.nextElementSibling).toHaveTextContent('1/3 14:20')
-    // 訳の無いお知らせは今のまま
+    // 訳の無いお知らせは、製品名・原文・時刻だけ。原文に lang は付けない
     expect(within(rail).getAllByText('機械翻訳')).toHaveLength(1)
+    const others = [...item.parentElement!.children].filter((li) => li !== item)
+    expect(others.length).toBeGreaterThan(0)
+    for (const li of others) {
+      expect(li.children).toHaveLength(3)
+      expect(li.querySelector('[lang]')).toBeNull()
+    }
   })
 
   it('TST-TRUI-05 訳の中の <script> などは要素にならず、文字のまま出る', async () => {

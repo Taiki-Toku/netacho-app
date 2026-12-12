@@ -25,7 +25,7 @@
   background: var(--accent);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .bar {
     top: calc(var(--topbar-h-mobile) - var(--line-strong));
   }

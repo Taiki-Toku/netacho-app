@@ -87,7 +87,7 @@
   margin-left: var(--sp-2);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .sidebar {
     display: none;
   }

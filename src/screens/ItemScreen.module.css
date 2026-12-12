@@ -143,7 +143,7 @@
   margin: var(--sp-2h) 0 0;
   color: var(--ink-soft);
   font-size: var(--fs-15);
-  line-height: 1.95;
+  line-height: var(--lh-box);
   /* 要約は改行を含むことがある。改行は保ち、連続する空白は詰める */
   white-space: pre-line;
 }
@@ -269,7 +269,7 @@
 }
 
 .pagerPosition {
-  min-width: 3em;
+  min-width: var(--pager-position-min-w);
   text-align: center;
   font-size: var(--fs-13);
   color: var(--muted);

@@ -5,7 +5,7 @@
   /* 見出しのリンクの ::after を、この枠の大きさに広げるための基準 */
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1.05fr;
+  grid-template-columns: var(--feature-columns);
   min-height: var(--feature-min-h);
   border: var(--line-thin) solid var(--line);
   border-radius: var(--radius-xl);
@@ -245,7 +245,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .feature,
   .featureTextOnly {
     display: flex;

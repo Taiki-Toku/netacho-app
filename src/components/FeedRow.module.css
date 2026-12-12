@@ -43,7 +43,7 @@
 
 .link {
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: var(--underline-offset);
   text-decoration-thickness: var(--line-thin);
   text-decoration-color: var(--line);
 }

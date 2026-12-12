@@ -78,9 +78,10 @@
   margin-top: var(--sp-0h);
 }
 
+/* 原文の題。訳(--font-size-translation・--ink-soft)より一段はっきり見せる(design_spec 1-2、課題 K-060) */
 .summary {
-  font-size: var(--fs-13);
-  color: var(--ink-soft);
+  font-size: var(--fs-14);
+  color: var(--ink);
   margin-top: var(--sp-1h);
 }
 

@@ -22,7 +22,7 @@
   transform: translate(-50%, 0);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .toast,
   .toastShown {
     bottom: calc(var(--sp-20) + var(--sp-1) + env(safe-area-inset-bottom, 0px));

@@ -165,7 +165,7 @@ jobs:
         run: |
           set -euo pipefail
           changed="$(git diff --no-renames --name-only "${BASE_SHA}...${HEAD_SHA}")"
-          hits="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|\.claude/|scripts/|functions/|CLAUDE\.md$|vite\.config\.ts$|src/lib/(buildInfo|securityHeaders)\.ts$|package\.json$|package-lock\.json$|\.npmrc$|\.gitleaks\.toml$|\.gitleaksignore$|wrangler\.(toml|json|jsonc)$|eslint\.config\.[cm]?[jt]s$|public/(_headers|_redirects|_routes\.json)$|sync/requirements[^/]*$|sync/nodal_sync/|supabase/migrations/)' || true)"
+          hits="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|\.claude/|scripts/|functions/|CLAUDE\.md$|vite\.config\.ts$|src/lib/(buildInfo|securityHeaders|customMedia)\.ts$|package\.json$|package-lock\.json$|\.npmrc$|\.gitleaks\.toml$|\.gitleaksignore$|wrangler\.(toml|json|jsonc)$|eslint\.config\.[cm]?[jt]s$|public/(_headers|_redirects|_routes\.json)$|sync/requirements[^/]*$|sync/nodal_sync/|supabase/migrations/)' || true)"
           if [ -n "${hits}" ]; then
             echo "::error::守る対象のファイルが変わっています。オーナーが差分を目で確かめてからマージしてください"
             printf '%s\n' "${hits}"

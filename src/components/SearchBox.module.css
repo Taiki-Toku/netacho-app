@@ -151,7 +151,7 @@
 
 .optionNote {
   flex: none;
-  max-width: 40%;
+  max-width: var(--option-note-max-w);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -168,7 +168,7 @@
   color: var(--muted);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .toggle {
     display: grid;
   }
@@ -207,7 +207,7 @@
 }
 
 /* キーボードの案内は PC だけ(仕様 4 章 7):幅の狭い画面と、指で触る端末では出さない */
-@media (max-width: 767px), (pointer: coarse) {
+@media (--bp-mobile), (pointer: coarse) {
   .hint {
     display: none;
   }

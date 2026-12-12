@@ -19,12 +19,12 @@
 }
 
 .heading {
-  width: 46%;
+  width: var(--skeleton-w-heading);
   height: var(--sp-8);
 }
 
 .subtitle {
-  width: 30%;
+  width: var(--skeleton-w-subtitle);
   height: var(--sp-3h);
   margin-top: var(--sp-3);
 }
@@ -54,12 +54,12 @@
 }
 
 .title {
-  width: 92%;
+  width: var(--skeleton-w-title);
   height: var(--sp-4);
 }
 
 .titleShort {
-  width: 64%;
+  width: var(--skeleton-w-title-short);
   height: var(--sp-4);
 }
 
@@ -68,7 +68,7 @@
   border-radius: var(--radius-sm);
 }
 
-@media (max-width: 767px) {
+@media (--bp-mobile) {
   .row {
     grid-template-columns: minmax(0, 1fr) var(--thumb-w-mobile);
   }

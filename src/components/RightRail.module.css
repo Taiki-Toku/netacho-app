@@ -107,19 +107,31 @@
   margin-top: var(--sp-0h);
 }
 
-/* 訳がある行の原文(lang="en" を付けるための span)。上の .miniItem span の決まりを打ち消し、見出しの文字のままにする */
-.miniItem .original {
-  display: inline;
-  font-size: inherit;
-  color: inherit;
+/* 公式のお知らせの製品名(1行目)。時刻と同じ補助の文字で、原文より控えめに */
+.miniItem .product {
   margin: 0;
+  /* 文字の長さで右の列を押し広げない(省略記号で切る。機械翻訳の行と同じ) */
+  contain: inline-size;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 公式のお知らせの原文(2行目)。1行で、はみ出す分は省略記号(K-060) */
+.miniItem .original {
+  margin-top: var(--sp-0h);
+  /* 文字の長さで右の列を押し広げない(省略記号で切る。機械翻訳の行と同じ) */
+  contain: inline-size;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .miniLink {
   display: block;
 }
 
-@media (max-width: 1100px) {
+@media (--bp-no-rail) {
   .rail {
     display: none;
   }

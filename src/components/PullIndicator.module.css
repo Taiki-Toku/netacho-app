@@ -53,7 +53,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) and (max-width: 767px) {
+@media (prefers-reduced-motion: reduce) and (--bp-mobile) {
   .indicator {
     top: var(--topbar-h-mobile);
   }
