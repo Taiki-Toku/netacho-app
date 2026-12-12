@@ -40,23 +40,23 @@ export function AccountMenu({ account, route }: AccountMenuProps) {
       // フォーカスがメニューの中にあるときだけボタンへ戻す(さがすの欄などの Esc を横取りしない)
       if (rootRef.current?.contains(document.activeElement) === true) buttonRef.current?.focus()
     }
+    // Tab でメニューの外へ出たら閉じる
+    function onFocusOut(event: FocusEvent) {
+      if (event.relatedTarget instanceof Node && rootRef.current?.contains(event.relatedTarget) !== true) setOpen(false)
+    }
+    const root = rootRef.current
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)
+    root?.addEventListener('focusout', onFocusOut)
     return () => {
       document.removeEventListener('pointerdown', onPointer)
       document.removeEventListener('keydown', onKey)
+      root?.removeEventListener('focusout', onFocusOut)
     }
   }, [open])
 
   return (
-    <div
-      className={styles.root}
-      ref={rootRef}
-      onBlur={(event) => {
-        // Tab でメニューの外へ出たら閉じる
-        if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-      }}
-    >
+    <div className={styles.root} ref={rootRef}>
       <button
         ref={buttonRef}
         type="button"

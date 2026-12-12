@@ -382,6 +382,11 @@ describe('Supabase モード:ログアウト', () => {
     expect(await waitForHeading('ログインとセキュリティ')).toBeInTheDocument()
     expect(button).toHaveAttribute('aria-expanded', 'false')
 
+    // Tab でメニューの外へ出ると閉じる
+    fireEvent.click(button)
+    fireEvent.focusOut(within(panel()).getByRole('link', { name: 'Settings' }), { relatedTarget: document.body })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+
     // 外を押すと閉じる。ログアウトはログイン画面へ
     fireEvent.click(button)
     fireEvent.pointerDown(document.body)
