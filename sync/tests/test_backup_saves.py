@@ -103,3 +103,39 @@ def test_backup_without_0008_skips_saves(saves_db: str, tmp_path: Path) -> None:
     assert res.saves is None
     assert (tmp_path / "saves.jsonl").read_bytes() == b"old\n"
     assert (tmp_path / "usage.jsonl").exists()
+
+
+SHAPE_0009 = """
+drop function public.backup_user_saves();
+create function public.backup_user_saves()
+returns table (owner_id uuid, item_id text, saved_at timestamptz)
+language sql stable security definer set search_path = ''
+as $$ select s.owner_id, s.item_id, s.saved_at from public.user_saves s
+      where exists (select 1 from public.app_users u where u.user_id = s.owner_id) $$;
+grant execute on function public.backup_user_saves() to netacho_feed;
+"""
+SHAPE_0008 = MIGRATION_0008.read_text().split("create function", 1)[1].split("insert into public.schema_migrations", 1)[0]
+
+
+def test_backup_with_0009_shape_writes_owner_id(saves_db: str, tmp_path: Path) -> None:
+    """0009 の形(owner_id, item_id, saved_at)なら owner_id も書く。列は owner_id・item_id・saved_at の順。"""
+    import psycopg
+    from nodal_sync import feedbackup
+    with psycopg.connect(saves_db) as admin:
+        admin.execute(SHAPE_0009)
+        admin.commit()
+        try:
+            c = _feed_conn(saves_db)
+            try:
+                res = feedbackup.backup(c, str(tmp_path))
+            finally:
+                c.close()
+        finally:
+            admin.execute("drop function public.backup_user_saves(); create function" + SHAPE_0008)
+            admin.commit()
+    assert res.saves == 3
+    text = (tmp_path / "saves.jsonl").read_text()
+    lines = [json.loads(x) for x in text.splitlines()]
+    assert all(list(x) == ["owner_id", "item_id", "saved_at"] for x in lines)
+    assert {x["owner_id"] for x in lines} == {USER_A, USER_B}
+    assert OUTSIDER not in text
