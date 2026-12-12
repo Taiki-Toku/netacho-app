@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aalOf, sessionStatus } from './sessionStatus.ts'
+import { aalOf, sessionStatus, statusFromServer } from './sessionStatus.ts'
 
 function token(payload: object): string {
   const body = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -31,5 +31,18 @@ describe('sessionStatus(詳細設計 9.3)', () => {
     expect(sessionStatus({ access_token: 'broken', user })).toBe('needs-second-step')
     expect(aalOf('a.!!!.c')).toBeNull()
     expect(aalOf(token({ aal: 2 }))).toBeNull()
+  })
+
+  it('TST-AUTH2-05 ログインの直後で user.factors が空でも、Auth から読み直した要素で2段目待ちにする', async () => {
+    const session = { access_token: token({ aal: 'aal1' }), user: {} }
+    const fromServer = { factors: [{ status: 'verified' }] }
+    await expect(statusFromServer(session, () => Promise.resolve({ data: { user: fromServer }, error: null }))).resolves.toBe('needs-second-step')
+    await expect(statusFromServer(session, () => Promise.resolve({ data: { user: {} }, error: null }))).resolves.toBe('signed-in')
+  })
+
+  it('読み直しに失敗したら、安全な側(2段目待ち)に倒す', async () => {
+    const session = { access_token: token({ aal: 'aal1' }), user: { factors: [{ status: 'verified' }] } }
+    await expect(statusFromServer(session, () => Promise.resolve({ data: { user: null }, error: new Error('x') }))).resolves.toBe('needs-second-step')
+    await expect(statusFromServer({ ...session, user: {} }, () => Promise.reject(new Error('offline')))).resolves.toBe('needs-second-step')
   })
 })

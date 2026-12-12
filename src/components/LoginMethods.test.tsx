@@ -20,7 +20,7 @@ describe('LoginMethods', () => {
     expect(await screen.findByText(/まだありません/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/追加する認証アプリの名前/), { target: { value: ' iPhone ' } })
     fireEvent.click(screen.getByRole('button', { name: '認証アプリを追加' }))
-    const link = await screen.findByRole('link', { name: /この端末で開く/ })
+    const link = await screen.findByRole('link', { name: 'この端末の認証アプリで開く' })
     expect(screen.getByRole('img', { name: '認証アプリで読み取る QR コード' }).querySelector('path')?.getAttribute('d')).toBe('M3 3h3v3h-3z')
     expect(link.getAttribute('href')).toMatch(/^otpauth:\/\/totp\//)
     expect(backend.auth.enrollTotp).toHaveBeenCalledWith('iPhone')

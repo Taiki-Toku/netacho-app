@@ -82,7 +82,7 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
     try {
       setEnrollment(await auth.enrollTotp(trimmed))
       setCode('')
-      setNotice('お使いの認証アプリで QR コードを読み取るか、秘密の文字列を貼り付けて登録し、出てきた6桁を入れて確定してください。')
+      setNotice('お使いの認証アプリに登録し(PC なら QR コードを読み取る、スマホなら認証アプリで開くか秘密の文字列を貼る)、出てきた6桁を入れて確定してください。')
     } catch {
       // 例外の文言(supabase-js の内部の文など)は出さない
       setNotice('認証アプリを追加できませんでした。しばらく待ってから、もう一度試してください。')
@@ -199,19 +199,24 @@ export function LoginMethods({ auth }: { auth: AuthApi }) {
                 <rect className={styles.qrLight} width={enrollment.qr.size} height={enrollment.qr.size} />
                 <path className={styles.qrDark} d={enrollment.qr.path} />
               </svg>
-              <figcaption className={styles.note}>別の端末の認証アプリで読み取る</figcaption>
+              <figcaption className={styles.note}>PC でこの画面を開いたときは、スマホの認証アプリでこの QR コードを読み取ります</figcaption>
             </figure>
           ) : null}
-          <p className={styles.label}>この端末の認証アプリで登録するときの秘密の文字列(「手で入力」「セットアップキー」などの欄に貼る)</p>
+          {href !== null ? (
+            <>
+              <a className={styles.button} href={href}>
+                この端末の認証アプリで開く
+              </a>
+              <p className={styles.note}>
+                どのアプリが開くかは端末の設定で決まります。使いたいアプリが開かないときは、下の秘密の文字列をコピーして貼ってください。
+              </p>
+            </>
+          ) : null}
+          <p className={styles.label}>手で登録するときの秘密の文字列(認証アプリの「手で入力」「セットアップキー」などの欄に貼る)</p>
           <code className={styles.secret}>{enrollment.secret}</code>
           <button type="button" className={styles.button} onClick={() => void copySecret(enrollment.secret)}>
             秘密の文字列をコピー
           </button>
-          {href !== null ? (
-            <a className={pageStyles.textLink} href={href}>
-              この端末で開く(どのアプリが開くかは端末が決めます)
-            </a>
-          ) : null}
           <label className={styles.label} htmlFor="settings-totp-code">
             認証アプリに出た6桁
           </label>

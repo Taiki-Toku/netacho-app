@@ -30,3 +30,20 @@ export function sessionStatus(session: SessionLike | null): SessionStatus {
   if (hasVerified && aalOf(session.access_token) !== 'aal2') return 'needs-second-step'
   return 'signed-in'
 }
+
+/**
+ * aal2 でないセッションを、Auth から読み直した利用者の要素で決め直す(ログインの直後は user.factors が空のことがあるため)。
+ * 読み直しに失敗したら、安全な側(2段目待ち)に倒す。aal2 のセッションはここを通らないので、2段目を済ませた端末は締め出さない
+ */
+export async function statusFromServer(
+  session: SessionLike,
+  getUser: () => Promise<{ data: { user: SessionLike['user'] | null }; error: unknown }>,
+): Promise<SessionStatus> {
+  try {
+    const { data, error } = await getUser()
+    if (error !== null || data.user === null) return 'needs-second-step'
+    return sessionStatus({ access_token: session.access_token, user: data.user })
+  } catch {
+    return 'needs-second-step'
+  }
+}
