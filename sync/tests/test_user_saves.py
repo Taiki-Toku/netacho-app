@@ -16,6 +16,7 @@ ITEMS = ("2026-12-01-01", "2026-12-01-02", "2026-12-01-03")
 def saves_db(db_urls: tuple[str, str], admin_sql: Any) -> str:
     """利用者3人(A・B は許可ユーザー)、記事3本、B の保存1件を用意する。admin の URL を返す。"""
     admin_sql("delete from public.user_saves")
+    admin_sql("delete from public.item_opens")
     admin_sql("delete from public.app_users")
     admin_sql("delete from auth.users")
     admin_sql("insert into auth.users (id) values (%s), (%s), (%s)", (USER_A, USER_B, OUTSIDER))

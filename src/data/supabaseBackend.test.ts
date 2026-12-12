@@ -188,3 +188,30 @@ describe('アカウントの保存(user_saves。詳細設計 7.2・7.3)', () => 
     expect(queryCalls).toHaveLength(1)
   })
 })
+
+describe('開いた記事の記録(item_opens。詳細設計 7.5)', () => {
+  const config = { url: 'https://example.supabase.co', publishableKey: 'k' }
+
+  beforeEach(() => {
+    queryCalls = []
+    queryResult = { data: [], error: null }
+  })
+
+  it('TST-PREF-13 記録は item_id だけを送り、同じ日の2回目(23505)は失敗にしない。すべて削除は全行の条件で消す', async () => {
+    const opens = createSupabaseBackend(config).opens
+    await opens.record('a')
+    queryResult = { data: null, error: { code: '23505', message: 'duplicate' } }
+    await expect(opens.record('a')).resolves.toBeUndefined()
+    queryResult = { data: null, error: null }
+    await opens.removeAll()
+    expect(queryCalls).toEqual([
+      ['from', ['item_opens']],
+      ['insert', [{ item_id: 'a' }]],
+      ['from', ['item_opens']],
+      ['insert', [{ item_id: 'a' }]],
+      ['from', ['item_opens']],
+      ['delete', []],
+      ['neq', ['item_id', '']],
+    ])
+  })
+})

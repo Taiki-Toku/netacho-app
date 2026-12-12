@@ -14,6 +14,8 @@
 - feed-digest・feed-digest-backlog(依頼 12-7。詳細設計 3.15)の終了コード:0=成功(dry-run を含む。
   7日より古い null の行 E-DIGEST-OLD は要約に出すだけ)/2=止まった(引数・FEED_DB_URL・接続・読み出し・
   書き出し先・ファイルの形 E-DIGEST-FILE・書き込みの失敗)。2 のときは DB に何も書いていない
+- pref-summary(フェーズ2 段3。詳細設計 7.6)の終了コード:0=成功(同じ中身で書かなかったときを含む)/
+  2=止まった(引数・FEED_DB_URL・接続・関数の失敗・結果の形 E-PREF-ROW・書き込みの失敗 E-PREF-WRITE)。DB は変えない
 """
 
 from __future__ import annotations
@@ -98,6 +100,8 @@ MESSAGES = {
     "E-DIGEST-ROW": "DB の行の形が一覧に合いません(何も書いていない)",
     "E-DIGEST-WRITE": "feed_digest のファイルを書けませんでした",
     "E-DIGEST-FILE": "feed_digest のファイルの形か id が正しくありません(何も書いていない)",
+    "E-PREF-ROW": "好みの要約の形が正しくありません(何も書いていない)",
+    "E-PREF-WRITE": "prefs/summary.json を書けませんでした",
     "E-UNEXPECTED": "想定外の失敗",
 }
 FEED_FAIL_LIMIT = 3  # 続けて 3 回失敗したら終了コード 1(失敗メールが届く)
@@ -157,6 +161,9 @@ def build_parser() -> argparse.ArgumentParser:
     fd.add_argument("--commit-db", action="store_true")
     fd.add_argument("--date", dest="digest_date")
     sub.add_parser("notify-test")  # 重要な速報のメールの試し送り(詳細設計 3.16.6。DB は使わない)
+    ps = sub.add_parser("pref-summary")  # 好みの件数の要約(詳細設計 7.6)
+    ps.add_argument("--data-dir", required=True)
+    ps.add_argument("--ca")
     fdb = sub.add_parser("feed-digest-backlog")
     fdb.add_argument("--before", required=True)
     fdb.add_argument("--ca")
@@ -753,6 +760,43 @@ def _feed_digest_backlog(args: argparse.Namespace, env: Mapping[str, str], out: 
     return 0
 
 
+def _pref_summary(args: argparse.Namespace, env: Mapping[str, str], out: TextIO, connect: Any) -> int:
+    """関数 pref_summary の結果を prefs/summary.json に書く(詳細設計 7.6)。要約には件数の数だけを出す。"""
+    from . import db, prefsummary
+    lines = ["## nodal-sync pref-summary", ""]
+    try:
+        if not os.path.isdir(args.data_dir) or os.path.islink(args.data_dir):
+            raise Stop("E-ARGS-DATA-DIR")
+        conn = _open_digest_db(args, env, connect)
+        dropped = prefsummary.Dropped()
+        try:
+            summary = prefsummary.fetch(conn, dropped=dropped)
+        except db.DbError as err:
+            raise Stop(err.code) from None
+        except prefsummary.PrefError as err:
+            raise Stop(err.code) from None
+        finally:
+            conn.close()
+        try:
+            path = prefsummary.write_file(args.data_dir, summary)
+        except prefsummary.PrefError as err:
+            raise Stop(err.code) from None
+    except Stop as e:
+        _say(out, e.code)
+        lines.append(f"- 止まった:{e.code}(ファイルを書いていない)")
+        report.emit_summary("\n".join(lines) + "\n", env, out)
+        return 2
+    genres = sum(len(summary[g]["genres"]) for g in prefsummary.GROUPS)
+    tags = sum(len(summary[g]["tags"]) for g in prefsummary.GROUPS)
+    lines += [f"- 期間:{summary['until']} までの {summary['days']} 日",
+              f"- ジャンル {genres}/タグ {tags}(保存と開いたの合計の種類の数)",
+              f"- 形に合わずに捨てたタグ:{dropped.tags}",
+              f"- ファイル:{path or '同じ中身なので書いていない'}"]
+    report.emit_summary("\n".join(lines) + "\n", env, out)
+    report.log(out, "pref-summary を終えました(終了コード 0)")
+    return 0
+
+
 def main(argv: list[str] | None = None, *, today: dt.date | None = None,
          env: Mapping[str, str] | None = None, out: TextIO | None = None,
          fetcher: Fetcher | None = None, gh_get: Any = None, feed_fetcher: Any = None,
@@ -792,6 +836,8 @@ def main(argv: list[str] | None = None, *, today: dt.date | None = None,
         elif args.command == "feed-digest":
             n = now if now is not None else dt.datetime.now(dt.timezone.utc)
             code = _feed_digest(args, e, o, feed_connect, n)
+        elif args.command == "pref-summary":
+            code = _pref_summary(args, e, o, feed_connect)
         elif args.command == "feed-digest-backlog":
             n = now if now is not None else dt.datetime.now(dt.timezone.utc)
             code = _feed_digest_backlog(args, e, o, feed_connect, n)

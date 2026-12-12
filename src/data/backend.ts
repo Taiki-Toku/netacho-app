@@ -38,12 +38,21 @@ export interface SavesApi {
   importIds(ids: readonly string[]): Promise<number>
 }
 
+/** 開いた記事の記録(item_opens。詳細設計 7.5)。本人の行だけが RLS で見える */
+export interface OpensApi {
+  /** 開いたことを記録する(同じ日の2回目も失敗にしない)。失敗したら例外を投げる */
+  record(id: string): Promise<void>
+  /** 自分の記録をすべて消す */
+  removeAll(): Promise<void>
+}
+
 /** import_saves に1回で渡す件数の上限(0004 の関数の上限と同じ) */
 export const IMPORT_CHUNK = 500
 
 export interface Backend {
   auth: AuthApi
   saves: SavesApi
+  opens: OpensApi
   /** ネタの一覧(新しい順・最大 1000 件)。読めなければ例外を投げる */
   loadItems(): Promise<Item[]>
   /** 公式フィード(sort_at が 90 日前以後、新しい順・最大 1000 件)。読めなければ FeedLoadError を投げる */

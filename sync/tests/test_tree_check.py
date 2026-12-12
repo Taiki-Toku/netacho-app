@@ -184,6 +184,7 @@ def test_tst_sync_21_data_and_listed_files_pass(monkeypatch: pytest.MonkeyPatch,
     last = None if first_run else repo.head()
     repo.put_item(make_item("2026-11-19-01"))
     repo.put_file("feed_digest/2026-11-20.json", b"{}")
+    repo.put_file("prefs/summary.json", b"{}")
     repo.put_file("ネタ/2026-11-20-01.md", b"x")
     repo.put_file("ネタ/2026-11-20-02 架空の題.md", b"x")
     repo.put_file("放送/2026-11-20.md", b"x")
