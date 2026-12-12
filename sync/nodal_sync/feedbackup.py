@@ -329,7 +329,7 @@ def write_saves(out_dir: str, saves: list[tuple[Any, ...]], names: tuple[str, ..
             if os.path.isdir(path) and not os.path.islink(path):
                 raise BackupError("E-BACKUP-OUT")
             os.unlink(path)
-        rows = sorted(saves, key=lambda r: tuple(str(v) for v in r))
+        rows = sorted(saves, key=lambda r: tuple(str(_to_json_value(v)) for v in r))
         _write_new(path, b"".join(_line(names, r) for r in rows))
     except OSError:
         raise BackupError("E-BACKUP-WRITE") from None

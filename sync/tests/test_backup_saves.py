@@ -112,6 +112,7 @@ returns table (owner_id uuid, item_id text, saved_at timestamptz)
 language sql stable security definer set search_path = ''
 as $$ select s.owner_id, s.item_id, s.saved_at from public.user_saves s
       where exists (select 1 from public.app_users u where u.user_id = s.owner_id) $$;
+revoke all on function public.backup_user_saves() from public, anon, authenticated, netacho_sync;
 grant execute on function public.backup_user_saves() to netacho_feed;
 """
 SHAPE_0008 = MIGRATION_0008.read_text().split("create function", 1)[1].split("insert into public.schema_migrations", 1)[0]
@@ -130,7 +131,11 @@ def test_backup_with_0009_shape_writes_owner_id(saves_db: str, tmp_path: Path) -
                 res = feedbackup.backup(c, str(tmp_path))
             finally:
                 c.close()
+            # 0009 の形でも netacho_feed のほかは呼べない
+            for role, uid in (("anon", None), ("authenticated", USER_A), ("netacho_sync", None)):
+                assert issubclass(error_as(saves_db, role, uid, CALL), psycopg.errors.InsufficientPrivilege)
         finally:
+            admin.rollback()
             admin.execute("drop function public.backup_user_saves(); create function" + SHAPE_0008)
             admin.commit()
     assert res.saves == 3
