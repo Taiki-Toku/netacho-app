@@ -240,6 +240,9 @@ begin
     raise exception 'invite: アカウント名の形が違います' using errcode = '22023';
   end if;
   v_account := pg_catalog.split_part(new_email, '@', 1);
+  -- 人数の確かめから app_users への追加(後のトリガー)までを、登録どうしで1人ずつにする(トランザクションの終わりまで持つ)。
+  -- 別々のコードで同時に登録しても、10人の上限を越えない
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('nodal_invite_join'));
   if (select count(*) from public.app_users) >= 10 then
     raise exception 'invite: 利用者は10人までです' using errcode = '42501';
   end if;
