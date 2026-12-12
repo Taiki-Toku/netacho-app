@@ -247,8 +247,8 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   // ログイン中の人のメールアドレス(設定の画面に出す)
   const [email, setEmail] = useState<string | null>(null)
 
-  // 端末に残したデータを消す(ASVS V14.3.1。詳細設計 7.4)。ログアウトのボタンでも、セッションが切れた・ほかのタブで
-  // ログアウトした(signedIn から signedOut に変わった)ときでも同じに消す。
+  // 端末に残したデータを消す(ASVS V14.3.1。詳細設計 7.4)。ログアウトのボタンでも、セッションが無い・切れた・ほかのタブで
+  // ログアウトした(ログイン画面を出す)ときでも同じに消す(閉じている間に切れたときも、次に開いたときに消える)。
   // ただし、まだアカウントへ移せていない端末の保存は、消すと戻せないので保存だけを残し、次のログインで移す
   // (前の版の評価・メモと新着の時刻は消す)
   const wipeDevice = useCallback(() => {
@@ -257,12 +257,10 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
     else localStore.clearFeedback()
   }, [localStore, seenStore])
 
-  const wasSignedIn = useRef(false)
   useEffect(
     () =>
       backend.auth.watchSession((signedIn, sessionEmail) => {
-        if (wasSignedIn.current && !signedIn) wipeDevice()
-        wasSignedIn.current = signedIn
+        if (!signedIn) wipeDevice()
         setSession(signedIn ? 'signedIn' : 'signedOut')
         setEmail(signedIn ? sessionEmail : null)
       }),

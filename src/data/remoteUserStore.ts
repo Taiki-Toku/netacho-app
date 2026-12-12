@@ -106,7 +106,8 @@ export function createRemoteUserStore(saves: SavesApi, local: LocalUserStore, no
       pending.clear()
       cleared = true
       commit([])
-      saves.removeAll().catch(() => {
+      // 移し替えの途中なら、それが終わってから消す(後から移した保存がアカウントに残らないように)
+      void (started ?? Promise.resolve()).then(() => saves.removeAll()).catch(() => {
         notify(MESSAGES.clearFailed)
       })
     },
