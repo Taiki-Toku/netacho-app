@@ -345,25 +345,30 @@ describe('Supabase モード:ログアウト', () => {
     expect(backend.loadItems).toHaveBeenCalledTimes(2)
   })
 
-  it('設定の「アカウント」の見出しの行を押すと、Account に移る。Profile と Security の区分を行き来できる', async () => {
-    renderSupabase(mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) }), '#/settings')
-    await waitForHeading('設定')
+  it('ログイン中の設定(About)は「このアプリについて」だけ。Account の Profile と Security を行き来でき、移るたびに見出しへフォーカスが移る', async () => {
+    renderSupabase(mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) }), '')
+    await waitForHeading('今日のニュース')
+    // メニューの About から移ったときと同じく、アプリの中で画面が変わったら見出しへフォーカスを移す
+    window.location.hash = '#/settings'
+    expect(await waitForHeading('このアプリについて')).toHaveFocus()
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '保存と記録をすべて削除' })).not.toBeInTheDocument()
-    const link = screen.getByRole('link', { name: /ACCOUNT \/ 01.*アカウント/ })
-    expect(link).toHaveAttribute('href', '#/account')
+    expect(screen.queryByRole('heading', { name: 'アカウント' })).not.toBeInTheDocument()
+    // 設定・アカウントではジャンルの帯を出さない
+    expect(screen.queryByRole('navigation', { name: 'ジャンルのタブ' })).not.toBeInTheDocument()
     window.location.hash = '#/account'
-    expect(await waitForHeading('プロフィール')).toBeInTheDocument()
+    expect(await waitForHeading('プロフィール')).toHaveFocus()
+    expect(screen.getByText('保存と開いた記事の記録を削除します。アカウントは削除しません。')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'アカウントの区分' })
     expect(within(nav).getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'Security' })).toHaveAttribute('href', '#/account/security')
     window.location.hash = '#/account/security'
-    expect(await waitForHeading('ログインとセキュリティ')).toBeInTheDocument()
+    expect(await waitForHeading('ログインとセキュリティ')).toHaveFocus()
     expect(within(screen.getByRole('navigation', { name: 'アカウントの区分' })).getByRole('link', { name: 'Security' })).toHaveAttribute('aria-current', 'page')
     window.location.hash = ''
   })
 
-  it('右上のアカウントのメニュー:メールアドレスと Account・Settings・Saved・Weekly digest・Sign out。Esc で閉じる', async () => {
+  it('右上のアカウントのメニュー:メールアドレスと Account・About・Weekly digest・Sign out(Saved は下のナビと左の列にある)。Esc で閉じる', async () => {
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
     renderSupabase(backend, '')
     await waitForHeading('今日のニュース')
@@ -375,8 +380,8 @@ describe('Supabase モード:ログアウト', () => {
     const panel = () => document.getElementById(button.getAttribute('aria-controls') ?? '')!
     expect(within(panel()).getByText('owner@example.com')).toBeInTheDocument()
     expect(within(panel()).getByRole('link', { name: 'Account' })).toHaveAttribute('href', '#/account')
-    expect(within(panel()).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '#/settings')
-    expect(within(panel()).getByRole('link', { name: 'Saved' })).toHaveAttribute('href', '#/saved')
+    expect(within(panel()).getByRole('link', { name: 'About' })).toHaveAttribute('href', '#/settings')
+    expect(within(panel()).queryByRole('link', { name: 'Saved' })).not.toBeInTheDocument()
     expect(within(panel()).getByRole('link', { name: 'Weekly digest' })).toHaveAttribute('href', '#/weekly')
     within(panel()).getByRole('link', { name: 'Account' }).focus()
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -391,7 +396,7 @@ describe('Supabase モード:ログアウト', () => {
 
     // Tab でメニューの外へ出ると閉じる
     fireEvent.click(button)
-    fireEvent.focusOut(within(panel()).getByRole('link', { name: 'Settings' }), { relatedTarget: document.body })
+    fireEvent.focusOut(within(panel()).getByRole('link', { name: 'About' }), { relatedTarget: document.body })
     expect(button).toHaveAttribute('aria-expanded', 'false')
 
     // 外を押すと閉じる。ログアウトはログイン画面へ

@@ -73,7 +73,6 @@ export function AuthenticatorScreen({ auth, now = () => new Date() }: { auth: Au
         <Icon name="back" />
         ログインとセキュリティに戻る
       </a>
-      <p className={styles.kicker}>AUTHENTICATOR / SETUP</p>
       <h1 id="authenticator-title" className={pageStyles.heading} tabIndex={-1}>
         認証アプリを登録
       </h1>

@@ -48,7 +48,6 @@ export function SecurityScreen({ auth }: { auth: AuthApi }) {
 
   return (
     <section aria-labelledby="security-title">
-      <p className={styles.kicker}>ACCOUNT / SECURITY</p>
       <h1 id="security-title" className={pageStyles.heading} tabIndex={-1}>
         ログインとセキュリティ
       </h1>
@@ -56,7 +55,6 @@ export function SecurityScreen({ auth }: { auth: AuthApi }) {
 
       <div className={styles.sections}>
         <section className={styles.section} aria-labelledby="security-password">
-          <p className={styles.eyebrow}>PASSWORD / 01</p>
           <h2 id="security-password" className={styles.title}>
             パスワード
           </h2>
@@ -70,7 +68,6 @@ export function SecurityScreen({ auth }: { auth: AuthApi }) {
         <section className={styles.section} aria-labelledby="security-2fa">
           <div className={styles.sectionHead}>
             <div>
-              <p className={styles.eyebrow}>TWO-STEP VERIFICATION / 02</p>
               <h2 id="security-2fa" className={styles.title}>
                 二段階認証
               </h2>

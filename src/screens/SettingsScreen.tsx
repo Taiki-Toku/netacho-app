@@ -2,6 +2,7 @@
 // ログインしていない(見本のデータ)ときは、この端末のデータ(件数、残っていれば前の版の評価・メモの件数、削除)。どちらも、このアプリについて(版と最後に読み込んだ時刻)
 // Supabase モード(ログインあり)では保存はアカウントにあり、ログアウトで端末のデータが消える(詳細設計 7.4)
 import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useFocusOnShow } from '../lib/useFocusOnShow.ts'
 import { hrefFor, settingsOrigin } from '../app/router.ts'
 import { useAccount } from '../app/session.ts'
 import { BrandMark } from '../components/BrandMark.tsx'
@@ -79,6 +80,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
   const [notice, setNotice] = useState('')
 
   const signedIn = account !== null
+  const headingRef = useFocusOnShow<HTMLHeadingElement>('settings')
 
   function clearDeviceData() {
     if (!window.confirm(CONFIRM_TEXT)) return
@@ -105,20 +107,21 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
         <Icon name="back" />
         戻る
       </a>
-      <h1 id="settings-title" className={pageStyles.heading} tabIndex={-1}>
-        設定
+      <h1 id="settings-title" className={pageStyles.heading} tabIndex={-1} ref={headingRef}>
+        {signedIn ? 'このアプリについて' : '設定'}
       </h1>
+      {signedIn ? (
+        // ログイン中はアカウントの項目が Account にあるので、このアプリについてだけ(メニューの About。2026-12-12 Codex とのデザイン会議)
+        <div className={styles.card}>
+          <div className={styles.part}>
+            <About loadedAt={loadedAt} />
+          </div>
+        </div>
+      ) : (
       <div className={styles.card}>
-        {account === null ? (
-          <Part id="settings-account" eyebrow="ACCOUNT / 01" title="アカウント">
-            <p className={styles.text}>ログインしていません。見本のデータを表示しています。</p>
-          </Part>
-        ) : (
-          <Part id="settings-account" eyebrow="ACCOUNT / 01" title="アカウント" badge="ACCOUNT" href={hrefFor({ name: 'account', page: 'profile' })}>
-            <p className={styles.text}>メールアドレス、ログアウト、保存の削除、パスワードと二段階認証は Account で管理します。</p>
-          </Part>
-        )}
-        {signedIn ? null : (
+        <Part id="settings-account" eyebrow="ACCOUNT / 01" title="アカウント">
+          <p className={styles.text}>ログインしていません。見本のデータを表示しています。</p>
+        </Part>
         <Part
           id="settings-device"
           eyebrow="THIS DEVICE / 02"
@@ -150,8 +153,18 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
             このデータは、この端末にだけあります。
           </p>
         </Part>
-        )}
-        <Part id="settings-about" eyebrow={signedIn ? 'ABOUT / 02' : 'ABOUT / 03'} title="このアプリについて">
+        <Part id="settings-about" eyebrow="ABOUT / 03" title="このアプリについて">
+          <About loadedAt={loadedAt} />
+        </Part>
+      </div>
+      )}
+    </section>
+  )
+}
+
+function About({ loadedAt }: { loadedAt: Date }) {
+  return (
+    <>
           <div className={styles.brand}>
             <BrandMark />
             <span className={styles.brandName}>NODAL</span>
@@ -164,8 +177,6 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
               { label: '最後に読み込んだ時刻', value: formatLoadedAt(loadedAt) },
             ]}
           />
-        </Part>
-      </div>
-    </section>
+    </>
   )
 }
