@@ -21,7 +21,8 @@ function failureMessage(result: AuthResult & { ok: false }, sending = false): st
     case 'rate-limit':
       return sending ? 'コードを送る回数の上限に達しました。しばらく待ってから、もう一度試してください。' : '回数の上限に達しました。しばらく待ってから、もう一度試してください。'
     case 'not-allowed':
-      return 'このメールアドレスでは使えません。'
+      // ログイン画面の送信では使わない(送れたときと同じ表示にする)。届くのは予期しない段で返ったときだけ
+      return 'ログインできませんでした。'
     case 'network':
       return '通信に失敗しました。電波の状態を確かめて、もう一度試してください。'
     case 'session-expired':
@@ -95,13 +96,16 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
     setMessage('確認コードを送信しています…')
     const result = await auth.sendCode(email.trim())
     setBusy(false)
-    if (result.ok) {
+    // 登録されていないアドレス(not-allowed)も、送れたときと同じ表示にする。
+    // 表示が分かれると、外からアドレスを入れて登録の有無を確かめられるため(利用者の列挙。ASVS V6.3.8)。
+    // そのアドレスにはメールが届かず、どのコードを入れても「コードが違う」になる
+    if (result.ok || result.reason === 'not-allowed') {
       setStep('code')
       setCode('')
       const time = Date.now()
       setNow(time)
       setResendAt(time + RESEND_WAIT_SECONDS * 1000)
-      setMessage('確認コードを送信しました。メールに記載された6桁のコードを入力してください。')
+      setMessage('登録済みのメールアドレスなら、確認コードを送信しました。メールに記載された6桁のコードを入力してください。')
     } else {
       setMessage(failureMessage(result, true))
     }
@@ -170,7 +174,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
 
   function onSubmitEmail(event: FormEvent) {
     event.preventDefault()
-    if (!busy) void send()
+    if (!busy && wait === 0) void send()
   }
 
   function onSubmitCode(event: FormEvent) {
@@ -291,10 +295,12 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
                 setEmail(event.target.value)
               }}
             />
-            <button type="submit" className={styles.primary} disabled={busy}>
+            {/* アドレスを変えても送り直しの待ちは消さない(待ちが無いと、上限の表示の有無で登録済みかどうかが分かるため) */}
+            <button type="submit" className={styles.primary} disabled={busy || wait > 0}>
               確認コードを送信
             </button>
             <div className={styles.actions}>
+              {wait > 0 ? <span className={styles.wait}>あと{wait}秒</span> : null}
               <button type="button" className={pageStyles.textLink} disabled={busy} onClick={() => { goToStep('password') }}>
                 パスワードでログイン
               </button>
