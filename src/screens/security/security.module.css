@@ -261,6 +261,9 @@
   font-size: var(--fs-14);
   letter-spacing: var(--ls-wide);
   overflow-wrap: anywhere;
+  /* タップでキー全体を選べるようにする(コピーのボタンが使えない端末の代わり) */
+  -webkit-user-select: all;
+  user-select: all;
 }
 
 .copy {
