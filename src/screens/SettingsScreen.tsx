@@ -68,8 +68,8 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
 }
 
 interface SettingsScreenProps {
-  /** ニュースの読み込みに成功した時刻 */
-  loadedAt: Date
+  /** ニュースの読み込みに成功した時刻。読み込めなかったときは null */
+  loadedAt: Date | null
 }
 
 export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
@@ -110,7 +110,9 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
       ) : (
       <div className={styles.card}>
         <Part id="settings-account" eyebrow="ACCOUNT / 01" title="アカウント">
-          <p className={styles.text}>ログインしていません。見本のデータを表示しています。</p>
+          <p className={styles.text}>
+            {loadedAt === null ? 'ログインしていません。' : 'ログインしていません。見本のデータを表示しています。'}
+          </p>
         </Part>
         <Part
           id="settings-device"
@@ -152,7 +154,7 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
   )
 }
 
-function About({ loadedAt }: { loadedAt: Date }) {
+function About({ loadedAt }: { loadedAt: Date | null }) {
   return (
     <>
           <div className={styles.brand}>
@@ -164,7 +166,7 @@ function About({ loadedAt }: { loadedAt: Date }) {
           <Rows
             rows={[
               { label: '版', value: `${__APP_VERSION__}(${__APP_COMMIT__})` },
-              { label: '最後に読み込んだ時刻', value: formatLoadedAt(loadedAt) },
+              { label: '最後に読み込んだ時刻', value: loadedAt === null ? '読み込めませんでした' : formatLoadedAt(loadedAt) },
             ]}
           />
     </>

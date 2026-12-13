@@ -163,6 +163,17 @@ describe('App(骨組み)', () => {
     expect(calls).toBe(2)
   })
 
+  it('設定を直接開いたときは読み込みを待ち、失敗したら設定を表示する', async () => {
+    window.location.hash = '#/settings'
+    render(<App load={() => Promise.reject(new Error('Failed to fetch'))} />)
+    expect(screen.getByText('読み込み中')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '設定' })).not.toBeInTheDocument()
+
+    expect(await waitForHeading('設定')).toHaveFocus()
+    expect(screen.getByText('読み込めませんでした', { selector: 'dd' })).toBeInTheDocument()
+    expect(screen.queryByText(/見本のデータを表示しています/)).not.toBeInTheDocument()
+  })
+
   it('「先頭へ戻る」は 1 画面分スクロールしてから出る', async () => {
     renderApp('#/home', sample)
     await waitForHeading('今日のニュース')

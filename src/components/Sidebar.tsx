@@ -8,7 +8,7 @@ import styles from './Sidebar.module.css'
 interface SidebarProps {
   route: Route
   genres: readonly Genre[]
-  vulnCount: number
+  vulnCount: number | undefined
   savedCount: number
   /** 公式のお知らせ・脆弱性の新着の件数(詳細設計 5.12.3)。0 なら印を出さない */
   newFeedCount?: number
