@@ -274,25 +274,98 @@
   }
 }
 
+/* スマホ:最初の画面でニュース一覧の1件目まで見える密度にする(2026-12-13 デザイン会議 PR 91)。
+   写真のあるトップは、写真を右の小さな枠にし(一覧の行と同じ大きさ)、左にラベルと見出し、その下にリードと媒体名を全幅で置く。
+   文章の列(featureCopy)を display: contents にして、中身を枠の格子に直接並べる */
 @media (--bp-mobile) {
   .feature,
   .featureTextOnly {
-    display: flex;
-    flex-direction: column-reverse;
     min-height: 0;
+    padding: var(--sp-4);
+  }
+
+  .feature {
+    grid-template-columns: minmax(0, 1fr) var(--thumb-w-mobile);
+    grid-template-areas:
+      'kicker image'
+      'title image'
+      'desc desc'
+      'meta meta';
+    grid-template-rows: auto 1fr auto auto;
+    column-gap: var(--sp-3);
+  }
+
+  .feature .featureCopy {
+    display: contents;
+  }
+
+  .feature .featureCopy > :first-child {
+    grid-area: kicker;
+    justify-self: start;
+  }
+
+  .feature .featureTitle {
+    grid-area: title;
+  }
+
+  .feature .featureDesc {
+    grid-area: desc;
+  }
+
+  .feature .metaRow {
+    grid-area: meta;
   }
 
   .featureImage {
-    height: var(--feature-img-h-mobile);
-    min-height: var(--feature-img-h-mobile);
+    grid-area: image;
+    width: var(--thumb-w-mobile);
+    height: var(--thumb-h-mobile);
+    min-height: 0;
+    border-radius: var(--radius-md);
+    overflow: hidden;
   }
 
   .featureCopy {
-    padding: var(--sp-4h) var(--sp-4h) var(--sp-5);
+    padding: 0;
   }
 
   .featureTitle {
-    font-size: var(--fs-21);
+    font-size: var(--fs-20);
+    line-height: var(--lh-heading);
     margin: var(--sp-2) 0;
+  }
+
+  /* リードは写真ありで1行、文字のトップで2行まで(全文は詳細で読める)。見出しは切らない */
+  .featureDesc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--feature-lead-lines-mobile);
+    line-clamp: var(--feature-lead-lines-mobile);
+    overflow: hidden;
+    line-height: var(--lh-row);
+  }
+
+  .feature .featureDesc {
+    -webkit-line-clamp: var(--feature-lead-lines-mobile-photo);
+    line-clamp: var(--feature-lead-lines-mobile-photo);
+  }
+
+  .metaRow {
+    margin-top: var(--sp-1);
+  }
+
+  .featureMark {
+    width: var(--feature-mark-w-mobile);
+    height: var(--feature-mark-w-mobile);
+  }
+
+  /* 帯と一覧の見出しの間隔も詰める(ホームのスマホだけ。他の画面の見出しの余白は変えない) */
+  .band {
+    margin-top: var(--sp-3);
+    padding-block: var(--sp-2);
+  }
+
+  .listHead {
+    margin: var(--sp-3) 0 var(--sp-2);
   }
 }

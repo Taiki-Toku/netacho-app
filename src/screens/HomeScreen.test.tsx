@@ -207,7 +207,7 @@ describe('トップ(今朝のネタ)', () => {
     const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
     expect(band).toHaveAttribute('href', '#/vuln')
     expect(band).toHaveAccessibleName('脆弱性ウォッチ。直近90日の Critical 1件。最新:CVE-2026-90002 サンプルOS Server、CVSS 8.1')
-    expect(band).toHaveTextContent('Critical 1件(90日)')
+    expect(band).toHaveTextContent('90日で Critical 1件')
     expect(band).toHaveTextContent('CVE-2026-90002')
     expect(band).toHaveTextContent('サンプルOS Server')
     expect(band).toHaveTextContent('8.1')
@@ -217,7 +217,7 @@ describe('トップ(今朝のネタ)', () => {
     await renderHome({ ...fullSample, feed: fullSample.feed.filter((entry) => entry.id !== 'feed-007') })
     const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
     const title = band.querySelector('strong')
-    expect(title).toHaveTextContent('脆弱性ウォッチCritical 1件(90日)')
+    expect(title).toHaveTextContent('脆弱性ウォッチ90日で Critical 1件')
     // CVSS の数字は件数の行ではなく、「最新」で始まる行の中にある
     const score = band.querySelector<HTMLElement>('[data-sev]')
     expect(score).not.toBeNull()

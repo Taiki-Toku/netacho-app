@@ -83,11 +83,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.actions {
-  display: flex;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-  margin: var(--sp-4) 0;
+/* 保存ボタン:媒体・日付の行の右端(押せる範囲は SaveButton の 44px のまま) */
+.metaSave {
+  margin-left: auto;
 }
 
 .hero {
@@ -95,7 +93,7 @@
   height: var(--hero-h);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  margin: var(--sp-2) 0 var(--sp-6);
+  margin: 0 0 var(--sp-6);
   background: var(--surface-3);
 }
 
@@ -103,7 +101,7 @@
   font-size: var(--fs-16);
   line-height: var(--lh-text);
   color: var(--ink-soft);
-  margin: 0 0 var(--sp-4h);
+  margin: var(--sp-3) 0 var(--sp-4h);
 }
 
 .box,
@@ -274,4 +272,17 @@
   font-size: var(--fs-13);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* スマホ:要点までの距離を縮める(2026-12-13 デザイン会議 PR 91)。見出しの行間を詰め、要点の箱の内側を 16px に */
+@media (--bp-mobile) {
+  .title {
+    line-height: var(--lh-heading-ja);
+    margin: var(--sp-2) 0;
+  }
+
+  .box,
+  .boxBeforeNote {
+    padding: var(--sp-4);
+  }
 }

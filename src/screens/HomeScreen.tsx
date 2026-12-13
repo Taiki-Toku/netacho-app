@@ -61,7 +61,7 @@ export function HomeScreen({ data, intro, newVulnCount = 0 }: HomeScreenProps) {
 
         {top !== undefined ? (
           <div className={step(3)}>
-            <div className={pageStyles.sectionHead}>
+            <div className={`${pageStyles.sectionHead} ${styles.listHead}`}>
               <h2 className={pageStyles.sectionTitle}>ニュース一覧</h2>
               <span className={pageStyles.caption}>全{list.length}本</span>
             </div>
@@ -164,7 +164,7 @@ function VulnBand({ feed, newCount }: { feed: readonly FeedEntry[]; newCount: nu
           脆弱性ウォッチ
           {newCount > 0 ? <span className={styles.bandNew}>新着 {formatNewCount(newCount)}</span> : null}
           <span className={styles.bandCount}>
-            Critical {critical}件({FEED_DAYS}日)
+            {FEED_DAYS}日で Critical {critical}件
           </span>
         </strong>
         <small className={styles.bandText}>

@@ -1,0 +1,59 @@
+/* ホーム画面に追加の案内。番組の進行表のように、番号・手順・絵を1行ずつ並べる */
+.panel {
+  border-top: var(--line-thin) solid var(--line);
+  padding-top: var(--sp-5);
+  margin-top: var(--sp-6);
+}
+
+.kicker {
+  font-size: var(--fs-12);
+  letter-spacing: var(--ls-wide);
+  color: var(--muted);
+  margin-bottom: var(--sp-1);
+}
+
+.title {
+  font-size: var(--fs-20);
+  line-height: var(--lh-heading);
+  color: var(--ink);
+  margin-bottom: var(--sp-2);
+}
+
+.text {
+  font-size: var(--fs-14);
+  line-height: var(--lh-body);
+  color: var(--ink-soft);
+}
+
+.steps {
+  list-style: none;
+  margin-top: var(--sp-4);
+  padding: 0;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: var(--sp-8) 1fr var(--icon);
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  padding: var(--sp-2h) 0;
+  border-bottom: var(--line-thin) solid var(--line-row);
+}
+
+.number {
+  font-family: var(--font-brand);
+  font-size: var(--fs-14);
+  font-weight: var(--weight-semibold);
+  color: var(--accent);
+}
+
+.stepText {
+  font-size: var(--fs-14);
+  line-height: var(--lh-row);
+  color: var(--ink);
+}
+
+.icon {
+  color: var(--ink-soft);
+}

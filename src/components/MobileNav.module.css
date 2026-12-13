@@ -49,8 +49,22 @@
     outline-offset: calc(-1 * var(--line-strong));
   }
 
-  /* 選択中は色で示す。太さは変えない(左メニュー・ジャンルのタブと同じ。依頼 7-2) */
+  /* 選択中は色で示す。太さは変えない(左メニュー・ジャンルのタブと同じ。依頼 7-2)。
+     色だけに頼らないよう、項目の上端に短い線も付ける(2026-12-13 デザイン会議 PR 91) */
   .itemOn {
     color: var(--accent-strong);
+  }
+
+  /* 線の上端をナビの境界線のすぐ下に合わせる(ナビの上の内側余白のぶん上へ) */
+  .itemOn::before {
+    content: '';
+    position: absolute;
+    top: calc(-1 * var(--sp-1h));
+    left: 50%;
+    width: var(--mobile-nav-mark-w);
+    height: var(--line-strong);
+    transform: translateX(-50%);
+    border-radius: var(--radius-xs);
+    background: var(--accent);
   }
 }

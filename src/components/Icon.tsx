@@ -2,7 +2,7 @@
 import type { SVGProps } from 'react'
 import styles from './Icon.module.css'
 
-export type IconName = 'search' | 'back' | 'forward' | 'bookmark' | 'home' | 'feed' | 'shield' | 'close' | 'up' | 'gear' | 'calendar' | 'account' | 'help'
+export type IconName = 'search' | 'back' | 'forward' | 'bookmark' | 'home' | 'feed' | 'shield' | 'close' | 'up' | 'gear' | 'calendar' | 'account' | 'share' | 'plusSquare' | 'help'
 
 const PATHS: Record<IconName, string> = {
   // さがす:虫めがね
@@ -28,6 +28,10 @@ const PATHS: Record<IconName, string> = {
   account: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0',
   // バックナンバー:暦(枠と上の綴じ目、日付の区切りの線)
   calendar: 'M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm-1 5h16M8 3v4m8-4v4',
+  // 共有:iPhone の Safari の共有のボタン(上向きの矢印と、開いた箱)
+  share: 'M12 15V3m-4 4 4-4 4 4M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2',
+  // ホーム画面に追加:角の丸い四角に十字(共有のメニューの「ホーム画面に追加」の絵)
+  plusSquare: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm7 4v8m-4-4h8',
   // 使い方:丸の中の疑問符
   help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6m0 3v.01',
 }

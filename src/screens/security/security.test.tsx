@@ -73,7 +73,7 @@ describe('パスワードを再設定', () => {
   function fill(current: string, next: string, again: string) {
     fireEvent.change(screen.getByLabelText('現在のパスワード'), { target: { value: current } })
     fireEvent.change(screen.getByLabelText('新しいパスワード'), { target: { value: next } })
-    fireEvent.change(screen.getByLabelText('新しいパスワード(確認)'), { target: { value: again } })
+    fireEvent.change(screen.getByLabelText('新しいパスワードを確認'), { target: { value: again } })
   }
 
   it('TST-AUTH2-08 現在のパスワードと、15文字以上で一致する新しいパスワードがあるときだけ送れる。送ったら欄を空にする', async () => {

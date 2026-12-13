@@ -2,6 +2,7 @@
 // 文言はすべてこのファイルの定数(外から来たデータは使わない)。見た目は設定の画面と同じ「カード1枚を区分で区切る」形
 import type { ReactNode } from 'react'
 import { settingsBack } from '../app/settingsBack.ts'
+import { HOME_SCREEN_STEPS } from '../components/AddToHomeScreen.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { FEED_DAYS } from '../data/backend.ts'
 import { useFocusOnShow } from '../lib/useFocusOnShow.ts'
@@ -13,23 +14,10 @@ interface Term {
   text: string
 }
 
-const HOME_SCREEN_STEPS: { platform: string; steps: string[] }[] = [
-  {
-    platform: 'iPhone',
-    steps: [
-      'Safari で NODAL を開き、共有のボタンを押します。見当たらないときは「…」のメニューから開きます',
-      'メニューを下へ送り、「ホーム画面に追加」を選びます',
-      '右上の「追加」を押すと、ホーム画面に NODAL のアイコンが並びます',
-    ],
-  },
-  {
-    platform: 'Android',
-    steps: [
-      'Chrome で NODAL を開き、右上のメニューのボタンを押します',
-      '「ホーム画面に追加」か「アプリをインストール」を選びます',
-      '「追加」か「インストール」を押すと、ホーム画面に NODAL のアイコンが並びます',
-    ],
-  },
+// ホーム画面に追加の手順は、招待の最後に出す案内(AddToHomeScreen)と同じ文言を使う
+const HOME_SCREEN_GROUPS: { platform: string; steps: string[] }[] = [
+  { platform: 'iPhone', steps: HOME_SCREEN_STEPS.ios.map((step) => step.text) },
+  { platform: 'Android', steps: HOME_SCREEN_STEPS.android.map((step) => step.text) },
 ]
 
 const SCREENS: Term[] = [
@@ -70,7 +58,7 @@ export function HelpScreen() {
       <div className={styles.card}>
         <Part id="help-home-screen" title="ホーム画面に追加">
           <p className={styles.text}>アイコンから開けるようにしておくと、毎朝すぐに読めます。</p>
-          {HOME_SCREEN_STEPS.map((group) => (
+          {HOME_SCREEN_GROUPS.map((group) => (
             <div key={group.platform} className={styles.group}>
               <h3 className={styles.groupTitle}>{group.platform}</h3>
               <ol className={styles.steps}>
