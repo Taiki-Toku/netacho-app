@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PASSWORD_MIN_LENGTH } from '../data/backend.ts'
-import { isCommonPassword } from './commonPasswords.ts'
+import { createCommonPasswordCheck, isCommonPassword } from './commonPasswords.ts'
 import listText from './commonPasswords.txt?raw'
 
 describe('よく使われるパスワードの照合(ASVS V6.2.4)', () => {
@@ -12,6 +12,7 @@ describe('よく使われるパスワードの照合(ASVS V6.2.4)', () => {
     for (const word of list) {
       expect(word.length).toBeGreaterThanOrEqual(PASSWORD_MIN_LENGTH)
       expect(word).toBe(word.toLowerCase())
+      expect(word).toMatch(/^[\x21-\x7e]+$/)
     }
   })
 
@@ -19,5 +20,16 @@ describe('よく使われるパスワードの照合(ASVS V6.2.4)', () => {
     expect(await isCommonPassword('password')).toBe(true)
     expect(await isCommonPassword('PassWord1')).toBe(true)
     expect(await isCommonPassword('correct horse battery staple')).toBe(false)
+  })
+
+  it('TST-AUTH2-11 一覧を読めなければ例外にし(送らない側)、次に呼んだときに読み直す', async () => {
+    let calls = 0
+    const check = createCommonPasswordCheck(() => {
+      calls += 1
+      return calls === 1 ? Promise.reject(new Error('chunk')) : Promise.resolve('password\n')
+    })
+    await expect(check('password')).rejects.toThrow('chunk')
+    expect(await check('Password')).toBe(true)
+    expect(calls).toBe(2)
   })
 })

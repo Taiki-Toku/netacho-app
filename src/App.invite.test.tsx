@@ -60,7 +60,7 @@ describe('招待の受け取り', () => {
     expect(await screen.findByText('パスワードは8文字以上にしてください。')).toBeInTheDocument()
     fillInvite('taro', PASSWORD, `${PASSWORD}!`)
     expect(await screen.findByText('確認用のパスワードが一致しません。')).toBeInTheDocument()
-    fillInvite('taro', 'iloveyou', 'iloveyou')
+    fillInvite('taro', 'ILoveYou', 'ILoveYou')
     expect(await screen.findByText('このパスワードはよく使われているため使えません。別のパスワードにしてください。')).toBeInTheDocument()
     expect(backend.auth.signUpWithInvite).not.toHaveBeenCalled()
   })
