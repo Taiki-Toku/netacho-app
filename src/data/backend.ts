@@ -126,8 +126,8 @@ export interface InvitesApi {
   remove(userId: string): Promise<boolean>
 }
 
-/** パスワードの最短の長さ(詳細設計 9.3・9.4。Supabase の Minimum password length と同じ) */
-export const PASSWORD_MIN_LENGTH = 15
+/** パスワードの最短の長さ(詳細設計 9.3・9.4。Supabase の Minimum password length と同じ)。認証アプリの2段目が必須なので 8(ASVS V6.2.1・2026-12-14 オーナー決定) */
+export const PASSWORD_MIN_LENGTH = 8
 
 /** 公式フィードを読む期間(今から何日前まで)。トップの脆弱性ウォッチの「Critical n件(90日)」もこの値を出す(詳細設計 5.10.6) */
 export const FEED_DAYS = 90

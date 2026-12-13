@@ -57,9 +57,11 @@ describe('招待の受け取り', () => {
     fillInvite('ab')
     expect(await screen.findByText('アカウント名は英小文字・数字・_ の3〜20字にしてください。')).toBeInTheDocument()
     fillInvite('taro', 'short')
-    expect(await screen.findByText('パスワードは15文字以上にしてください。')).toBeInTheDocument()
+    expect(await screen.findByText('パスワードは8文字以上にしてください。')).toBeInTheDocument()
     fillInvite('taro', PASSWORD, `${PASSWORD}!`)
     expect(await screen.findByText('確認用のパスワードが一致しません。')).toBeInTheDocument()
+    fillInvite('taro', 'ILoveYou', 'ILoveYou')
+    expect(await screen.findByText('このパスワードはよく使われているため使えません。別のパスワードにしてください。')).toBeInTheDocument()
     expect(backend.auth.signUpWithInvite).not.toHaveBeenCalled()
   })
 

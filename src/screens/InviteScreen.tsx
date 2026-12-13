@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { BrandMark } from '../components/BrandMark.tsx'
 import { PASSWORD_MIN_LENGTH, type AuthApi, type AuthResult } from '../data/backend.ts'
 import { ACCOUNT_NAME_PATTERN, ACCOUNT_NAME_RULE } from '../lib/loginId.ts'
+import { COMMON_PASSWORD_TEXT, isCommonPassword } from '../lib/commonPasswords.ts'
 import pageStyles from '../components/page.module.css'
 import styles from './LoginScreen.module.css'
 
@@ -54,6 +55,21 @@ export function InviteScreen({ auth, code, onCancel }: InviteScreenProps) {
       return
     }
     setBusy(true)
+    let common: boolean
+    try {
+      common = await isCommonPassword(password)
+    } catch {
+      setBusy(false)
+      setMessage('通信に失敗しました。電波の状態を確かめて、もう一度試してください。')
+      return
+    }
+    if (common) {
+      setBusy(false)
+      setPassword('')
+      setConfirm('')
+      setMessage(COMMON_PASSWORD_TEXT)
+      return
+    }
     setMessage('アカウントを作成しています…')
     const result = await auth.signUpWithInvite(name, password, code)
     if (result.ok) return // ログイン済みの知らせで画面が変わる
