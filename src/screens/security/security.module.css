@@ -270,6 +270,39 @@
   margin-top: var(--sp-3);
 }
 
+/* iPhone のパスワードアプリの手順:ふだんは畳んでおく */
+.howto {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-13);
+  color: var(--ink-soft);
+}
+
+.howtoSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.howtoSummary:focus-visible {
+  outline: var(--line-strong) solid var(--accent-strong);
+  outline-offset: var(--line-strong);
+}
+
+/* 開いているときは矢印を下に向ける(畳んだ・開いたが見て分かるように) */
+.howto[open] .howtoIcon {
+  transform: rotate(90deg);
+}
+
+.howtoSteps {
+  display: grid;
+  gap: var(--sp-2);
+  padding-left: var(--sp-5);
+  list-style: decimal;
+}
+
 @media (--bp-mobile) {
   .card {
     padding: var(--sp-5) var(--sp-4);

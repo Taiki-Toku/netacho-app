@@ -1,6 +1,7 @@
 // 認証アプリを登録(詳細設計 9.3):開いたら登録を始め、QR コードとセットアップキーを出す。6桁のコードで確認すると登録が終わる。
 // 利用者が好きな認証アプリを使う(特定のアプリに寄せない)。otpauth のリンクは出さない(iPhone ではパスワードアプリが開くため)。
 // セットアップキーは登録の途中だけ画面に出し、確認したら手放す
+// iPhone のパスワードアプリは新規パスワードの画面にキーの欄が無いため、保存済みの項目から入れる手順を畳んで添える
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { hrefFor } from '../../app/router.ts'
 import type { AuthApi, TotpEnrollment } from '../../data/backend.ts'
@@ -153,6 +154,19 @@ export function AuthenticatorScreen({ auth, now = () => new Date(), required = f
                     {copied ? 'コピーしました' : 'キーをコピー'}
                   </button>
                 </div>
+                {/* iPhone のパスワードアプリは、新規パスワードの画面ではキーを入れられない。保存済みの項目の「確認コードを設定」から入れる */}
+                <details className={styles.howto}>
+                  <summary className={styles.howtoSummary}>
+                    <Icon name="forward" className={styles.howtoIcon} />
+                    iPhone のパスワードアプリで登録する
+                  </summary>
+                  <ol className={styles.howtoSteps}>
+                    <li>上の「キーをコピー」を押します。</li>
+                    <li>パスワードアプリで、このアプリのパスワードを保存した項目を開きます。無い場合は、先に新規パスワードとして保存します。</li>
+                    <li>「確認コードを設定」を押し、キーを入力する方を選んで貼り付けます。</li>
+                    <li>表示された6桁のコードを、下の欄に入力します。</li>
+                  </ol>
+                </details>
               </div>
             </div>
           )}
