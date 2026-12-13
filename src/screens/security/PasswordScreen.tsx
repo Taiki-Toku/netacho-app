@@ -9,6 +9,7 @@ import pageStyles from '../../components/page.module.css'
 import { failureText } from './securityText.ts'
 import styles from './security.module.css'
 import { accountNameOf } from '../../lib/loginId.ts'
+import { COMMON_PASSWORD_TEXT, isCommonPassword } from '../../lib/commonPasswords.ts'
 
 export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string | null }) {
   const [current, setCurrent] = useState('')
@@ -25,6 +26,21 @@ export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string |
     event.preventDefault()
     if (!canSubmit) return
     setBusy(true)
+    let common: boolean
+    try {
+      common = await isCommonPassword(password)
+    } catch {
+      setBusy(false)
+      setNotice('通信に失敗しました。電波の状態を確かめて、もう一度試してください。')
+      return
+    }
+    if (common) {
+      setBusy(false)
+      setPassword('')
+      setConfirmation('')
+      setNotice(COMMON_PASSWORD_TEXT)
+      return
+    }
     const result = await auth.setPassword(password, current)
     setBusy(false)
     setCurrent('')

@@ -76,14 +76,14 @@ describe('パスワードを再設定', () => {
     fireEvent.change(screen.getByLabelText('新しいパスワードを確認'), { target: { value: again } })
   }
 
-  it('TST-AUTH2-08 現在のパスワードと、15文字以上で一致する新しいパスワードがあるときだけ送れる。送ったら欄を空にする', async () => {
+  it('TST-AUTH2-08 現在のパスワードと、8文字以上で一致する新しいパスワードがあるときだけ送れる。送ったら欄を空にする', async () => {
     const backend = mockBackend({ signedIn: true })
     render(<PasswordScreen auth={backend.auth} email="owner@example.com" />)
     expect(screen.getByLabelText('現在のパスワード')).toHaveAttribute('autocomplete', 'current-password')
     expect(screen.getByLabelText('新しいパスワード')).toHaveAttribute('autocomplete', 'new-password')
     expect(document.querySelector('input[autocomplete="username"]')).toHaveValue('owner@example.com')
     const button = screen.getByRole('button', { name: '再設定内容を確認' })
-    const good = 'a'.repeat(PASSWORD_MIN_LENGTH)
+    const good = 'kq7-ndl-'.slice(0, PASSWORD_MIN_LENGTH)
     fill('', good, good)
     expect(button).toBeDisabled()
     fill('old-password', good.slice(1), good.slice(1))
@@ -103,10 +103,20 @@ describe('パスワードを再設定', () => {
     const backend = mockBackend({ signedIn: true })
     backend.auth.setPassword.mockResolvedValueOnce({ ok: false, reason: 'wrong-current-password', code: 'current_password_mismatch' })
     render(<PasswordScreen auth={backend.auth} email="owner@example.com" />)
-    const good = 'b'.repeat(PASSWORD_MIN_LENGTH)
+    const good = 'zx4-ndl-'.slice(0, PASSWORD_MIN_LENGTH)
     fill('wrong', good, good)
     fireEvent.click(screen.getByRole('button', { name: '再設定内容を確認' }))
     expect(await screen.findByText('現在のパスワードが正しくありません。')).toBeInTheDocument()
+  })
+
+  it('TST-AUTH2-11 よく使われるパスワードは送らずに知らせ、新しいパスワードの欄を空にする(大文字・小文字は区別しない)', async () => {
+    const backend = mockBackend({ signedIn: true })
+    render(<PasswordScreen auth={backend.auth} email="owner@example.com" />)
+    fill('old-password', 'Password1', 'Password1')
+    fireEvent.click(screen.getByRole('button', { name: '再設定内容を確認' }))
+    expect(await screen.findByText('このパスワードはよく使われているため使えません。別のパスワードにしてください。')).toBeInTheDocument()
+    expect(backend.auth.setPassword).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('新しいパスワード')).toHaveValue('')
   })
 })
 
