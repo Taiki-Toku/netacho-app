@@ -284,6 +284,12 @@
   min-height: var(--tap);
   color: var(--accent);
   cursor: pointer;
+  list-style: none;
+}
+
+/* iOS の Safari が出す標準の三角を消し、自前の矢印だけにする */
+.howtoSummary::-webkit-details-marker {
+  display: none;
 }
 
 .howtoSummary:focus-visible {
@@ -291,7 +297,7 @@
   outline-offset: var(--line-strong);
 }
 
-/* 開いているときは矢印を下に向ける(畳んだ・開いたが見て分かるように) */
+/* 開いているときは矢印を下に向け、畳んだ・開いたを見て分かるようにする */
 .howto[open] .howtoIcon {
   transform: rotate(90deg);
 }
