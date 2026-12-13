@@ -42,6 +42,11 @@ describe('招待の受け取り', () => {
     expect(backend.loadItems).not.toHaveBeenCalled()
     fireEvent.change(await screen.findByLabelText('アプリに表示された6桁のコード'), { target: { value: MOCK_TOTP } })
     fireEvent.click(screen.getByRole('button', { name: '登録を確認' }))
+    // 登録の最後:ホーム画面に追加の案内を挟んでから、ニュースへ
+    expect(await waitForHeading('登録が済みました')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ホーム画面に追加' })).toBeInTheDocument()
+    expect(backend.loadItems).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'ニュースを読む' }))
     expect(await waitForHeading('今日のニュース')).toBeInTheDocument()
   })
 

@@ -17,7 +17,8 @@ interface NavigatorLike {
 /** 今の端末を決める。試験では nav と standaloneQuery を差し替える */
 export function detectHomeScreenPlatform(
   nav: NavigatorLike = navigator,
-  standaloneQuery: () => boolean = () => window.matchMedia('(display-mode: standalone)').matches,
+  // matchMedia の無い環境(古いブラウザ・試験の jsdom)では、ホーム画面から開いていないとみなす
+  standaloneQuery: () => boolean = () => typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches,
 ): HomeScreenPlatform {
   if (nav.standalone === true || standaloneQuery()) return 'installed'
   // iPadOS 13 以降の Safari は Mac と同じ名乗りをするので、指で触れる Mac を iPad とみなす
