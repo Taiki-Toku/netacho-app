@@ -8,6 +8,7 @@ import { Icon } from '../../components/Icon.tsx'
 import pageStyles from '../../components/page.module.css'
 import { failureText } from './securityText.ts'
 import styles from './security.module.css'
+import { accountNameOf } from '../../lib/loginId.ts'
 
 export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string | null }) {
   const [current, setCurrent] = useState('')
@@ -46,7 +47,7 @@ export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string |
       <form className={styles.card} onSubmit={(event) => void submit(event)}>
         <p className={styles.cardLabel}>ACCOUNT VERIFICATION</p>
         {/* パスワードマネージャーが、どのアカウントのパスワードかを結び付けられるように、メールアドレスを隠して置く */}
-        <input className="visually-hidden" type="email" name="username" autoComplete="username" value={email ?? ''} readOnly tabIndex={-1} aria-hidden="true" />
+        <input className="visually-hidden" type="text" name="username" autoComplete="username" value={accountNameOf(email) ?? email ?? ''} readOnly tabIndex={-1} aria-hidden="true" />
         <div className={styles.field}>
           <label className={styles.label} htmlFor="password-current">
             現在のパスワード
@@ -85,7 +86,7 @@ export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string |
         </div>
         <div className={styles.field}>
           <label className={styles.label} htmlFor="password-confirm">
-            新しいパスワード(確認)
+            新しいパスワードを確認
           </label>
           <input
             id="password-confirm"

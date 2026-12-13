@@ -164,7 +164,7 @@ function VulnBand({ feed, newCount }: { feed: readonly FeedEntry[]; newCount: nu
           脆弱性ウォッチ
           {newCount > 0 ? <span className={styles.bandNew}>新着 {formatNewCount(newCount)}</span> : null}
           <span className={styles.bandCount}>
-            Critical {critical}件({FEED_DAYS}日)
+            {FEED_DAYS}日で Critical {critical}件
           </span>
         </strong>
         <small className={styles.bandText}>

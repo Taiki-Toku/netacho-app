@@ -88,6 +88,13 @@
   color: var(--muted);
 }
 
+/* 欄の決まり・添え書き(招待の受け取り) */
+.hint {
+  margin-top: calc(var(--sp-2) * -1);
+  font-size: var(--fs-13);
+  color: var(--muted);
+}
+
 .email {
   color: var(--ink);
   overflow-wrap: anywhere;

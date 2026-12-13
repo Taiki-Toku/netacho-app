@@ -148,3 +148,31 @@
     padding: var(--sp-5h) max(var(--sp-4), env(safe-area-inset-right, 0px)) calc(var(--to-top-bottom-mobile) + var(--tap) + var(--sp-4)) max(var(--sp-4), env(safe-area-inset-left, 0px));
   }
 }
+
+/* 招待で入った人の最初の認証アプリの登録(ナビゲーションを出さない1枚の画面) */
+.setup {
+  width: 100%;
+  max-width: calc(var(--security-max-w) + var(--main-pad-x) * 2);
+  margin-inline: auto;
+}
+
+.setupBar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.setupSignOut {
+  min-height: var(--tap);
+  padding: 0 var(--sp-2);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .setupSignOut:hover {
+    color: var(--accent);
+  }
+}

@@ -12,13 +12,15 @@ OUTSIDER = "00000000-0000-4000-8000-00000000000c"  # auth.users にはいるが 
 
 
 def seed_users(admin_sql: Any) -> None:
-    """利用者3人(A・B は許可ユーザー)を用意する。保存・記録は先に消す(外部キーが restrict のため)。"""
+    """利用者3人(A・B は許可ユーザー、A がオーナー)を用意する。保存・記録は先に消す(外部キーが restrict のため)。"""
     admin_sql("delete from public.user_saves")
     admin_sql("delete from public.item_opens")
     admin_sql("delete from public.app_users")
     admin_sql("delete from auth.users")
     admin_sql("insert into auth.users (id) values (%s), (%s), (%s)", (USER_A, USER_B, OUTSIDER))
     admin_sql("insert into public.app_users (user_id) values (%s), (%s)", (USER_A, USER_B))
+    # 0009:A がオーナー、B は招待で入った知人にあたる(mfa_required は試験ごとに立てる)
+    admin_sql("update public.app_users set is_owner = true where user_id = %s", (USER_A,))
 
 
 def add_item(admin_sql: Any, item_id: str, genre: str = "work", tags: list[str] | None = None) -> None:

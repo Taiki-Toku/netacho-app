@@ -15,7 +15,18 @@ export function factorName(now: Date): string {
   return `認証アプリ ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
 }
 
-export function AuthenticatorScreen({ auth, now = () => new Date() }: { auth: AuthApi; now?: () => Date }) {
+interface AuthenticatorScreenProps {
+  auth: AuthApi
+  now?: () => Date
+  /**
+   * true:招待で入った人の最初の登録(済むまでニュースを読めない)。戻る・キャンセルを出さず、済んだら onDone を呼ぶ
+   * (docs/design-review/2026-12-13-invite.md)
+   */
+  required?: boolean
+  onDone?: () => void
+}
+
+export function AuthenticatorScreen({ auth, now = () => new Date(), required = false, onDone }: AuthenticatorScreenProps) {
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(true)
@@ -65,18 +76,23 @@ export function AuthenticatorScreen({ auth, now = () => new Date() }: { auth: Au
     setEnrollment(null)
     setDone(true)
     setNotice('')
+    onDone?.()
   }
 
   return (
     <section aria-labelledby="authenticator-title">
-      <a className={styles.back} href={securityHref}>
-        <Icon name="back" />
-        ログインとセキュリティに戻る
-      </a>
+      {required ? null : (
+        <a className={styles.back} href={securityHref}>
+          <Icon name="back" />
+          ログインとセキュリティに戻る
+        </a>
+      )}
       <h1 id="authenticator-title" className={pageStyles.heading} tabIndex={-1}>
         認証アプリを登録
       </h1>
-      <p className={styles.lead}>認証アプリを使って、ログイン時の本人確認を追加します。</p>
+      <p className={styles.lead}>
+        {required ? 'ニュースを読む前に、認証アプリを登録してください。次回から、ログインのときにパスワードのあとで確認コードを入力します。' : '認証アプリを使って、ログイン時の本人確認を追加します。'}
+      </p>
 
       {done ? (
         <div className={styles.card}>
@@ -142,9 +158,11 @@ export function AuthenticatorScreen({ auth, now = () => new Date() }: { auth: Au
             />
           </div>
           <div className={styles.actions}>
-            <a className={styles.secondary} href={securityHref}>
-              キャンセル
-            </a>
+            {required ? null : (
+              <a className={styles.secondary} href={securityHref}>
+                キャンセル
+              </a>
+            )}
             <button type="submit" className={styles.primary} disabled={busy || enrollment === null || code.length !== CODE_LENGTH}>
               登録を確認
             </button>

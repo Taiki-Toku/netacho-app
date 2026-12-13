@@ -24,3 +24,8 @@ create table auth.mfa_factors (
   user_id uuid not null references auth.users (id) on delete cascade,
   status text not null check (status in ('unverified', 'verified'))
 );
+-- 0009(招待)のための模擬:Auth が使うロール(本物では auth.users の持ち主)と、auth.users のメールアドレス・user_metadata の列
+create role supabase_auth_admin nologin;
+alter table auth.users add column email text, add column raw_user_meta_data jsonb;
+grant usage on schema auth to supabase_auth_admin;
+grant select, insert, update on auth.users to supabase_auth_admin;
