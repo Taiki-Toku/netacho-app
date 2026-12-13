@@ -176,3 +176,29 @@
     color: var(--accent);
   }
 }
+
+/* 招待で入った人の登録の最後(ホーム画面に追加の案内) */
+.welcomeText {
+  margin-bottom: var(--sp-4);
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.welcomeNext {
+  min-height: var(--tap);
+  margin-top: var(--sp-4);
+  padding: 0 var(--sp-5);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-15);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .welcomeNext:hover {
+    background: var(--accent-strong);
+  }
+}

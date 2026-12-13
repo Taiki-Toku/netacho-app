@@ -4,6 +4,8 @@ import { isSettingsLike, navigate, parseHash, screenKey, useRoute, type AccountP
 import { AccountContext, useAccount, type Account } from './app/session.ts'
 import { EmptyState } from './components/EmptyState.tsx'
 import { ErrorState } from './components/ErrorState.tsx'
+import { AddToHomeScreen } from './components/AddToHomeScreen.tsx'
+import pageStyles from './components/page.module.css'
 import { GenreTabs, neighborTabs } from './components/GenreTabs.tsx'
 import { LoadingState } from './components/LoadingState.tsx'
 import { MobileNav } from './components/MobileNav.tsx'
@@ -322,6 +324,8 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   // app_users の本人の行と、認証アプリの登録が要るか
   const [membership, setMembership] = useState<Membership | null>(null)
   const [gate, setGate] = useState<GateState>('checking')
+  // 招待で入った人が認証アプリの登録を済ませた直後だけ、ホーム画面に追加の案内を挟む(登録の最後の画面)
+  const [justJoined, setJustJoined] = useState(false)
   // 起動の後に招待の URL へ移ったとき(開いているタブのアドレス欄に貼ったときなど)も受け取り、URL から消す
   useEffect(() => {
     const onHash = () => {
@@ -401,6 +405,7 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
   if (gateSession !== gateKey) {
     setGateSession(gateKey)
     setGate('checking')
+    if (session !== 'signedIn') setJustJoined(false)
     // 作成が済んでログインしたら、使った招待のコードは手放す(ログアウトの後に作成の画面をまた出さない)
     if (session === 'signedIn') setInviteCode(null)
   }
@@ -484,10 +489,29 @@ function SupabaseRoot({ backend, localStore, seenStore }: SupabaseRootProps) {
           required
           onDone={() => {
             navigate({ name: 'home' })
+            setJustJoined(true)
             setGate('checking')
             setGateRun((n) => n + 1)
           }}
         />
+      </main>
+    )
+  }
+  if (justJoined) {
+    return (
+      <main id="main" className={`${styles.main} ${styles.setup}`}>
+        <h1 className={pageStyles.heading}>登録が済みました</h1>
+        <p className={styles.welcomeText}>次回から、アカウント名とパスワードのあとに認証アプリの6桁を入れてログインします。</p>
+        <AddToHomeScreen />
+        <button
+          type="button"
+          className={styles.welcomeNext}
+          onClick={() => {
+            setJustJoined(false)
+          }}
+        >
+          ニュースを読む
+        </button>
       </main>
     )
   }
