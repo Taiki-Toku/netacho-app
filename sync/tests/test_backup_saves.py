@@ -35,10 +35,12 @@ def test_only_feed_role(saves_db: str, role: str, uid: str | None) -> None:
 
 
 def test_rows_and_columns(saves_db: str) -> None:
-    """b:app_users の利用者の行だけ、列は item_id と saved_at だけ、item_id の順。"""
+    """b:app_users の利用者の行だけ、列は owner_id・item_id・saved_at(0009 で owner_id を足した)、利用者・item_id の順。"""
+    import uuid
     rows = run_as(saves_db, "netacho_feed", None, CALL)
-    assert [r[0] for r in rows] == ["2026-12-01-01", "2026-12-01-02", "2026-12-01-03"]
-    assert all(len(r) == 2 for r in rows)
+    assert [(str(r[0]), r[1]) for r in rows] == [
+        (USER_A, "2026-12-01-01"), (USER_A, "2026-12-01-02"), (USER_B, "2026-12-01-03")]
+    assert all(len(r) == 3 and isinstance(r[0], uuid.UUID) for r in rows)
 
 
 def test_feed_cannot_read_table(saves_db: str) -> None:

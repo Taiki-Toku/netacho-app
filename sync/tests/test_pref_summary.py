@@ -55,10 +55,10 @@ def test_tst_pref_15_days_range(pref_db: str, days: int | None) -> None:
 
 
 def test_tst_pref_16_counts(pref_db: str) -> None:
-    """TST-PREF-16:件数が合い、期間の外・許可ユーザーでない人の行は数えない。tags は 2 以上だけ。"""
+    """TST-PREF-16:件数が合い、期間の外・オーナーでない人(知人の B、許可ユーザーでない人)の行は数えない(0009)。tags は 2 以上だけ。"""
     [(result,)] = run_as(pref_db, "netacho_feed", None, SUMMARY)
     assert result["version"] == 1 and result["days"] == 30
-    assert result["saved"] == {"genres": {"work": 2, "agent": 1}, "tags": {"MCP": 3}}
+    assert result["saved"] == {"genres": {"work": 2}, "tags": {"MCP": 2}}
     assert result["opened"] == {"genres": {"work": 3, "agent": 1}, "tags": {"MCP": 4, "Claude": 3}}
     text = json.dumps(result, ensure_ascii=False)
     # 記事の id・題・利用者の id を含まない
@@ -72,7 +72,7 @@ def test_tst_pref_16_null_and_empty_tags(pref_db: str, admin_sql: Any) -> None:
               "('2026-12-03-01', '2026-12-03', 't', 'work', array[null, '', 'MCP']::text[])")
     admin_sql("insert into public.user_saves (owner_id, item_id) values (%s, '2026-12-03-01')", (USER_A,))
     [(result,)] = run_as(pref_db, "netacho_feed", None, SUMMARY)
-    assert result["saved"]["tags"] == {"MCP": 4}
+    assert result["saved"]["tags"] == {"MCP": 3}
 
 
 def test_tst_pref_16_tags_limit(pref_db: str, admin_sql: Any) -> None:
