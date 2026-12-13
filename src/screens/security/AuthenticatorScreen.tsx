@@ -30,6 +30,18 @@ export function AuthenticatorScreen({ auth, now = () => new Date(), required = f
   const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(true)
+  // コピーの結果はボタンの文字でも知らせる(下の知らせの欄は、スマホでは画面の外になりやすいため)
+  const [copied, setCopied] = useState(false)
+  const keyRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => {
+      setCopied(false)
+    }, 3000)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [copied])
   const [done, setDone] = useState(false)
   const [notice, setNotice] = useState('')
   // 開発時の StrictMode で effect が2回走っても、登録を2回始めない
@@ -54,11 +66,19 @@ export function AuthenticatorScreen({ auth, now = () => new Date(), required = f
 
   async function copyKey(secret: string) {
     try {
+      // clipboard の無い環境(http で開いた・古いブラウザ)でも例外にして、下の選択に回す
+      if (typeof navigator.clipboard?.writeText !== 'function') throw new Error('no clipboard')
       await navigator.clipboard.writeText(secret)
+      setCopied(true)
       // コピーした秘密は、ユニバーサルクリップボードでほかの端末に渡ることがあるため、上書きを勧める
       setNotice('セットアップキーをコピーしました。認証アプリに貼り付けたあと、別の文字をコピーしてクリップボードから消してください。')
     } catch {
-      setNotice('コピーできませんでした。セットアップキーを長押しして選択してください。')
+      setCopied(false)
+      // コピーできないときは、キーの文字を選んだ状態にして、端末のコピーを使えるようにする
+      const key = keyRef.current
+      const selection = window.getSelection()
+      if (key !== null && selection !== null) selection.selectAllChildren(key)
+      setNotice('コピーできませんでした。選択したセットアップキーを、端末のメニューからコピーしてください。')
     }
   }
 
@@ -127,10 +147,10 @@ export function AuthenticatorScreen({ auth, now = () => new Date(), required = f
                 <p className={styles.connectTitle}>アプリで QR コードを読み取る</p>
                 <p className={styles.text}>認証アプリの「アカウントを追加」から読み取ります。読み取れない場合はセットアップキーを手入力します。</p>
                 <p className={styles.keyLabel}>セットアップキー</p>
-                <code className={styles.key}>{groupKey(enrollment.secret)}</code>
+                <code ref={keyRef} className={styles.key}>{groupKey(enrollment.secret)}</code>
                 <div>
                   <button type="button" className={`${styles.secondary} ${styles.copy}`} onClick={() => void copyKey(enrollment.secret)}>
-                    キーをコピー
+                    {copied ? 'コピーしました' : 'キーをコピー'}
                   </button>
                 </div>
               </div>

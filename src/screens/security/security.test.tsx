@@ -137,7 +137,7 @@ describe('認証アプリを登録', () => {
     expect(screen.queryByText('JBSW Y3DP EHPK 3PXP')).not.toBeInTheDocument()
   })
 
-  it('TST-AUTH2-07 セットアップキーをコピーでき、失敗したら長押しを案内する。QR が読めないときは理由を出す', async () => {
+  it('TST-AUTH2-07 セットアップキーをコピーでき、失敗したらキーを選んで案内する。QR が読めないときは理由を出す', async () => {
     const backend = mockBackend({ signedIn: true })
     backend.auth.enrollTotp.mockResolvedValueOnce({ id: 'f', secret: 'ABCDEFGH', uri: null, qr: null })
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
@@ -148,8 +148,23 @@ describe('認証アプリを登録', () => {
     fireEvent.click(copy)
     expect(await screen.findByText(/セットアップキーをコピーしました/)).toBeInTheDocument()
     expect(writeText).toHaveBeenCalledWith('ABCDEFGH')
+    // ボタンの文字でも知らせる(知らせの欄はスマホでは画面の外になりやすい)
+    expect(copy).toHaveTextContent('コピーしました')
     fireEvent.click(copy)
-    expect(await screen.findByText(/長押しして選択してください/)).toBeInTheDocument()
+    expect(await screen.findByText(/選択したセットアップキーを、端末のメニューからコピーしてください/)).toBeInTheDocument()
+    // 成功の直後に失敗しても、ボタンは成功の表示のままにしない
+    expect(copy).toHaveTextContent('キーをコピー')
+    // 失敗したら、キーの文字を選んだ状態にする
+    expect(window.getSelection()?.toString().replace(/\s/g, '')).toBe('ABCDEFGH')
+  })
+
+  it('clipboard の無い環境でも、例外にせずキーを選んで案内する', async () => {
+    const backend = mockBackend({ signedIn: true })
+    backend.auth.enrollTotp.mockResolvedValueOnce({ id: 'f', secret: 'ABCDEFGH', uri: null, qr: null })
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    render(<AuthenticatorScreen auth={backend.auth} now={now} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'キーをコピー' }))
+    expect(await screen.findByText(/端末のメニューからコピーしてください/)).toBeInTheDocument()
   })
 
   it('登録を始められないときは、その旨を出す', async () => {

@@ -39,6 +39,17 @@ export function InvitesScreen({ invites, origin = window.location.origin }: { in
   const [created, setCreated] = useState<{ url: string; qr: QrPath; note: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  // コピーの結果はボタンの文字でも知らせる(下の知らせの欄は、スマホでは画面の外になりやすいため)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => {
+      setCopied(false)
+    }, 3000)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [copied])
 
   const load = useCallback(async () => {
     try {
@@ -93,9 +104,12 @@ export function InvitesScreen({ invites, origin = window.location.origin }: { in
 
   async function copy(url: string) {
     try {
+      if (typeof navigator.clipboard?.writeText !== 'function') throw new Error('no clipboard')
       await navigator.clipboard.writeText(url)
+      setCopied(true)
       setNotice('招待のリンクをコピーしました。相手にだけ送ってください。')
     } catch {
+      setCopied(false)
       setNotice('コピーできませんでした。QR コードを読み取ってもらってください。')
     }
   }
@@ -180,7 +194,7 @@ export function InvitesScreen({ invites, origin = window.location.origin }: { in
               <p className={securityStyles.text}>この QR コードは今だけ表示されます。閉じると出し直せないので、もう一度作ってください。写真で送ると、受け取った人なら誰でも1回使えます。</p>
               <div>
                 <button type="button" className={`${securityStyles.secondary} ${securityStyles.copy}`} onClick={() => void copy(created.url)}>
-                  リンクをコピー
+                  {copied ? 'コピーしました' : 'リンクをコピー'}
                 </button>
               </div>
             </div>
