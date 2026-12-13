@@ -35,10 +35,11 @@ export type Route =
   | { name: 'weekly'; end: string | null }
   /** 設定(アプリの設定) */
   | { name: 'settings' }
-  /** アカウント(ログイン中だけ。詳細設計 9.3):Profile、Security(ログインとセキュリティ)と、その中のパスワードの再設定・認証アプリの登録 */
+  /** アカウント(ログイン中だけ。詳細設計 9.3):Profile、Security(ログインとセキュリティ)と、その中のパスワードの再設定・認証アプリの登録、Invites(オーナーだけ) */
   | { name: 'account'; page: AccountPage }
 
-export type AccountPage = 'profile' | 'security' | 'password' | 'authenticator'
+/** invites はオーナーだけ(招待。docs/design-review/2026-12-13-invite.md) */
+export type AccountPage = 'profile' | 'security' | 'password' | 'authenticator' | 'invites'
 
 const HOME: Route = { name: 'home' }
 
@@ -141,6 +142,7 @@ export function parseHash(hash: string): Route {
 }
 
 function asAccountPage(second: string | undefined, third: string | undefined): AccountPage {
+  if (second === 'invites') return 'invites'
   if (second !== 'security') return 'profile'
   return third === 'password' || third === 'authenticator' ? third : 'security'
 }
@@ -183,6 +185,8 @@ export function hrefFor(route: Route): string {
       switch (route.page) {
         case 'profile':
           return '#/account'
+        case 'invites':
+          return '#/account/invites'
         case 'security':
           return '#/account/security'
         case 'password':

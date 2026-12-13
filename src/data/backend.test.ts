@@ -39,6 +39,10 @@ describe('認証エラーの分類', () => {
     expect(classifyAuthError({ name: 'AuthApiError', status: 429 }).reason).toBe('rate-limit')
     expect(classifyAuthError({ name: 'AuthApiError', code: 'otp_disabled', status: 422 }).reason).toBe('not-allowed')
     expect(classifyAuthError({ name: 'AuthRetryableFetchError', status: 0 }).reason).toBe('network')
+    expect(classifyAuthError({ name: 'AuthRetryableFetchError' }).reason).toBe('network')
+    expect(classifyAuthError({ name: 'AuthRetryableFetchError', status: 503 }).reason).toBe('network')
+    // 500(使えない招待で登録したときの Database error saving new user など)はサーバーが断った結果。通信の失敗にしない
+    expect(classifyAuthError({ name: 'AuthRetryableFetchError', status: 500 })).toEqual({ ok: false, reason: 'unknown', code: 'AuthRetryableFetchError_500' })
     expect(classifyAuthError(new TypeError('Failed to fetch'))).toEqual({ ok: false, reason: 'unknown', code: 'TypeError' })
   })
 
