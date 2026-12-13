@@ -10,6 +10,7 @@ import { hrefFor } from '../app/router.ts'
 import type { Account } from '../app/session.ts'
 import { Icon, type IconName } from './Icon.tsx'
 import styles from './AccountMenu.module.css'
+import { accountNameOf } from '../lib/loginId.ts'
 
 interface AccountMenuProps {
   account: Account
@@ -80,12 +81,12 @@ export function AccountMenu({ account, route }: AccountMenuProps) {
             {account.displayName !== null ? (
               <>
                 <p className={styles.name}>{account.displayName}</p>
-                <p className={styles.subEmail}>{account.email ?? '—'}</p>
+                <p className={styles.subEmail}>{accountNameOf(account.email) ?? account.email ?? '—'}</p>
               </>
             ) : (
               <>
                 <p className={styles.caption}>Signed in as</p>
-                <p className={styles.email}>{account.email ?? '—'}</p>
+                <p className={styles.email}>{accountNameOf(account.email) ?? account.email ?? '—'}</p>
               </>
             )}
           </div>

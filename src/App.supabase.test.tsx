@@ -27,8 +27,9 @@ describe('Supabase モード:ログイン', () => {
     expect(await waitForHeading('ログイン')).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     // ふだんはパスワード(パスワードマネージャーが埋められる autocomplete)。メールのコードは予備
-    expect(screen.getByLabelText('メールアドレス')).toHaveAttribute('type', 'email')
-    expect(screen.getByLabelText('メールアドレス')).toHaveAttribute('autocomplete', 'username')
+    // 招待で入った人はアカウント名で入るので、欄は text(キーボードはメールの形)
+    expect(screen.getByLabelText('メールアドレスまたはアカウント名')).toHaveAttribute('type', 'text')
+    expect(screen.getByLabelText('メールアドレスまたはアカウント名')).toHaveAttribute('autocomplete', 'username')
     expect(screen.getByLabelText('パスワード')).toHaveAttribute('type', 'password')
     expect(screen.getByLabelText('パスワード')).toHaveAttribute('autocomplete', 'current-password')
     expect(screen.getByRole('button', { name: 'メールで確認コードを受け取る' })).toBeInTheDocument()
@@ -604,7 +605,7 @@ describe('Supabase モード:メールを使わないログイン(詳細設計 9
 
   async function signInWithPassword(password = 'correct horse battery staple') {
     await waitForHeading('ログイン')
-    fireEvent.change(screen.getByLabelText('メールアドレス'), { target: { value: ' owner@example.com ' } })
+    fireEvent.change(screen.getByLabelText('メールアドレスまたはアカウント名'), { target: { value: ' owner@example.com ' } })
     fireEvent.change(screen.getByLabelText('パスワード'), { target: { value: password } })
     fireEvent.click(screen.getByRole('button', { name: 'ログイン' }))
   }
@@ -638,7 +639,7 @@ describe('Supabase モード:メールを使わないログイン(詳細設計 9
     const backend = mockBackend({ passwordResult: { ok: false, reason: 'invalid-credentials', code: 'invalid_credentials' } })
     renderSupabase(backend)
     await signInWithPassword('wrong')
-    expect(await screen.findByText('メールアドレスかパスワードが違います。')).toHaveAttribute('aria-live', 'polite')
+    expect(await screen.findByText('アカウントかパスワードが違います。')).toHaveAttribute('aria-live', 'polite')
     expect(screen.getByLabelText('パスワード')).toHaveValue('')
   })
 

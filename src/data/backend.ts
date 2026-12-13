@@ -79,6 +79,51 @@ export interface AuthApi {
   setDisplayName(name: string | null): Promise<AuthResult>
   /** ログアウトする。失敗しても例外は投げない(端末のセッションは消える) */
   signOut(): Promise<void>
+  /**
+   * 招待コードでアカウントを作る(docs/design-review/2026-12-13-invite.md)。account はアカウント名(ログイン ID と表示名)。
+   * 通ればそのままログイン済み(aal1)になる。コードの検査は DB の登録の関門が行う
+   */
+  signUpWithInvite(account: string, password: string, code: string): Promise<AuthResult>
+  /** ログイン中の人の app_users の行(オーナーか、認証アプリが必須か)。行が無ければ null、読めなければ例外を投げる */
+  membership(): Promise<Membership | null>
+}
+
+export interface Membership {
+  isOwner: boolean
+  /** true なら、認証アプリの2段目が済むまで何も読めない(招待で入った人) */
+  mfaRequired: boolean
+}
+
+export type InviteStatus = 'unused' | 'used' | 'expired' | 'revoked'
+
+export interface InviteRow {
+  id: string
+  note: string
+  createdAt: string
+  expiresAt: string
+  status: InviteStatus
+  /** 使った人のアカウント名(使用済みのときだけ) */
+  account: string | null
+}
+
+export interface MemberRow {
+  userId: string
+  /** 招待で入った人のアカウント名。オーナーは null */
+  account: string | null
+  isOwner: boolean
+  joinedAt: string
+}
+
+/** 招待と利用者の管理(オーナーかつ aal2 のときだけ DB が通す)。どれも失敗したら例外を投げる */
+export interface InvitesApi {
+  /** 招待を作り、コード(16進 64 字)を返す。コードはこのときだけ受け取れる */
+  create(note: string): Promise<string>
+  list(): Promise<InviteRow[]>
+  /** 未使用の招待を取り消す。取り消せたら true */
+  revoke(id: string): Promise<boolean>
+  members(): Promise<MemberRow[]>
+  /** 利用者を外す(アカウントごと消える)。オーナーは外せない(false) */
+  remove(userId: string): Promise<boolean>
 }
 
 /** パスワードの最短の長さ(詳細設計 9.3・9.4。Supabase の Minimum password length と同じ) */
@@ -116,6 +161,7 @@ export interface Backend {
   auth: AuthApi
   saves: SavesApi
   opens: OpensApi
+  invites: InvitesApi
   /** ネタの一覧(新しい順・最大 1000 件)。読めなければ例外を投げる */
   loadItems(): Promise<Item[]>
   /** 公式フィード(sort_at が 90 日前以後、新しい順・最大 1000 件)。読めなければ FeedLoadError を投げる */
@@ -179,8 +225,11 @@ export function classifyAuthError(error: unknown): AuthResult & { ok: false } {
   if (code !== undefined && NEEDS_AAL2.has(code)) return { ok: false, reason: 'needs-aal2', code }
   if (code !== undefined && WRONG_CURRENT_PASSWORD.has(code)) return { ok: false, reason: 'wrong-current-password', code }
   if ((code !== undefined && SESSION_EXPIRED.has(code)) || name === 'AuthSessionMissingError' || name === 'AuthInvalidTokenResponseError') return { ok: false, reason: 'session-expired', code }
-  // 通信そのものが失敗した(supabase-js は AuthRetryableFetchError を返す。status は 0 のことがある)
-  if (record.name === 'AuthRetryableFetchError' || record.status === 0) return { ok: false, reason: 'network', code }
+  // 通信そのものが失敗した(supabase-js は AuthRetryableFetchError を返す。status は 0 のことがある)。
+  // supabase-js は 500〜530 の応答も AuthRetryableFetchError にするが、500 はサーバーが断った結果(使えない招待の登録など)なので
+  // 通信の失敗にしない。502〜504 は途中の中継の失敗なので通信の失敗のまま
+  const retryable = record.name === 'AuthRetryableFetchError' && (status === undefined || (status >= 502 && status <= 504))
+  if (retryable || record.status === 0) return { ok: false, reason: 'network', code }
   if (code !== undefined && INVALID_CODE.has(code)) return { ok: false, reason: 'invalid-code', code }
   if (code !== undefined && INVALID_CREDENTIALS.has(code)) return { ok: false, reason: 'invalid-credentials', code }
   if (code !== undefined && WEAK_PASSWORD.has(code)) return { ok: false, reason: 'weak-password', code }

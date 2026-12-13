@@ -94,7 +94,7 @@ export function HelpScreen() {
           <Terms items={MENU} />
         </Part>
         <Part id="help-sign-in" title="ログイン">
-          <p className={styles.text}>パスワードを入れたあと、認証アプリに出ている6桁のコードを入れます。</p>
+          <p className={styles.text}>アカウント名とパスワードを入れたあと、認証アプリに出ている6桁のコードを入れます。</p>
           <p className={styles.text}>スマートフォンと PC など2台に認証アプリを登録しておくと、片方をなくしてもログインできます。追加は Account の「ログインとセキュリティ」からできます。</p>
         </Part>
         <Part id="help-data" title="データについて">

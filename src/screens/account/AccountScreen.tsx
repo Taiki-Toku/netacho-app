@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { DISPLAY_NAME_MAX, normalizeDisplayName } from '../../data/displayName.ts'
 import { useFocusOnShow } from '../../lib/useFocusOnShow.ts'
+import { accountNameOf } from '../../lib/loginId.ts'
 import { hrefFor, type AccountPage } from '../../app/router.ts'
 import { settingsBack } from '../../app/settingsBack.ts'
 import type { Account } from '../../app/session.ts'
@@ -12,6 +13,7 @@ import pageStyles from '../../components/page.module.css'
 import { AuthenticatorScreen } from '../security/AuthenticatorScreen.tsx'
 import { PasswordScreen } from '../security/PasswordScreen.tsx'
 import { SecurityScreen } from '../security/SecurityScreen.tsx'
+import { InvitesScreen } from './InvitesScreen.tsx'
 import securityStyles from '../security/security.module.css'
 import styles from './AccountScreen.module.css'
 
@@ -21,7 +23,7 @@ export function AccountScreen({ account, page }: { account: Account; page: Accou
   // 「戻る」は、アカウントを開く前に見ていた画面へ(設定の「戻る」と同じ仕組み)
   const back = settingsBack()
 
-  const section = page === 'profile' ? 'profile' : 'security'
+  const section = page === 'profile' ? 'profile' : page === 'invites' ? 'invites' : 'security'
   // 区分・下の段が変わるたびに、中の見出し(各画面の h1、tabIndex={-1})へフォーカスを移す
   const contentRef = useFocusOnShow<HTMLDivElement>(page)
 
@@ -44,6 +46,13 @@ export function AccountScreen({ account, page }: { account: Account; page: Accou
               Security
             </a>
           </li>
+          {account.invites === null ? null : (
+            <li>
+              <a className={styles.navItem} href={hrefFor({ name: 'account', page: 'invites' })} aria-current={section === 'invites' ? 'page' : undefined}>
+                Invites
+              </a>
+            </li>
+          )}
         </ul>
       </nav>
       <div className={styles.content} ref={contentRef}>
@@ -51,6 +60,7 @@ export function AccountScreen({ account, page }: { account: Account; page: Accou
         {page === 'security' ? <SecurityScreen auth={account.auth} /> : null}
         {page === 'password' ? <PasswordScreen auth={account.auth} email={account.email} /> : null}
         {page === 'authenticator' ? <AuthenticatorScreen auth={account.auth} /> : null}
+        {page === 'invites' ? (account.invites === null ? <Profile account={account} /> : <InvitesScreen invites={account.invites} />) : null}
       </div>
     </div>
   )
@@ -81,10 +91,18 @@ function Profile({ account }: { account: Account }) {
           </h2>
           <dl className={styles.rows}>
             <DisplayNameRow account={account} onNotice={setNotice} />
-            <div className={styles.row}>
-              <dt>メールアドレス</dt>
-              <dd>{account.email ?? '—'}</dd>
-            </div>
+            {/* 招待で入った人は内部のメールアドレスを出さず、アカウント名を出す */}
+            {accountNameOf(account.email) === null ? (
+              <div className={styles.row}>
+                <dt>メールアドレス</dt>
+                <dd>{account.email ?? '—'}</dd>
+              </div>
+            ) : (
+              <div className={styles.row}>
+                <dt>アカウント名</dt>
+                <dd>{accountNameOf(account.email)}</dd>
+              </div>
+            )}
           </dl>
           <button type="button" className={securityStyles.secondary} onClick={account.signOut}>
             ログアウト

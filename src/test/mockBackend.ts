@@ -1,7 +1,7 @@
 // Supabase モードの試験用の Backend。通信はせず、ログインの状態とネタ・公式フィードの一覧を手元で持つ
 import { normalizeDisplayName } from '../data/displayName.ts'
 import { vi } from 'vitest'
-import type { AuthApi, AuthResult, Backend, OpensApi, SavesApi, SessionStatus, TotpFactor } from '../data/backend.ts'
+import type { AuthApi, AuthResult, Backend, InviteRow, InvitesApi, Membership, MemberRow, OpensApi, SavesApi, SessionStatus, TotpFactor } from '../data/backend.ts'
 import type { FeedEntry, Item } from '../data/types.ts'
 
 interface MockOptions {
@@ -21,7 +21,14 @@ interface MockOptions {
   factors?: TotpFactor[]
   /** 最初の状態を2段目待ちにする(認証アプリがあり、aal1 のまま開き直した) */
   secondStep?: boolean
+  /** app_users の本人の行(既定はオーナー) */
+  membership?: Membership | null
+  /** 招待での登録の結果 */
+  signUpResult?: AuthResult
 }
+
+/** 試験の招待コード(架空) */
+export const MOCK_INVITE_CODE = 'a'.repeat(64)
 
 /** 試験の認証アプリで通る6桁 */
 export const MOCK_TOTP = '246810'
@@ -37,7 +44,32 @@ export function mockBackend({
   passwordResult = { ok: true },
   factors = [],
   secondStep = false,
+  membership = { isOwner: true, mfaRequired: false },
+  signUpResult = { ok: true },
 }: MockOptions = {}) {
+  // fail:本人の行を読むと通信の失敗になる(試験の途中で切り替える)
+  const member = { value: membership, fail: false }
+  // 招待と利用者(オーナーの画面の試験用)
+  const roster = { invites: [] as InviteRow[], members: [{ userId: 'owner', account: null, isOwner: true, joinedAt: '2026-11-19T00:00:00Z' }] as MemberRow[], next: 1 }
+  const invites = {
+    create: vi.fn<InvitesApi['create']>((note) => {
+      const id = `invite-${roster.next++}`
+      roster.invites.unshift({ id, note, createdAt: '2026-12-13T00:00:00Z', expiresAt: '2026-12-16T00:00:00Z', status: 'unused', account: null })
+      return Promise.resolve(MOCK_INVITE_CODE)
+    }),
+    list: vi.fn<InvitesApi['list']>(() => Promise.resolve(roster.invites.map((row) => ({ ...row })))),
+    revoke: vi.fn<InvitesApi['revoke']>((id) => {
+      const row = roster.invites.find((other) => other.id === id && other.status === 'unused')
+      if (row !== undefined) row.status = 'revoked'
+      return Promise.resolve(row !== undefined)
+    }),
+    members: vi.fn<InvitesApi['members']>(() => Promise.resolve(roster.members.map((row) => ({ ...row })))),
+    remove: vi.fn<InvitesApi['remove']>((userId) => {
+      const before = roster.members.length
+      roster.members = roster.members.filter((row) => row.isOwner || row.userId !== userId)
+      return Promise.resolve(roster.members.length !== before)
+    }),
+  }
   // アカウントの保存(user_saves の代わり。本人の行だけ)
   const account = { saved: [...accountSaved], fail: savesFail, opened: [] as string[] }
   function guard(): Promise<void> {
@@ -145,11 +177,24 @@ export function mockBackend({
         set('signed-out')
         return Promise.resolve()
       }),
+      // 通れば、招待で入った人としてログイン済み(aal1、認証アプリは未登録)
+      signUpWithInvite: vi.fn<AuthApi['signUpWithInvite']>((account) => {
+        if (signUpResult.ok) {
+          member.value = { isOwner: false, mfaRequired: true }
+          displayName = account
+          set('signed-in')
+        }
+        return Promise.resolve(signUpResult)
+      }),
+      membership: vi.fn<AuthApi['membership']>(() =>
+        member.fail ? Promise.reject(new Error('network')) : Promise.resolve(member.value === null ? null : { ...member.value }),
+      ),
     },
     saves,
     opens,
+    invites,
     loadItems: vi.fn(loadItems),
     loadFeed: vi.fn(loadFeed),
   } satisfies Backend
-  return Object.assign(backend, { account, totp })
+  return Object.assign(backend, { account, totp, member, roster })
 }

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BrandMark } from '../components/BrandMark.tsx'
 import type { AuthApi, AuthResult } from '../data/backend.ts'
+import { loginEmailOf } from '../lib/loginId.ts'
 import pageStyles from '../components/page.module.css'
 import styles from './LoginScreen.module.css'
 
@@ -17,7 +18,7 @@ function failureMessage(result: AuthResult & { ok: false }, sending = false): st
     case 'invalid-code':
       return 'コードが違うか、期限が切れています。'
     case 'invalid-credentials':
-      return 'メールアドレスかパスワードが違います。'
+      return 'アカウントかパスワードが違います。'
     case 'rate-limit':
       return sending ? 'コードを送る回数の上限に達しました。しばらく待ってから、もう一度試してください。' : '回数の上限に達しました。しばらく待ってから、もう一度試してください。'
     case 'not-allowed':
@@ -139,7 +140,8 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
   async function signInWithPassword() {
     setBusy(true)
     setMessage('確認しています…')
-    const result = await auth.signInWithPassword(email.trim(), password)
+    // 招待で入った人はアカウント名で入る(@ が無ければ内部のメールアドレスの形にする)
+    const result = await auth.signInWithPassword(loginEmailOf(email), password)
     if (result.ok) {
       await afterFirstStep()
       return
@@ -211,13 +213,17 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
         {step === 'password' ? (
           <form className={styles.form} onSubmit={onSubmitPassword}>
             <label className={styles.label} htmlFor="login-email">
-              メールアドレス
+              メールアドレスまたはアカウント名
             </label>
             <input
               ref={emailRef}
               id="login-email"
               className={styles.input}
-              type="email"
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoComplete="username"
               required
               value={email}
