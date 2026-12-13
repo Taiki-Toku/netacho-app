@@ -56,7 +56,7 @@ interface Freshness {
   newVulnCount: number
 }
 
-function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: boolean, fresh: Freshness) {
+function newsScreenFor(route: Route, data: LoadedData, homeIntro: boolean, fresh: Freshness) {
   switch (route.name) {
     case 'home':
       return <HomeScreen data={data} intro={homeIntro} newVulnCount={fresh.newVulnCount} />
@@ -81,17 +81,24 @@ function screenFor(route: Route, data: LoadedData, loadedAt: Date, homeIntro: bo
       return <TimelineScreen data={data} tag={route.tag} />
     case 'weekly':
       return <WeeklyScreen data={data} end={route.end} />
+  }
+}
+
+function settingsScreenFor(route: Route, loadedAt: Date | null) {
+  switch (route.name) {
     case 'settings':
       return <SettingsScreen loadedAt={loadedAt} />
     case 'help':
       return <HelpScreen />
     case 'account':
       return <AccountRoute page={route.page} loadedAt={loadedAt} />
+    default:
+      return null
   }
 }
 
 /** アカウント:ログイン中だけ。ログインしていない(見本のデータ)ときは設定へ */
-function AccountRoute({ page, loadedAt }: { page: AccountPage; loadedAt: Date }) {
+function AccountRoute({ page, loadedAt }: { page: AccountPage; loadedAt: Date | null }) {
   const account = useAccount()
   return account === null ? <SettingsScreen loadedAt={loadedAt} /> : <AccountScreen account={account} page={page} />
 }
@@ -148,9 +155,10 @@ function Shell() {
   const state = useData()
   const reload = useReloadData()
   const data = state.status === 'ready' ? state.data : null
+  const settingsScreen = state.status === 'loading' ? null : settingsScreenFor(route, state.status === 'ready' ? state.loadedAt : null)
   const genres = useMemo(() => (data === null ? [] : data.genres), [data])
   const savedCount = useUserState().saved.length
-  const vulnCount = data === null ? 0 : vulnerabilities(data.feed).length
+  const vulnCount = state.status === 'error' ? undefined : data === null ? 0 : vulnerabilities(data.feed).length
   const date = data === null ? null : latestDate(data.items)
 
   // 公式情報の「新着」(詳細設計 5.12.3)。前に見た時刻は端末の中だけ(DB には書かない)
@@ -189,7 +197,7 @@ function Shell() {
   }
 
   // 画面の種類が変わったら、一覧(と設定から戻った画面)なら前にいた位置へ、それ以外は先頭へ(絞り込みを変えただけのときは動かさない。詳細設計 5.7.3)
-  useScrollMemory({ screenKey: screenKey(route), ready: data !== null, keepsPosition })
+  useScrollMemory({ screenKey: screenKey(route), ready: data !== null || settingsScreen !== null, keepsPosition })
 
   // 引っぱって更新で指に付けて動かす枠(上のバー・ジャンルのタブ・本文)。下のメニュー・「先頭へ戻る」・トーストはこの外
   const pullRef = useRef<HTMLDivElement>(null)
@@ -231,11 +239,11 @@ function Shell() {
             {updateAvailable ? <UpdateNotice /> : null}
             {state.status === 'loading' ? (
               <LoadingState />
-            ) : state.status === 'error' ? (
+            ) : state.status === 'error' && settingsScreen === null ? (
               <ErrorState detail={state.message} onRetry={reload} />
-            ) : state.data.source === 'supabase' && state.data.items.length === 0 && !isSettingsLike(route) ? (
+            ) : data?.source === 'supabase' && data.items.length === 0 && settingsScreen === null ? (
               // Supabase から1本も読めないとき。RLS で許可ユーザー以外は 0 行になる(エラーにはならない)。
-              // 設定とアカウントの画面だけは出す(アカウントにログアウトのボタンがあるため)
+              // 設定・アカウント・使い方は開ける(アカウントにログアウトのボタンがあるため)
               <EmptyState title="表示できるニュースがありません" text="このアカウントには閲覧の許可がない可能性があります。" spaced />
             ) : (
               <div className={hasRail(route) ? styles.contentGrid : route.name === 'item' ? styles.contentDetail : styles.contentSingle}>
@@ -245,9 +253,9 @@ function Shell() {
                   className={tabSwipe ? `${styles.mainColumn} ${styles.tabSwipe}` : styles.mainColumn}
                   {...(tabSwipe ? tabSwipeHandlers : {})}
                 >
-                  {screenFor(route, state.data, state.loadedAt, !homeIntroPlayed, { newSince, newVulnCount })}
+                  {settingsScreen ?? (data === null ? null : newsScreenFor(route, data, !homeIntroPlayed, { newSince, newVulnCount }))}
                 </section>
-                {hasRail(route) ? <RightRail data={state.data} /> : null}
+                {data !== null && hasRail(route) ? <RightRail data={data} /> : null}
               </div>
             )}
           </main>

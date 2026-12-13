@@ -7,7 +7,7 @@ import { rowsToFeed } from './data/feedRow.ts'
 import type { FeedEntry } from './data/types.ts'
 import genresJson from '../fixtures/genres.json'
 import { MOCK_TOTP, mockBackend } from './test/mockBackend.ts'
-import { freshUserStore, waitForHeading } from './test/renderApp.tsx'
+import { follow, freshUserStore, waitForHeading } from './test/renderApp.tsx'
 import { fullSample } from './test/sampleData.ts'
 
 function renderSupabase(backend: ReturnType<typeof mockBackend>, hash = '') {
@@ -180,6 +180,49 @@ describe('Supabase モード:ネタの読み込み', () => {
     fireEvent.click(screen.getByRole('button', { name: 'もう一度読み込む' }))
     expect(await waitForHeading('今日のニュース')).toBeInTheDocument()
     expect(backend.loadItems).toHaveBeenCalledTimes(2)
+  })
+
+  it('ニュースを読めないときもメニューから設定・使い方・アカウントを開けて、プロフィールからログアウトできる', async () => {
+    const backend = mockBackend({ signedIn: true, loadItems: () => Promise.reject(new Error('通信に失敗しました')) })
+    renderSupabase(backend)
+    expect(await screen.findByRole('alert')).toHaveTextContent('データを読み込めませんでした')
+    const main = within(screen.getByRole('main'))
+
+    function openAccountMenuLink(name: string) {
+      fireEvent.click(screen.getByRole('button', { name: 'アカウント' }))
+      follow(screen.getByRole('link', { name }))
+    }
+
+    openAccountMenuLink('About')
+    expect(await waitForHeading('このアプリについて')).toHaveFocus()
+    expect(main.getByText('最後に読み込んだ時刻')).toBeInTheDocument()
+    expect(main.getByText('読み込めませんでした', { selector: 'dd' })).toBeInTheDocument()
+    expect(main.queryByRole('alert')).not.toBeInTheDocument()
+
+    openAccountMenuLink('Help')
+    expect(await waitForHeading('使い方')).toHaveFocus()
+    expect(main.getByRole('heading', { name: '画面の見方' })).toBeInTheDocument()
+
+    const official = within(screen.getByRole('navigation', { name: 'OFFICIAL' }))
+    const vulnerabilityLink = official.getByRole('link', { name: /^脆弱性/ })
+    expect(vulnerabilityLink).toHaveAccessibleName('脆弱性')
+    follow(vulnerabilityLink)
+    expect(await main.findByRole('alert')).toHaveTextContent('データを読み込めませんでした')
+    expect(main.getByRole('button', { name: 'もう一度読み込む' })).toBeInTheDocument()
+    expect(main.queryByText('表示できるニュースがありません')).not.toBeInTheDocument()
+
+    openAccountMenuLink('Account')
+    expect(await waitForHeading('プロフィール')).toHaveFocus()
+    const accountNav = within(screen.getByRole('navigation', { name: 'アカウントの区分' }))
+    follow(accountNav.getByRole('link', { name: 'Security' }))
+    expect(await waitForHeading('ログインとセキュリティ')).toHaveFocus()
+    follow(accountNav.getByRole('link', { name: 'Profile' }))
+    expect(await waitForHeading('プロフィール')).toHaveFocus()
+    expect(backend.loadItems).toHaveBeenCalledTimes(1)
+    fireEvent.click(main.getByRole('button', { name: 'ログアウト' }))
+    expect(await waitForHeading('ログイン')).toBeInTheDocument()
+    expect(backend.auth.signOut).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('heading', { name: 'プロフィール' })).not.toBeInTheDocument()
   })
 
   it('0件のときは、許可ユーザーでない可能性を出す。設定の画面は出る(ログアウトできる)', async () => {
