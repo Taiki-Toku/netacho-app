@@ -1,9 +1,9 @@
 // 設定(仕様 4 章の 8):アプリの設定。ログイン中は、アカウントの項目を Account(#/account、詳細設計 9.3)に移し、入口だけを置く。
 // ログインしていない(見本のデータ)ときは、この端末のデータ(件数、残っていれば前の版の評価・メモの件数、削除)。どちらも、このアプリについて(版と最後に読み込んだ時刻)
 // Supabase モード(ログインあり)では保存はアカウントにあり、ログアウトで端末のデータが消える(詳細設計 7.4)
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useFocusOnShow } from '../lib/useFocusOnShow.ts'
-import { hrefFor, settingsOrigin } from '../app/router.ts'
+import { settingsBack } from '../app/settingsBack.ts'
 import { useAccount } from '../app/session.ts'
 import { BrandMark } from '../components/BrandMark.tsx'
 import { Icon } from '../components/Icon.tsx'
@@ -88,22 +88,12 @@ export function SettingsScreen({ loadedAt }: SettingsScreenProps) {
     setNotice('この端末のデータを削除しました')
   }
 
-  // 「戻る」は、設定を開く前に見ていた画面へ(ジャンルのタブ・絞り込み・開いていた詳細は URL に入っている)。
-  // 前の画面が分かるときは履歴を1つ戻る(ブラウザーの戻ると同じ。履歴に積まないので、その後の「戻る」も自然に続く。
-  // 一覧と詳細の読んでいた位置は useScrollMemory が戻す)。分からないとき(設定を直接開いた)はトップへ
-  const origin = settingsOrigin()
-  const backHref = hrefFor(origin ?? { name: 'home' })
-
-  function goBack(event: MouseEvent<HTMLAnchorElement>) {
-    // 新しいタブで開く操作(修飾キー・中ボタン)は、ふつうのリンクのまま
-    if (origin === null || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    event.preventDefault()
-    window.history.back()
-  }
+  // 「戻る」は、設定を開く前に見ていた画面へ(一覧と詳細の読んでいた位置は useScrollMemory が戻す)
+  const back = settingsBack()
 
   return (
     <section aria-labelledby="settings-title">
-      <a className={styles.back} href={backHref} onClick={goBack}>
+      <a className={styles.back} href={back.href} onClick={back.onClick}>
         <Icon name="back" />
         戻る
       </a>

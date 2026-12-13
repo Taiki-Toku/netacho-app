@@ -438,7 +438,7 @@ describe('Supabase モード:ログアウト', () => {
     expect(screen.getByText('未設定')).toBeInTheDocument()
   })
 
-  it('右上のアカウントのメニュー:メールアドレスと Account・About・Weekly digest・Sign out(Saved は下のナビと左の列にある)。Esc で閉じる', async () => {
+  it('右上のアカウントのメニュー:メールアドレスと Account・About・Help・Weekly digest・Sign out(Saved は下のナビと左の列にある)。Esc で閉じる', async () => {
     const backend = mockBackend({ signedIn: true, loadItems: () => Promise.resolve(fullSample.items) })
     renderSupabase(backend, '')
     await waitForHeading('今日のニュース')
@@ -451,6 +451,7 @@ describe('Supabase モード:ログアウト', () => {
     expect(within(panel()).getByText('owner@example.com')).toBeInTheDocument()
     expect(within(panel()).getByRole('link', { name: 'Account' })).toHaveAttribute('href', '#/account')
     expect(within(panel()).getByRole('link', { name: 'About' })).toHaveAttribute('href', '#/settings')
+    expect(within(panel()).getByRole('link', { name: 'Help' })).toHaveAttribute('href', '#/help')
     expect(within(panel()).queryByRole('link', { name: 'Saved' })).not.toBeInTheDocument()
     expect(within(panel()).getByRole('link', { name: 'Weekly digest' })).toHaveAttribute('href', '#/weekly')
     within(panel()).getByRole('link', { name: 'Account' }).focus()

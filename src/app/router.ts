@@ -35,6 +35,8 @@ export type Route =
   | { name: 'weekly'; end: string | null }
   /** 設定(アプリの設定) */
   | { name: 'settings' }
+  /** 使い方(招待された人向けのヘルプ) */
+  | { name: 'help' }
   /** アカウント(ログイン中だけ。詳細設計 9.3):Profile、Security(ログインとセキュリティ)と、その中のパスワードの再設定・認証アプリの登録、Invites(オーナーだけ) */
   | { name: 'account'; page: AccountPage }
 
@@ -133,6 +135,8 @@ export function parseHash(hash: string): Route {
       return { name: 'weekly', end: asArchiveDate(second) }
     case 'account':
       return { name: 'account', page: asAccountPage(second, parts[2]) }
+    case 'help':
+      return { name: 'help' }
     case 'settings':
       // 前の版の #/settings/security… は、アカウントの同じページへ(ブックマーク・開いたままの画面のため)
       return second === 'security' ? { name: 'account', page: asAccountPage(second, parts[2]) } : { name: 'settings' }
@@ -181,6 +185,8 @@ export function hrefFor(route: Route): string {
       return route.end === null || route.end === '' ? '#/weekly' : `#/weekly/${encodeURIComponent(route.end)}`
     case 'settings':
       return '#/settings'
+    case 'help':
+      return '#/help'
     case 'account':
       switch (route.page) {
         case 'profile':
@@ -213,7 +219,8 @@ export function screenKey(route: Route): string {
     case 'timeline':
       return `timeline:${route.tag}`
     case 'settings':
-      return 'settings'
+    case 'help':
+      return route.name
     case 'account':
       return `account:${route.page}`
     default:
@@ -274,9 +281,9 @@ export function settingsOrigin(): Route | null {
   return isSettingsLike(route) ? null : route
 }
 
-/** 設定とアカウント:戻り先(前に見ていた画面)を覚える側の画面 */
+/** 設定・アカウント・使い方:戻り先(前に見ていた画面)を覚える側の画面 */
 export function isSettingsLike(route: Route): boolean {
-  return route.name === 'settings' || route.name === 'account'
+  return route.name === 'settings' || route.name === 'account' || route.name === 'help'
 }
 
 /** replaceRoute で URL を変えたことを useRoute に知らせる先(replaceState は hashchange を起こさないため) */

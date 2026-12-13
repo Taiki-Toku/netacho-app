@@ -32,7 +32,8 @@ interface Step {
   text: string
 }
 
-const STEPS: Record<'ios' | 'android', Step[]> = {
+/** ホーム画面に追加の手順。使い方の画面(HelpScreen)でも同じ文言を使う */
+export const HOME_SCREEN_STEPS: Record<'ios' | 'android', Step[]> = {
   ios: [
     { icon: 'share', text: 'Safari の共有のボタンを押します。見当たらないときは「…」のメニューから開きます' },
     { icon: 'plusSquare', text: 'メニューを下へ送り、「ホーム画面に追加」を選びます' },
@@ -64,7 +65,7 @@ export function AddToHomeScreen({ platform = detectHomeScreenPlatform() }: AddTo
         <>
           <p className={styles.text}>アイコンから開くと、毎朝のニュースにすぐ届きます。</p>
           <ol className={styles.steps}>
-            {STEPS[platform].map((step, index) => (
+            {HOME_SCREEN_STEPS[platform].map((step, index) => (
               <li key={step.text} className={styles.step}>
                 <span className={styles.number} aria-hidden="true">
                   {String(index + 1).padStart(2, '0')}
