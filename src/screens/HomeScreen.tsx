@@ -61,7 +61,7 @@ export function HomeScreen({ data, intro, newVulnCount = 0 }: HomeScreenProps) {
 
         {top !== undefined ? (
           <div className={step(3)}>
-            <div className={pageStyles.sectionHead}>
+            <div className={`${pageStyles.sectionHead} ${styles.listHead}`}>
               <h2 className={pageStyles.sectionTitle}>ニュース一覧</h2>
               <span className={pageStyles.caption}>全{list.length}本</span>
             </div>

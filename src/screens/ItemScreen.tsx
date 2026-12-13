@@ -114,6 +114,11 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
   }, [item.id])
 
   const backLabel = '一覧に戻る'
+  const hero = thumb.shown ? (
+    <div className={styles.hero}>
+      <Thumb thumb={thumb} eager />
+    </div>
+  ) : null
 
   return (
     <article className={styles.detail} aria-labelledby="item-title" {...swipeHandlers}>
@@ -137,15 +142,11 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
           <span>
             {nav.position} / {nav.total}
           </span>
+          {/* 保存ボタンは媒体・日付の行の右端に置き、要点までの距離を縮める(2026-12-13 デザイン会議 PR 91) */}
+          <span className={styles.metaSave}>
+            <SaveButton id={item.id} />
+          </span>
         </div>
-        <div className={styles.actions}>
-          <SaveButton id={item.id} labelled />
-        </div>
-        {thumb.shown ? (
-          <div className={styles.hero}>
-            <Thumb thumb={thumb} eager />
-          </div>
-        ) : null}
 
         {item.lead !== '' ? <p className={styles.lead}>{item.lead}</p> : null}
 
@@ -169,6 +170,10 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
           </section>
         ) : null}
 
+        {/* 写真は要点の後、本文の前に置く(要点を先に読めるように。2026-12-13 デザイン会議 PR 91)。
+            本文が無いときは、要点の箱に寄せた AI の注記の後に置く */}
+        {body.length > 0 ? hero : null}
+
         {/* 本文:points と summary の両方があるときだけ、summary を段落に分けて出す(points が無いときは上の要点の欄に出すので、2回出さない) */}
         {body.length > 0 ? (
           <section className={styles.body} aria-labelledby="item-body">
@@ -186,6 +191,7 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
 
         {/* AI の注記は、本文の後(本文が無ければ要点の後) */}
         {item.points.length > 0 || item.summary !== '' ? <p className={styles.aiNoteBlock}>要点と本文は、元の記事をもとにAIがまとめたものです。</p> : null}
+        {body.length === 0 ? hero : null}
 
         {item.excerpt !== '' ? (
           <section className={styles.excerpt} aria-labelledby="item-excerpt">
