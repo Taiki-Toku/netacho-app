@@ -109,6 +109,7 @@ export function InvitesScreen({ invites, origin = window.location.origin }: { in
       setCopied(true)
       setNotice('招待のリンクをコピーしました。相手にだけ送ってください。')
     } catch {
+      setCopied(false)
       setNotice('コピーできませんでした。QR コードを読み取ってもらってください。')
     }
   }

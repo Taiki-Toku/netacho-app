@@ -73,6 +73,7 @@ export function AuthenticatorScreen({ auth, now = () => new Date(), required = f
       // コピーした秘密は、ユニバーサルクリップボードでほかの端末に渡ることがあるため、上書きを勧める
       setNotice('セットアップキーをコピーしました。認証アプリに貼り付けたあと、別の文字をコピーしてクリップボードから消してください。')
     } catch {
+      setCopied(false)
       // コピーできないときは、キーの文字を選んだ状態にして、端末のコピーを使えるようにする
       const key = keyRef.current
       const selection = window.getSelection()

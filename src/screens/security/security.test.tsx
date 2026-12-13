@@ -152,6 +152,8 @@ describe('認証アプリを登録', () => {
     expect(copy).toHaveTextContent('コピーしました')
     fireEvent.click(copy)
     expect(await screen.findByText(/選択したセットアップキーを、端末のメニューからコピーしてください/)).toBeInTheDocument()
+    // 成功の直後に失敗しても、ボタンは成功の表示のままにしない
+    expect(copy).toHaveTextContent('キーをコピー')
     // 失敗したら、キーの文字を選んだ状態にする
     expect(window.getSelection()?.toString().replace(/\s/g, '')).toBe('ABCDEFGH')
   })
