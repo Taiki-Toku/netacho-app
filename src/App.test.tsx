@@ -53,6 +53,25 @@ describe('App(骨組み)', () => {
     window.location.hash = ''
   })
 
+  it('ジャンルの帯はホームとジャンルの画面だけに出し、記事・公式情報・脆弱性・保存では隠す(デザイン会議 C7)', async () => {
+    renderApp('', sample)
+    await waitForHeading('今日のニュース')
+    expect(screen.getByRole('navigation', { name: 'ジャンルのタブ' })).toBeInTheDocument()
+    for (const [hash, heading] of [
+      ['#/feed', '公式のお知らせ'],
+      ['#/vuln', '脆弱性'],
+      ['#/saved', '保存したニュース'],
+    ] as const) {
+      window.location.hash = hash
+      await waitForHeading(heading)
+      expect(screen.queryByRole('navigation', { name: 'ジャンルのタブ' })).not.toBeInTheDocument()
+    }
+    window.location.hash = '#/genre/work'
+    await waitForHeading('仕事・自動化')
+    expect(screen.getByRole('navigation', { name: 'ジャンルのタブ' })).toBeInTheDocument()
+    window.location.hash = ''
+  })
+
   it('知らないハッシュ(#/preferences など)はトップに落ちる', async () => {
     renderApp('#/preferences', sample)
     expect(await waitForHeading('今日のニュース')).toBeInTheDocument()

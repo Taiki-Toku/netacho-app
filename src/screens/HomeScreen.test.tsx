@@ -101,7 +101,8 @@ describe('トップ(今朝のネタ)', () => {
     const rows = within(list).getAllByRole('listitem')
     expect(rowHrefs(list)).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `#/item/2026-01-02-0${n}`))
     rows.forEach((row, index) => {
-      expect(row).toHaveTextContent(new RegExp(`^${index + 1}`))
+      // 見える番号は「01」の形で、ジャンル名の行の頭(番組の進行表。デザイン会議 案1)
+      expect(row).toHaveTextContent(new RegExp(`^${String(index + 1).padStart(2, '0')}`))
     })
     expect(screen.queryByText('架空:前の日の放送の1本目')).not.toBeInTheDocument()
     // 読み上げの番号(li の value)も放送順。リードも行に出る
@@ -178,11 +179,11 @@ describe('トップ(今朝のネタ)', () => {
   it('画像なし:行は画像の場所を取らず、媒体名と日付の文字だけ(頭文字の札は出さない)。URL が使えなければジャンル名', async () => {
     const list = await renderHome()
     const rows = within(list).getAllByRole('listitem')
-    // 02 は画像あり:番号・文章・画像・出典の段の4つ
-    expect(rows[1]!.children).toHaveLength(4)
-    // 03 は画像が無い:番号・文章・出典の段の3つだけ(画像の枠を置かない)。媒体名は https://example.com/c から
+    // 02 は画像あり:文章・画像・出典の段の3つ(番号は文章の中のジャンル名の行)
+    expect(rows[1]!.children).toHaveLength(3)
+    // 03 は画像が無い:文章・出典の段の2つだけ(画像の枠を置かない)。媒体名は https://example.com/c から
     expect(rows[2]!.querySelector('img')).toBeNull()
-    expect(rows[2]!.children).toHaveLength(3)
+    expect(rows[2]!.children).toHaveLength(2)
     expect(within(rows[2]!).queryByText('E', { selector: 'span' })).not.toBeInTheDocument()
     expect(within(rows[2]!).getByText('example.com')).toBeInTheDocument()
     // 07 は URL が javascript: → 媒体名の欄もジャンル名(プロダクト)。ジャンルの札と2か所に出る
@@ -194,8 +195,8 @@ describe('トップ(今朝のネタ)', () => {
     const row = within(list).getAllByRole('listitem')[1]!
     fireEvent.error(row.querySelector('img')!)
     expect(row.querySelector('img')).toBeNull()
-    // 番号・文章・出典の段の3つ(画像の枠が消える)
-    expect(row.children).toHaveLength(3)
+    // 文章・出典の段の2つ(画像の枠が消える)
+    expect(row.children).toHaveLength(2)
     expect(within(row).queryByText('E', { selector: 'span' })).not.toBeInTheDocument()
 
     const feature = screen.getByRole('article', { name: '架空:手順書の差分チェックを半自動にする' })

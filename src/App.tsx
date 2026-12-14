@@ -231,8 +231,9 @@ function Shell() {
         {/* 引っぱって更新(スマホのタッチだけ)。データを読めているときだけ受ける */}
         <PullIndicator targetRef={pullRef} enabled={state.status === 'ready'} />
         <TopBar route={route} dateLabel={date === null ? '' : `最新配信 ${formatDateHeader(date)}`} data={data} />
-        {/* 設定・アカウントではジャンルの帯を出さない(ニュースを選ぶ画面ではないため。2026-12-12 Codex とのデザイン会議) */}
-        {isSettingsLike(route) ? null : <GenreTabs route={route} genres={genres} />}
+        {/* ジャンルの帯は、ジャンルを選ぶ画面(ホームとジャンル)だけに出す。記事・脆弱性・公式情報・保存などでは隠し、
+            スマホの画面の上を本文に使う(2026-12-14 デザイン会議 C7、オーナーが画像で選択。前は設定・アカウントだけ隠していた) */}
+        {route.name === 'home' || route.name === 'genre' ? <GenreTabs route={route} genres={genres} /> : null}
         <div className={styles.workspace}>
           <Sidebar route={route} genres={genres} vulnCount={vulnCount} savedCount={savedCount} newFeedCount={newFeedCount} newVulnCount={newVulnCount} />
           <main id="main" className={styles.main} tabIndex={-1}>
