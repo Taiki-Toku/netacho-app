@@ -256,7 +256,7 @@ export function LoginScreen({ auth, onSignedIn, secondStep = false }: LoginScree
           </form>
         ) : step === 'totp' ? (
           <form className={styles.form} onSubmit={onSubmitTotp}>
-            <p className={styles.sentTo}>2段階認証:認証アプリに表示されている6桁のコードを入力してください。</p>
+            <p className={styles.sentTo}>認証アプリに表示されている6桁の確認コードを入力してください。</p>
             <label className={styles.label} htmlFor="login-totp">
               確認コード
             </label>

@@ -317,4 +317,9 @@
   .connect {
     grid-template-columns: 1fr;
   }
+
+  .qr {
+    width: var(--qr-size-sm);
+    height: var(--qr-size-sm);
+  }
 }
