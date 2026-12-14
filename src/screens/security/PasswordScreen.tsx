@@ -51,9 +51,9 @@ export function PasswordScreen({ auth, email }: { auth: AuthApi; email: string |
 
   return (
     <section aria-labelledby="password-title">
-      <a className={styles.back} href={securityHref}>
+      <a className={styles.back} href={securityHref} aria-label="ログインとセキュリティに戻る">
         <Icon name="back" />
-        ログインとセキュリティに戻る
+        ログインとセキュリティ
       </a>
       <h1 id="password-title" className={pageStyles.heading} tabIndex={-1}>
         パスワードを再設定

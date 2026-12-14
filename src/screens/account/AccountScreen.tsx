@@ -26,9 +26,12 @@ export function AccountScreen({ account, page }: { account: Account; page: Accou
   const section = page === 'profile' ? 'profile' : page === 'invites' ? 'invites' : 'security'
   // 区分・下の段が変わるたびに、中の見出し(各画面の h1、tabIndex={-1})へフォーカスを移す
   const contentRef = useFocusOnShow<HTMLDivElement>(page)
+  // 下の段(パスワードの再設定・認証アプリの登録)は、スマホでは上の「戻る」とタブを出さず、中の「‹ ログインとセキュリティ」だけにする
+  // (iPhone の設定・Google アカウントと同じく、親へ戻る道を1つにする。PC の左の列は区分の移動としてそのまま。docs/design-review/2026-12-14-back-link.md)
+  const subPage = page === 'password' || page === 'authenticator'
 
   return (
-    <div className={styles.layout}>
+    <div className={subPage ? `${styles.layout} ${styles.subPage}` : styles.layout}>
       <nav className={styles.nav} aria-label="アカウントの区分">
         <a className={styles.back} href={back.href} onClick={back.onClick}>
           <Icon name="back" />

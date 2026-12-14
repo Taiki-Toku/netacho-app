@@ -190,3 +190,18 @@ describe('認証アプリを登録', () => {
     expect(screen.getByRole('button', { name: '登録を確認' })).toBeDisabled()
   })
 })
+
+describe('下の段の戻る(docs/design-review/2026-12-14-back-link.md)', () => {
+  it('パスワードの再設定と認証アプリの登録は、親へ戻るリンクを1つだけ持ち、見える文字は親の名前、読み上げは「に戻る」まで', () => {
+    const backend = mockBackend({ signedIn: true })
+    const securityHref = hrefFor({ name: 'account', page: 'security' })
+    for (const ui of [<PasswordScreen key="password" auth={backend.auth} email="owner@example.com" />, <AuthenticatorScreen key="authenticator" auth={backend.auth} />]) {
+      const { unmount } = render(ui)
+      const links = screen.getAllByRole('link', { name: 'ログインとセキュリティに戻る' })
+      expect(links).toHaveLength(1)
+      expect(links[0]).toHaveTextContent(/^ログインとセキュリティ$/)
+      expect(links[0]).toHaveAttribute('href', securityHref)
+      unmount()
+    }
+  })
+})

@@ -103,9 +103,9 @@ export function AuthenticatorScreen({ auth, now = () => new Date(), required = f
   return (
     <section aria-labelledby="authenticator-title">
       {required ? null : (
-        <a className={styles.back} href={securityHref}>
+        <a className={styles.back} href={securityHref} aria-label="ログインとセキュリティに戻る">
           <Icon name="back" />
-          ログインとセキュリティに戻る
+          ログインとセキュリティ
         </a>
       )}
       <h1 id="authenticator-title" className={pageStyles.heading} tabIndex={-1}>
