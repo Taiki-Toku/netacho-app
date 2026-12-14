@@ -43,20 +43,22 @@ export function ArticleRow({ item, genreLabel, order, headingLevel = 3, oneLineL
           </a>
         </Heading>
         {item.lead !== '' ? <p className={oneLineLead ? styles.summaryOneLine : styles.summary}>{item.lead}</p> : null}
-        <div className={styles.meta}>
-          <span>{itemSourceName(item, genreLabel)}</span>
-          {/* 公開日は出典と同じ補助情報の並びに(design_spec v3.9 の 3-1)。配信日では代わりにしない */}
-          <span>{formatPublishedDate(item.publishedAt)}</span>
-          <span className={styles.save}>
-            <SaveButton id={item.id} />
-          </span>
-        </div>
       </div>
       {thumb.shown ? (
         <div className={styles.thumb}>
           <Thumb thumb={thumb} />
         </div>
       ) : null}
+      {/* 出典・公開日・保存の行は、文章の箱の外に置く。スマホでは画像の列の下まで広げ、
+          写真の有無にかかわらず保存ボタンを行の右端にそろえる(2026-12-14 デザイン会議 L1) */}
+      <div className={styles.meta}>
+        <span>{itemSourceName(item, genreLabel)}</span>
+        {/* 公開日は出典と同じ補助情報の並びに(design_spec v3.9 の 3-1)。配信日では代わりにしない */}
+        <span>{formatPublishedDate(item.publishedAt)}</span>
+        <span className={styles.save}>
+          <SaveButton id={item.id} />
+        </span>
+      </div>
     </li>
   )
 }
