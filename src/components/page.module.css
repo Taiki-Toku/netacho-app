@@ -143,3 +143,16 @@
   border-top: var(--line-thin) solid var(--line);
   margin-top: var(--sp-5h);
 }
+
+/* 0件の箱はスマホでは低くし、何もない場所を目立たせすぎない(2026-12-14 デザイン会議 S2)。
+   元の .empty の後に置いて上書きする */
+@media (--bp-mobile) {
+  .empty,
+  .emptySpaced {
+    padding: var(--sp-7) var(--sp-4);
+  }
+
+  .emptySpaced {
+    margin-top: var(--sp-4);
+  }
+}

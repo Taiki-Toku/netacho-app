@@ -44,7 +44,7 @@ export function ArchiveScreen({ data, date, today }: ArchiveScreenProps) {
       <h1 id="archive-title" className={pageStyles.heading} tabIndex={-1}>
         バックナンバー
       </h1>
-      <p className={pageStyles.subtitle}>過去の日に配信されたニュースを、日付を選んで読めます。</p>
+      <p className={pageStyles.subtitle}>配信日を選んで読み返せます。</p>
 
       {latest === null ? (
         <EmptyState title="まだバックナンバーはありません" text="前の日の配信が届くと、ここで読めます。" spaced />
