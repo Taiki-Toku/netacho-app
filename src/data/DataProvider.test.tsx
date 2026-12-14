@@ -74,6 +74,20 @@ function stateText(): string {
   return screen.getByTestId('state').textContent
 }
 
+/**
+ * 最初の読み込みを act の中で終わらせ、画面が text になったことを確かめる。
+ * findByText だけだと、画面の文字が変わった直後(effect がまだ走っていない隙間)に次の操作へ進むことがあり、
+ * DataProvider の stateRef がまだ loading のままで、読み直しが始まらないことがあった(K-107)。
+ * act を抜けるときに React が描画と effect を流し切るので、stateRef とイベントの登録が今の状態にそろう。
+ * 前提:setup() の直後に await を挟まずに呼ぶこと。最初の読み込みがすぐ返る(Promise.resolve)見本でだけ使う(待ち続けはしない)。
+ */
+async function settleFirstLoad(text: string) {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(stateText()).toBe(text)
+}
+
 async function becomeVisible() {
   visibility = 'hidden'
   fireEvent(document, new Event('visibilitychange'))
@@ -107,7 +121,7 @@ describe('DataProvider の開き直しの読み直し(依頼 13-2、詳細設計
 
   it('TST-RF-01 表示に戻ったとき、loadedAt から 30 分以上なら裏で読み直し、未満なら読まない', async () => {
     const probe = setup([() => Promise.resolve(dataNamed('一回目')), () => Promise.resolve(dataNamed('二回目'))])
-    await screen.findByText(`ready:一回目:${START}:idle`)
+    await settleFirstLoad(`ready:一回目:${START}:idle`)
     expect(probe.calls()).toBe(1)
 
     // 29 分 59 秒:まだ読まない
@@ -124,7 +138,7 @@ describe('DataProvider の開き直しの読み直し(依頼 13-2、詳細設計
 
   it('TST-RF-01 非表示になっただけ(visible に戻らない)では読まない', async () => {
     const probe = setup([() => Promise.resolve(dataNamed('一回目'))])
-    await screen.findByText(`ready:一回目:${START}:idle`)
+    await settleFirstLoad(`ready:一回目:${START}:idle`)
     clock = START + STALE_AFTER_MS * 3
     visibility = 'hidden'
     await act(async () => {
@@ -136,7 +150,7 @@ describe('DataProvider の開き直しの読み直し(依頼 13-2、詳細設計
 
   it('TST-RF-01 pageshow の persisted が true で 30 分以上なら読み直す。persisted が false・30 分未満なら読まない', async () => {
     const probe = setup([() => Promise.resolve(dataNamed('一回目')), () => Promise.resolve(dataNamed('二回目'))])
-    await screen.findByText(`ready:一回目:${START}:idle`)
+    await settleFirstLoad(`ready:一回目:${START}:idle`)
 
     clock = START + STALE_AFTER_MS
     await pageShow(false)
@@ -164,7 +178,7 @@ describe('DataProvider の開き直しの読み直し(依頼 13-2、詳細設計
   it('TST-RF-02 裏の読み直しの間も今のデータが出たまま(読み込み中にならない)。読み直し中の2回目は始まらない', async () => {
     const second = deferred<LoadedData>()
     const probe = setup([() => Promise.resolve(dataNamed('一回目')), () => second.promise])
-    await screen.findByText(`ready:一回目:${START}:idle`)
+    await settleFirstLoad(`ready:一回目:${START}:idle`)
 
     clock = START + STALE_AFTER_MS
     await becomeVisible()
@@ -189,7 +203,7 @@ describe('DataProvider の開き直しの読み直し(依頼 13-2、詳細設計
 
   it('TST-RF-02 失敗したら今のデータのまま、トースト「最新に更新できませんでした」', async () => {
     const probe = setup([() => Promise.resolve(dataNamed('一回目')), () => Promise.reject(new Error('Failed to fetch'))])
-    await screen.findByText(`ready:一回目:${START}:idle`)
+    await settleFirstLoad(`ready:一回目:${START}:idle`)
     fireEvent.click(screen.getByRole('button', { name: 'refresh' }))
     await act(async () => {
       await lastRefresh
@@ -209,7 +223,7 @@ describe('DataProvider の開き直しの読み直し(依頼 13-2、詳細設計
 
   it('TST-RF-02 refresh で成功したら、データと loadedAt を差し替える(30 分の判定は refresh には無い)', async () => {
     setup([() => Promise.resolve(dataNamed('一回目')), () => Promise.resolve(dataNamed('二回目'))])
-    await screen.findByText(`ready:一回目:${START}:idle`)
+    await settleFirstLoad(`ready:一回目:${START}:idle`)
     clock = START + 1000
     fireEvent.click(screen.getByRole('button', { name: 'refresh' }))
     await act(async () => {
