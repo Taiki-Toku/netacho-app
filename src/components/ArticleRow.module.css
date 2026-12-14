@@ -1,10 +1,10 @@
 .row {
   /* 見出しのリンクの ::after を、この行の大きさに広げるための基準 */
   position: relative;
-  /* 列は 番号(あれば)・文章・画像(あれば)。段は 文章 と 出典・公開日・保存。
-     番号や画像が無い行は、その列の幅が 0 になり文章が広がる(間隔は gap ではなく各部品の margin で取る) */
+  /* 列は 文章・画像(あれば)。段は 文章 と 出典・公開日・保存。
+     画像が無い行は、その列の幅が 0 になり文章が広がる(間隔は gap ではなく画像の margin で取る) */
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   padding: var(--sp-4h) 0;
   border-bottom: var(--line-thin) solid var(--line-row);
   /* 500 本でも一覧がもたつかないよう、画面の外の行は描画を後回しにする */
@@ -12,19 +12,21 @@
   contain-intrinsic-size: auto var(--row-intrinsic-h);
 }
 
+.kicker {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
 .order {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  margin-right: var(--sp-4);
-  width: var(--order-w);
-  font-size: var(--fs-14);
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
   color: var(--muted);
-  line-height: var(--lh-loose);
   font-variant-numeric: tabular-nums;
 }
 
 .body {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   min-width: 0;
 }
@@ -73,7 +75,7 @@
 }
 
 .meta {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 2;
   display: flex;
   /* 公開日を足して(依頼 13-1)狭い幅では1行に収まらないことがあるため、折り返す。行の間は詰める */
@@ -93,7 +95,7 @@
 }
 
 .thumb {
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 1 / span 2;
   align-self: start;
   margin-left: var(--sp-4);
@@ -113,11 +115,6 @@
     padding: var(--sp-3) 0;
   }
 
-  .order {
-    width: var(--order-w-mobile);
-    margin-right: var(--sp-2);
-  }
-
   /* 画像は文章の段だけに置き、出典・公開日・保存の段を画像の列の下まで広げる */
   .thumb {
     grid-row: 1;
@@ -127,7 +124,7 @@
   }
 
   .meta {
-    grid-column: 2 / span 2;
+    grid-column: 1 / span 2;
   }
 
   .title {

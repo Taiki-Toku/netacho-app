@@ -84,8 +84,37 @@
   gap: var(--sp-2h);
 }
 
+/* スマホは 2×2 にし、名前と件数を横に並べた低いボタンにする。1件目の脆弱性を最初の画面に入れるため
+   (2026-12-14 デザイン会議 V1、オーナーが画像で選択)。押せる高さは 44px 以上を保つ */
 @media (--bp-mobile) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-2);
+    margin: var(--sp-3) 0;
+  }
+
+  .statCritical,
+  .statCriticalOn,
+  .statHigh,
+  .statHighOn,
+  .statMedium,
+  .statMediumOn,
+  .statLow,
+  .statLowOn {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    min-height: var(--sp-13);
+  }
+
+  .statLabel {
+    font-size: var(--fs-13);
+  }
+
+  .statCount {
+    font-size: var(--fs-20);
+    margin-top: 0;
   }
 }

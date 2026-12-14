@@ -30,13 +30,17 @@ export function ArticleRow({ item, genreLabel, order, headingLevel = 3, oneLineL
   return (
     // value:読み上げの番号を、見える放送順の番号(order)にそろえる(欠番があっても食い違わない)
     <li className={styles.row} value={order}>
-      {order !== undefined ? (
-        <span className={styles.order} aria-hidden="true">
-          {order}
-        </span>
-      ) : null}
       <div className={styles.body}>
-        <span className={pageStyles.label}>{genreLabel}</span>
+        {/* 放送順の番号は「01」の形でジャンル名の行の頭に置く(番組の進行表。2026-12-14 デザイン会議 案1、オーナーが画像で選択)。
+            読み上げは li の value で伝えるので、見える番号は読み上げない */}
+        <span className={styles.kicker}>
+          {order !== undefined ? (
+            <span className={styles.order} aria-hidden="true">
+              {String(order).padStart(2, '0')}
+            </span>
+          ) : null}
+          <span className={pageStyles.label}>{genreLabel}</span>
+        </span>
         <Heading className={styles.title}>
           <a className={styles.link} href={hrefFor({ name: 'item', id: item.id, from })}>
             {item.title !== '' ? item.title : '(見出しなし)'}
