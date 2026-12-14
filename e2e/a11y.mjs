@@ -23,7 +23,7 @@ const ROUTES = [
   ['記事', '#/item/2026-01-02-01'],
   ['公式情報', '#/feed'],
   ['脆弱性', '#/vuln'],
-  ['脆弱性の詳細', '#/vuln/feed-001'],
+  ['脆弱性の詳細', '#/vuln/feed-007'],
   ['保存', '#/saved'],
   ['バックナンバー', '#/archive'],
   ['さがす', '#/search?q=AI'],
@@ -57,6 +57,9 @@ try {
     for (const [name, hash] of ROUTES) {
       await page.goto(base + hash, { waitUntil: 'networkidle' })
       await page.waitForTimeout(300)
+      // 見本の ID の間違いで「見つかりません」の画面だけを検査しないよう、想定の画面が出たことを確かめる
+      const notFound = await page.getByText(/見つかりません/).count()
+      if (notFound > 0) throw new Error(`a11y:${vpName}・${name}(${hash})が「見つかりません」の画面になりました。見本の ID を確かめてください`)
       const result = await new AxeBuilder({ page }).withTags(TAGS).analyze()
       for (const v of result.violations) {
         found.push({
