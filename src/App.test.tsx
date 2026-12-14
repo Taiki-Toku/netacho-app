@@ -12,7 +12,7 @@ describe('App(骨組み)', () => {
     renderApp('', sample)
     expect(await waitForHeading('今日のニュース')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'NODAL ホーム' })).toHaveAttribute('href', '#/home')
-    expect(screen.getByText('1月3日 土曜日')).toBeInTheDocument()
+    expect(screen.getByText('最新配信 1月3日 土曜日')).toBeInTheDocument()
 
     // 左メニュー:ジャンルは fixtures から。「脆弱性」ジャンルは出さず、公式情報の「脆弱性」に一本化する
     const genres = screen.getByRole('navigation', { name: 'GENRES' })

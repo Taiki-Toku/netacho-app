@@ -146,12 +146,18 @@
   white-space: pre-line;
 }
 
+/* 箇条の印を出す(共通の初期化で消えているため、ここだけ戻す。2026-12-14 デザイン会議 D2) */
 .points {
   margin: var(--sp-2h) 0 0;
   padding-left: var(--sp-5);
+  list-style: disc;
   color: var(--ink-soft);
   font-size: var(--fs-15);
   line-height: var(--lh-text);
+}
+
+.points li::marker {
+  color: var(--accent);
 }
 
 /* 元記事の抜粋:手を加えずに引用するため、改行も空白もそのまま保つ */

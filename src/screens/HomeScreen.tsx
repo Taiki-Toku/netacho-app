@@ -12,7 +12,7 @@ import { bandProduct, countBySeverity, genreLabelMap, genreLabelOf, itemsOnDate,
 import type { LoadedData } from '../data/source.ts'
 import { itemSourceName } from '../data/sourceName.ts'
 import type { FeedEntry, Item } from '../data/types.ts'
-import { formatCvss, formatDateHeader, tokyoToday } from '../lib/format.ts'
+import { formatCvss, formatDateHeader, formatMonthDay, tokyoToday } from '../lib/format.ts'
 import pageStyles from '../components/page.module.css'
 import styles from './HomeScreen.module.css'
 
@@ -30,6 +30,7 @@ export function HomeScreen({ data, intro, newVulnCount = 0 }: HomeScreenProps) {
   const list = date === null ? [] : itemsOnDate(items, date)
   const labels = genreLabelMap(genres)
   const top = list[0]
+  const today = tokyoToday(new Date())
   // 登場アニメは枠ごとに少しずらす(クラスが無ければ動かない)
   const step = (n: 1 | 2 | 3) => (intro ? styles[`intro${n}`] : undefined)
 
@@ -38,7 +39,7 @@ export function HomeScreen({ data, intro, newVulnCount = 0 }: HomeScreenProps) {
       {/* 日付の導線(design_spec v3.9 の 4-1):今日の日付(日本時間)と、バックナンバーへのリンクを1行で。上のバーの日付(配信日)とは別。
           トップの枠より上に置くため、番組の並び(h1 → 枠 → 帯 → 一覧)を持つ section の外の前に置く */}
       <nav className={styles.dateGuide} aria-label="日付">
-        <span className={styles.dateGuideToday}>{formatDateHeader(tokyoToday(new Date()))}</span>
+        <span className={styles.dateGuideToday}>{formatDateHeader(today)}</span>
         <a className={`${pageStyles.textLink} ${styles.dateGuideLink}`} href={hrefFor({ name: 'archive', date: null })}>
           バックナンバー
         </a>
@@ -63,7 +64,12 @@ export function HomeScreen({ data, intro, newVulnCount = 0 }: HomeScreenProps) {
           <div className={step(3)}>
             <div className={`${pageStyles.sectionHead} ${styles.listHead}`}>
               <h2 className={pageStyles.sectionTitle}>ニュース一覧</h2>
-              <span className={pageStyles.caption}>全{list.length}本</span>
+              {/* 一覧が今日の配信でないとき(配信の前・止まった日)だけ、何日の配信かを添える。
+                  今日の日付(上の行)と取り違えないため(2026-12-14 デザイン会議 C12) */}
+              <span className={styles.listCaption}>
+                {date !== null && date !== today ? <span>{formatMonthDay(date)}の配信</span> : null}
+                <span>全{list.length}本</span>
+              </span>
             </div>
             <ol className={pageStyles.list} aria-label="ニュース一覧">
               {list.map((item) => (
