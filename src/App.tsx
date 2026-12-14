@@ -230,7 +230,7 @@ function Shell() {
       <div ref={pullRef} className={styles.pullArea}>
         {/* 引っぱって更新(スマホのタッチだけ)。データを読めているときだけ受ける */}
         <PullIndicator targetRef={pullRef} enabled={state.status === 'ready'} />
-        <TopBar route={route} dateLabel={date === null ? '' : formatDateHeader(date)} data={data} />
+        <TopBar route={route} dateLabel={date === null ? '' : `最新配信 ${formatDateHeader(date)}`} data={data} />
         {/* 設定・アカウントではジャンルの帯を出さない(ニュースを選ぶ画面ではないため。2026-12-12 Codex とのデザイン会議) */}
         {isSettingsLike(route) ? null : <GenreTabs route={route} genres={genres} />}
         <div className={styles.workspace}>

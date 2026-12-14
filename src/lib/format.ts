@@ -54,6 +54,14 @@ export function formatDateShort(value: string): string {
   return date === null ? value : shortFormatter.format(date)
 }
 
+const monthDayFormatter = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric' })
+
+/** 「1月2日」の形(曜日なし。ホームの「1月2日の配信」用)。読めない日付は元の文字列のまま */
+export function formatMonthDay(value: string): string {
+  const date = parseIsoDate(value)
+  return date === null ? value : monthDayFormatter.format(date)
+}
+
 const headerFormatter = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' })
 
 /** 「1月2日 金曜日」の形(上のバーと「今朝のネタ」の添え書き用)。読めない日付は元の文字列のまま */

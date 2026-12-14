@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { LoadedData } from '../data/source.ts'
 import { renderApp, waitForHeading } from '../test/renderApp.tsx'
 import { baseSample, fullSample } from '../test/sampleData.ts'
@@ -20,6 +20,26 @@ function rowHrefs(list: HTMLElement): (string | null)[] {
 }
 
 describe('トップ(今朝のネタ)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('一覧が今日の配信でないときだけ、一覧の見出しの横に何日の配信かを添える(デザイン会議 C12)', async () => {
+    // 見本の最新の配信日は 2026-01-02。今日(日本時間)が別の日なら添える
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-14T03:00:00Z'))
+    renderApp('', sample)
+    await waitForHeading('今日のニュース')
+    expect(screen.getByText('1月2日の配信')).toBeInTheDocument()
+    cleanup()
+
+    // 今日が配信日と同じなら添えない
+    vi.setSystemTime(new Date('2026-01-02T03:00:00Z'))
+    renderApp('', sample)
+    await waitForHeading('今日のニュース')
+    expect(screen.queryByText(/の配信$/)).not.toBeInTheDocument()
+  })
+
   it('並び順:トップの枠 → 脆弱性ウォッチの帯 → ニュース一覧', async () => {
     await renderHome(fullSample)
     const feature = screen.getByRole('article', { name: /サンプル商事/ })
