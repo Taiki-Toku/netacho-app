@@ -62,7 +62,8 @@ export function SearchScreen({ data, q }: SearchScreenProps) {
       ) : (
         <ol className={pageStyles.list} aria-label="一致するニュース">
           {items.map((item) => (
-            <ArticleRow key={item.id} item={item} genreLabel={genreLabelOf(item, labels)} />
+            // リンクに検索語を付ける(詳細の前後を検索結果の並びで決め、「一覧に戻る」をこの結果にするため)
+            <ArticleRow key={item.id} item={item} genreLabel={genreLabelOf(item, labels)} from={{ kind: 'search', q }} />
           ))}
         </ol>
       )}

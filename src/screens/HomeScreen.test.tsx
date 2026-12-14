@@ -298,6 +298,18 @@ describe('トップ(今朝のネタ)', () => {
     expect(screen.queryByRole('link', { name: /脆弱性ウォッチ/ })).not.toBeInTheDocument()
   })
 
+  it('公式フィードを読めなかったときは、帯の場所に「読み込めませんでした」と読み直しのボタンを出し、「まだありません」とは出さない', async () => {
+    await renderHome({ ...fullSample, feed: [], feedError: '公式フィードを読み込めませんでした' })
+    expect(screen.getByText('公式情報を読み込めませんでした')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'もう一度読み込む' })).toBeInTheDocument()
+    expect(screen.queryByText('公式情報はまだありません')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /脆弱性ウォッチ/ })).not.toBeInTheDocument()
+    // PC の右の列も、「ありません」と取り違えない
+    const rail = screen.getByRole('complementary', { name: '補助の情報' })
+    expect(within(rail).getByText('公式情報を読み込めませんでした。')).toBeInTheDocument()
+    expect(within(rail).getByText('お知らせを読み込めませんでした。')).toBeInTheDocument()
+  })
+
   it('ラインナップの保存ボタンで保存でき、「保存しました」と知らせる。メニューの件数も変わる', async () => {
     const list = await renderHome()
     const row = within(list).getAllByRole('listitem')[1]!

@@ -35,6 +35,12 @@ describe('公式のお知らせ', () => {
     window.location.hash = ''
   })
 
+  it('公式フィードを読めなかったときは、「該当なし」でなく「読み込めませんでした」と出す', async () => {
+    renderApp('#/feed', { ...sample, feed: [], feedError: '公式フィードを読み込めませんでした' })
+    expect(await screen.findByText('お知らせを読み込めませんでした')).toBeInTheDocument()
+    expect(screen.queryByText('該当するお知らせがありません')).not.toBeInTheDocument()
+  })
+
   it('種類の絞り込みは URL に残り、0件なら案内を出す', async () => {
     renderApp('#/feed', sample)
     await waitForHeading('公式のお知らせ')

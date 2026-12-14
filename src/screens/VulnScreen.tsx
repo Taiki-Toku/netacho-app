@@ -67,11 +67,15 @@ export function VulnScreen({ data, severity, newSince = null }: VulnScreenProps)
         ) : null}
       </div>
       {list.length === 0 ? (
-        // 全体が 0 件(公式フィードがまだ無い)なら、絞り込みに関係なくトップの帯と同じ文言にする
-        <EmptyState
-          title={all.length === 0 ? '公式情報はまだありません' : '該当する脆弱性がありません'}
-          text={all.length === 0 ? '配信が届くと、ここに並びます。' : '別の深刻度を選ぶか、絞り込みを外してください。'}
-        />
+        // 全体が 0 件なら、絞り込みに関係なくトップの帯と同じ文言にする。読めなかったとき(feedError)は「まだありません」と書かない
+        all.length === 0 && data.feedError !== null ? (
+          <EmptyState title="公式情報を読み込めませんでした" text="通信の状態を確かめて、もう一度読み込んでください。" />
+        ) : (
+          <EmptyState
+            title={all.length === 0 ? '公式情報はまだありません' : '該当する脆弱性がありません'}
+            text={all.length === 0 ? '配信が届くと、ここに並びます。' : '別の深刻度を選ぶか、絞り込みを外してください。'}
+          />
+        )
       ) : (
         <ul className={styles.cards} aria-label="脆弱性の一覧">
           {list.map((entry) => (

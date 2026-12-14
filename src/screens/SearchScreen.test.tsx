@@ -32,9 +32,10 @@ describe('さがす', () => {
     expect(await waitForHeading('「手順書」の結果')).toBeInTheDocument()
     const items = screen.getByRole('list', { name: '一致するニュース' })
     expect([...items.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-      '#/item/2026-01-03-06',
+      // 検索語を from に付ける(詳細の前後と「一覧に戻る」をこの結果で決める)
+      `#/item/2026-01-03-06?from=${encodeURIComponent('search:手順書')}`,
       // 2026-01-02-03 は取り組み(projects)にだけ「手順書」があるので当たらない(依頼 15-1、TST-DETAIL-04)
-      '#/item/2026-01-02-01',
+      `#/item/2026-01-02-01?from=${encodeURIComponent('search:手順書')}`,
     ])
     window.location.hash = '#/search?q=手順書 差分'
     await waitForHeading('「手順書 差分」の結果')

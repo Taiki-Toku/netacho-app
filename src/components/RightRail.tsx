@@ -35,7 +35,8 @@ export function RightRail({ data }: { data: LoadedData }) {
           {top !== null ? <SeverityPill severity={top.severity} /> : null}
         </div>
         {top === null ? (
-          <p className={styles.desc}>いま出ている脆弱性の情報はありません。</p>
+          // 読めなかったとき(feed は空)は「ありません」と取り違えないよう、失敗と書く
+          <p className={styles.desc}>{data.feedError !== null ? '公式情報を読み込めませんでした。' : 'いま出ている脆弱性の情報はありません。'}</p>
         ) : (
           <>
             {/* 数字の色は深刻度の札と同じ(K-081、詳細設計 5.10)。深刻度が無いときは none */}
@@ -68,7 +69,7 @@ export function RightRail({ data }: { data: LoadedData }) {
           公式のお知らせ
         </h3>
         {latest.length === 0 ? (
-          <p className={styles.desc}>お知らせはまだありません。</p>
+          <p className={styles.desc}>{data.feedError !== null ? 'お知らせを読み込めませんでした。' : 'お知らせはまだありません。'}</p>
         ) : (
           <ul className={styles.miniList}>
             {latest.map((entry) => (

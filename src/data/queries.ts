@@ -45,15 +45,27 @@ export function archiveDates(items: readonly Item[], today: string): string[] {
 }
 
 /** 前後を決める一覧。router の ItemFrom はこの型を使う(data から app へ依存しないよう、ここで定める) */
-export type NeighborsFrom = { kind: 'genre'; id: string } | { kind: 'saved' } | { kind: 'archive'; date: string }
+export type NeighborsFrom =
+  | { kind: 'genre'; id: string }
+  | { kind: 'saved' }
+  | { kind: 'archive'; date: string }
+  /** さがすの結果から開いたとき。q は検索語(前後を検索結果の並びで決め、戻り先を検索結果にする) */
+  | { kind: 'search'; q: string }
 
 /**
  * 前後のネタを返す。詳細の画面の前後移動に使う(仕様 4 章 5)。
  * from がジャンルで記事がそのジャンルなら itemsInGenre の並び、保存で記事が保存の一覧にあれば保存の一覧の並び、
- * バックナンバーで記事がその配信日のものならその日の並び。
- * どちらでもなければ同じ放送日の進行表の中で決める
+ * バックナンバーで記事がその配信日のものならその日の並び、検索で記事がその検索結果にあれば検索結果の並び。
+ * どちらでもなければ同じ放送日の進行表の中で決める。
+ * saved は保存の並び(詳細の画面は、開いた時点の控えを渡す)。genres は検索の一致を決めるのに使う(searchItems と同じ)
  */
-export function neighbors(items: readonly Item[], item: Item, from?: NeighborsFrom, saved: readonly string[] = []): Neighbors {
+export function neighbors(
+  items: readonly Item[],
+  item: Item,
+  from?: NeighborsFrom,
+  saved: readonly string[] = [],
+  genres: readonly Genre[] = [],
+): Neighbors {
   let list = itemsOnDate(items, item.date)
   if (from?.kind === 'genre' && item.genre === from.id) {
     list = itemsInGenre(items, from.id)
@@ -63,6 +75,10 @@ export function neighbors(items: readonly Item[], item: Item, from?: NeighborsFr
   } else if (from?.kind === 'archive' && item.date === from.date) {
     // バックナンバーの一覧と同じ並び(その日の sort_order 順)
     list = itemsOnDate(items, from.date)
+  } else if (from?.kind === 'search') {
+    // さがすの「ニュース」の一覧と同じ並び。記事が結果に無ければ(データが変わったなど)進行表に戻す
+    const results = searchItems(items, genres, from.q)
+    if (results.some((candidate) => candidate.id === item.id)) list = results
   }
   const index = list.findIndex((candidate) => candidate.id === item.id)
   if (index === -1) return { position: 1, total: 1, prev: null, next: null }
