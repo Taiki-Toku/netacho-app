@@ -181,10 +181,8 @@
     border-bottom: var(--line-thin) solid var(--line);
     padding-bottom: var(--sp-2);
   }
-}
 
-/* スマホの下の段:上の「戻る」とタブを隠し、中の「‹ ログインとセキュリティ」だけにする(戻る先を1つにする) */
-@media (--bp-mobile) {
+  /* 下の段:上の「戻る」とタブを隠し、中の「‹ ログインとセキュリティ」だけにする(戻る先を1つにする) */
   .subPage .nav {
     display: none;
   }
