@@ -87,7 +87,7 @@ export function HelpScreen() {
         </Part>
         <Part id="help-data" title="データについて">
           <p className={styles.text}>保存した記事と開いた記事の記録は、アプリの運営者が管理するデータベースに置かれ、運営者も見ることができます。</p>
-          <p className={styles.text}>保存した記事の一覧は、もしものときに戻せるように、運営者が管理する別の場所にも毎日写しを取っています。保存を外した記事も、それまでの写しには残ります。</p>
+          <p className={styles.text}>保存の記録を復元できるように、運営者は、どの記事をいつ保存したかと利用者番号を、1日1回、別の場所に控えています。控えに記録された記事は、保存を外しても、その控えに残ります。</p>
         </Part>
         <Part id="help-contact" title="困ったとき">
           <p className={styles.text}>招待してくれた人に連絡してください。画面にエラーコードが出ているときは、そのコードも伝えてください。</p>
