@@ -189,8 +189,9 @@ function VulnBand({ feed, feedError, newCount }: { feed: readonly FeedEntry[]; f
     <a
       className={styles.band}
       href={hrefFor({ name: 'vuln', severity: 'all' })}
-      // 見た目の文字はつながって読まれるため、区切りを入れた名前を付ける(見える文字で始める)
-      aria-label={`脆弱性ウォッチ。${newCount > 0 ? `新着 ${formatNewCount(newCount)}件。` : ''}直近${FEED_DAYS}日の Critical ${critical}件。最新:${vulnName(latest)}${product !== '' ? ` ${product}` : ''}、CVSS ${cvss}`}
+      // 見た目の文字はつながって読まれるため、区切りを入れた名前を付ける。
+      // 語は見た目と同じ文字・同じ順にする(音声入力で見えている文字を言って押せるように。WCAG 2.5.3、axe の label-content-name-mismatch)
+      aria-label={`脆弱性ウォッチ。${newCount > 0 ? `新着 ${formatNewCount(newCount)}。` : ''}${FEED_DAYS}日で Critical ${critical}件。最新 ${vulnName(latest)}、CVSS ${cvss}${product !== '' ? `、${product}` : ''}。一覧へ`}
     >
       <span className={styles.bandBody}>
         <strong className={styles.bandTitle}>
@@ -201,14 +202,14 @@ function VulnBand({ feed, feedError, newCount }: { feed: readonly FeedEntry[]; f
           </span>
         </strong>
         <small className={styles.bandText}>
-          <span className={styles.bandLatest}>最新</span>
-          <span>{vulnName(latest)}</span>
+          {/* 間の {' '} は、読み上げと音声入力で語が区切れるようにするため(flex の中なので見た目は変わらない) */}
+          <span className={styles.bandLatest}>最新</span>{' '}
+          <span>{vulnName(latest)}</span>{' '}
           {/* 数字の色は深刻度の札と同じ(K-081、詳細設計 5.10)。深刻度が無いときは none */}
           <span className={styles.bandScore} data-sev={latest.severity === '' ? 'none' : latest.severity}>
-            <span className={styles.bandScoreLabel}>CVSS</span>
-            {cvss}
+            <span className={styles.bandScoreLabel}>CVSS</span> {cvss}
           </span>
-          {product !== '' ? <span>{product}</span> : null}
+          {product !== '' ? <>{' '}<span>{product}</span></> : null}
         </small>
       </span>
       <span className={styles.bandMore} aria-hidden="true">

@@ -228,7 +228,7 @@ describe('トップ(今朝のネタ)', () => {
     await renderHome({ ...fullSample, feed: fullSample.feed.filter((entry) => entry.id !== 'feed-007') })
     const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
     expect(band).toHaveAttribute('href', '#/vuln')
-    expect(band).toHaveAccessibleName('脆弱性ウォッチ。直近90日の Critical 1件。最新:CVE-2026-90002 サンプルOS Server、CVSS 8.1')
+    expect(band).toHaveAccessibleName('脆弱性ウォッチ。90日で Critical 1件。最新 CVE-2026-90002、CVSS 8.1、サンプルOS Server。一覧へ')
     expect(band).toHaveTextContent('90日で Critical 1件')
     expect(band).toHaveTextContent('CVE-2026-90002')
     expect(band).toHaveTextContent('サンプルOS Server')
@@ -246,7 +246,7 @@ describe('トップ(今朝のネタ)', () => {
     expect(title).not.toContainElement(score)
     const latestLine = score?.parentElement
     expect(latestLine?.firstElementChild).toHaveTextContent('最新')
-    expect(latestLine).toHaveTextContent('最新CVE-2026-90002CVSS8.1サンプルOS Server')
+    expect(latestLine).toHaveTextContent('最新 CVE-2026-90002 CVSS 8.1 サンプルOS Server')
     const more = within(band).getByText('一覧へ')
     expect(more).toHaveAttribute('aria-hidden', 'true')
     expect(band.lastElementChild).toBe(more)
@@ -260,7 +260,7 @@ describe('トップ(今朝のネタ)', () => {
     const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
     expect(band).not.toHaveTextContent(product)
     expect(band.getAttribute('aria-label')).not.toContain(product)
-    expect(band.getAttribute('aria-label')).toMatch(/最新:CVE-[0-9-]+、CVSS /)
+    expect(band.getAttribute('aria-label')).toMatch(/最新 CVE-[0-9-]+、CVSS /)
   })
 
   it('TST-VULN-07 右の列と中央の帯は同じ1件(いちばん新しい)を出し、数字の色は深刻度に合わせる', async () => {
@@ -270,7 +270,7 @@ describe('トップ(今朝のネタ)', () => {
     expect(within(rail).getByRole('link', { name: 'CVE-2026-90002' })).toHaveAttribute('href', '#/vuln/feed-008')
     expect(within(rail).getByText('8.1').closest('[data-sev]')).toHaveAttribute('data-sev', 'high')
     const band = screen.getByRole('link', { name: /脆弱性ウォッチ/ })
-    expect(band).toHaveTextContent('最新CVE-2026-90002')
+    expect(band).toHaveTextContent('最新 CVE-2026-90002')
     expect(band.querySelector('[data-sev]')).toHaveTextContent('8.1')
     expect(band.querySelector('[data-sev]')).toHaveAttribute('data-sev', 'high')
   })
