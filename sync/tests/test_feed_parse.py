@@ -125,6 +125,37 @@ def test_tst_feed_02_rss1_jvn() -> None:
     assert (b.cvss, b.severity) == (Decimal("5.3"), "medium")
 
 
+def test_tst_feed_02_rss1_alert_jp() -> None:
+    """TST-FEED-02・21:国内の注意喚起の一覧の形(注意喚起と週報が同じフィード、dc:date に秒が無い)。
+    source-match の「注意喚起:」で注意喚起だけを入れ、週報は本文や見出しに「注意喚起」とあっても入れない。"""
+    s = src(id="jpcert-alert", kind="vuln", format="rss1", lang="ja", translate="none",
+            filter="source-match", match=("注意喚起:",), vendor="JPCERT/CC", product="注意喚起")
+    res = parse_feed(s, data("alert_jp.rdf"), WATCH, NOW)
+    assert res.error is None and not res.invalid
+    assert (res.read, res.filtered, len(res.entries)) == (4, 2, 2)
+    a, b = res.entries
+    assert a.id == entry_id("jpcert-alert", "https://cert.example.jp/at/2026/at269001.html")
+    assert a.url == "https://cert.example.jp/at/2026/at269001.html"
+    assert a.published_at == dt.datetime(2026, 11, 20, 4, 43, tzinfo=UTC)  # 秒の無い +09:00 も読む
+    assert a.cve_ids == ["CVE-2026-90011"]
+    assert b.url == "https://cert.example.jp/at/2026/at269002.html" and b.cve_ids == []
+    assert all(e.url and e.url.startswith("https://") for e in res.entries)
+
+
+def test_tst_feed_02_rss1_security_alert_jp() -> None:
+    """TST-FEED-02:国内の重要なセキュリティ情報の一覧の形(channel の rdf:about が相対パス、同じ rdf:about の項目が2つ)。
+    相対パスは channel だけなので記事の url は絶対 URL のまま。同じ項目は先に出た方(更新)だけを入れ、もう一方は不正(重複)に数える。"""
+    s = src(id="ipa-alert", kind="vuln", format="rss1", lang="ja", translate="none", filter="all",
+            vendor="IPA", product="重要なセキュリティ情報")
+    res = parse_feed(s, data("security_alert_jp.rdf"), WATCH, NOW)
+    assert res.error is None
+    assert res.read == 2 and dict(res.invalid) == {"E-ITEM-DUP": 1}
+    first = by_title(res.entries)["更新：架空製品 ExampleGuard の脆弱性対策について(2026年11月)"]
+    assert first.id == entry_id("ipa-alert", "https://sec.example.jp/security-alert/2026/1118-example.html")
+    assert first.published_at == dt.datetime(2026, 11, 19, 15, 0, tzinfo=UTC)
+    assert len({e.id for e in res.entries}) == 2
+    assert all(e.url and e.url.startswith("https://sec.example.jp/") for e in res.entries)
+
 def test_tst_feed_02_kev_json() -> None:
     """TST-FEED-02:KEV の cveID・title の組み立て・NVD の URL・dateAdded・vendor/product・exploited。"""
     s = src(id="cisa-kev", kind="vuln", format="kev-json", filter="kev", vendor="CISA", product="KEV")
