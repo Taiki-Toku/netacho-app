@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- 架空の見本(RSS 1.0。国内の注意喚起の一覧の形:注意喚起と週報が同じフィードに入る、dc:date に秒が無い、週報は content:encoded を持つ)。本物の記事の文は使っていない -->
+<rdf:RDF
+  xmlns="http://purl.org/rss/1.0/"
+  xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xml:lang="ja">
+  <channel rdf:about="https://cert.example.jp/rss/alert.rdf">
+    <title>架空の注意喚起</title>
+    <link>https://cert.example.jp/</link>
+    <description>注意喚起と週報の新着情報</description>
+    <items>
+      <rdf:Seq>
+        <rdf:li rdf:resource="https://cert.example.jp/at/2026/at269001.html" />
+        <rdf:li rdf:resource="https://cert.example.jp/at/2026/at269002.html" />
+        <rdf:li rdf:resource="https://cert.example.jp/wr/2026/wr269001.html#1" />
+        <rdf:li rdf:resource="https://cert.example.jp/wr/2026/wr269001.html#2" />
+      </rdf:Seq>
+    </items>
+  </channel>
+  <item rdf:about="https://cert.example.jp/at/2026/at269001.html">
+    <title>注意喚起: 架空製品 ExampleGuard の脆弱性（CVE-2026-90011）に関する注意喚起  (更新)</title>
+    
+    <link>https://cert.example.jp/at/2026/at269001.html</link>
+    <dc:identifier>at269001</dc:identifier>
+    <dc:date>2026-11-20T13:43+09:00</dc:date>
+  </item>
+  <item rdf:about="https://cert.example.jp/at/2026/at269002.html">
+    <title>注意喚起: 2026年11月の架空ソフトの月例更新に関する注意喚起  (公開)</title>
+    <link>https://cert.example.jp/at/2026/at269002.html</link>
+    <dc:identifier>at269002</dc:identifier>
+    <dc:date>2026-11-19T12:11+09:00</dc:date>
+  </item>
+  <item rdf:about="https://cert.example.jp/wr/2026/wr269001.html#1">
+    <title>Weekly Report: 架空ツール SampleKit に認証回避の脆弱性</title>
+    <description>架空ツール SampleKit に認証回避の脆弱性</description>
+	<content:encoded>
+	<![CDATA[架空ツール SampleKit に認証回避の脆弱性<a href="https://cert.example.jp/wr/2026/wr269001.html#1">続きを読む</a>]]>
+	</content:encoded>
+    <link>https://cert.example.jp/wr/2026/wr269001.html#1</link>
+    <dc:identifier>wr269001</dc:identifier>
+    <dc:date>2026-11-19T09:30+09:00</dc:date>
+  </item>
+  <item rdf:about="https://cert.example.jp/wr/2026/wr269001.html#2">
+    <title>Weekly Report: 架空の注意喚起サービスに情報漏えいの脆弱性</title>
+    <description>架空の注意喚起サービスに情報漏えいの脆弱性</description>
+    <link>https://cert.example.jp/wr/2026/wr269001.html#2</link>
+    <dc:identifier>wr269001</dc:identifier>
+    <dc:date>2026-11-19T09:30+09:00</dc:date>
+  </item>
+</rdf:RDF>
