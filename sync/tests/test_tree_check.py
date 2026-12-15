@@ -153,6 +153,7 @@ CASES = [
     ("data/items/２０２６-11-20-01.json", _add("data/items/２０２６-11-20-01.json")),  # 全角の数字
     ("prompt/CLAUDE.md", _add("prompt/CLAUDE.md")),  # 通るのは prompt/delivery.md だけ
     ("prompt/delivery.md.bak", _add("prompt/delivery.md.bak")),
+    ("prompt/delivery.manifest.sig.md", _add("prompt/delivery.manifest.sig.md")),
 ]
 
 
@@ -188,6 +189,8 @@ def test_tst_sync_21_data_and_listed_files_pass(monkeypatch: pytest.MonkeyPatch,
     repo.put_file("feed_digest/2026-11-20.json", b"{}")
     repo.put_file("prefs/summary.json", b"{}")
     repo.put_file("prompt/delivery.md", b"x")
+    repo.put_file("prompt/delivery.manifest", b"x")
+    repo.put_file("prompt/delivery.manifest.sig", b"\x00\xff")
     repo.put_file("ネタ/2026-11-20-01.md", b"x")
     repo.put_file("ネタ/2026-11-20-02 架空の題.md", b"x")
     repo.put_file("放送/2026-11-20.md", b"x")
