@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { rowsToItems } from '../data/itemRow.ts'
 import { parseItems } from '../data/parse.ts'
+import { searchItems } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
 import { createLocalUserStore } from '../data/userStore.ts'
 import { follow, freshUserStore, renderApp, waitForHeading } from '../test/renderApp.tsx'
@@ -414,6 +415,45 @@ describe('ネタの詳細', () => {
       const pager = screen.getByRole('navigation', { name: '前後のニュース' })
       expect(within(pager).getByRole('link', { name: '次のニュース' })).toHaveAttribute('href', '#/item/2026-01-02-05?from=saved')
       expect(within(screen.getByRole('article')).getAllByRole('link', { name: '一覧に戻る' })[0]).toHaveAttribute('href', '#/saved')
+    })
+
+    it('保存の一覧から開いた記事で保存を外しても、前後と「n / 全体」は開いたときの保存の並びのまま', async () => {
+      const store = freshUserStore()
+      store.toggleSaved('2026-01-02-05')
+      store.toggleSaved('2026-01-02-01')
+      renderApp('#/item/2026-01-02-01?from=saved', sample, store)
+      await screen.findAllByText('1 / 2')
+      fireEvent.click(within(screen.getByRole('article')).getByRole('button', { name: /保存/ }))
+      expect(store.getState().saved).toEqual(['2026-01-02-05'])
+      const pager = screen.getByRole('navigation', { name: '前後のニュース' })
+      expect(within(pager).getByText('1 / 2')).toBeInTheDocument()
+      expect(within(pager).getByRole('link', { name: '次のニュース' })).toHaveAttribute('href', '#/item/2026-01-02-05?from=saved')
+      // 次へ移っても、控えの並びの中で進む(外した記事に前で戻れる)
+      window.location.hash = '#/item/2026-01-02-05?from=saved'
+      await screen.findAllByText('2 / 2')
+      expect(within(screen.getByRole('navigation', { name: '前後のニュース' })).getByRole('link', { name: '前のニュース' })).toHaveAttribute(
+        'href',
+        '#/item/2026-01-02-01?from=saved',
+      )
+    })
+
+    it('さがすの結果から開いたら、検索結果の並びで前後を決め、「一覧に戻る」は検索結果へ', async () => {
+      const q = '仕事'
+      const results = searchItems(sample.items, sample.genres, q)
+      expect(results.length).toBeGreaterThan(1)
+      renderApp(`#/search?q=${encodeURIComponent(q)}`, sample)
+      const list = await screen.findByRole('list', { name: '一致するニュース' })
+      const first = within(list).getAllByRole('link')[0]!
+      expect(first).toHaveAttribute('href', `#/item/${results[0]!.id}?from=${encodeURIComponent(`search:${q}`)}`)
+      window.location.hash = first.getAttribute('href')!
+      await screen.findAllByText(`1 / ${results.length}`)
+      const article = screen.getByRole('article')
+      expect(within(article).getAllByRole('link', { name: '一覧に戻る' })[0]).toHaveAttribute('href', `#/search?q=${encodeURIComponent(q)}`)
+      const pager = screen.getByRole('navigation', { name: '前後のニュース' })
+      expect(within(pager).getByRole('link', { name: '次のニュース' })).toHaveAttribute(
+        'href',
+        `#/item/${results[1]!.id}?from=${encodeURIComponent(`search:${q}`)}`,
+      )
     })
 
     it('スワイプの移り先にも from が付く', async () => {

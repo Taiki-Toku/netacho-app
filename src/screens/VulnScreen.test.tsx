@@ -50,6 +50,12 @@ describe('脆弱性', () => {
     window.location.hash = ''
   })
 
+  it('公式フィードを読めなかったときは、「まだありません」でなく「読み込めませんでした」と出す', async () => {
+    renderApp('#/vuln', { ...sample, feed: [], feedError: '公式フィードを読み込めませんでした' })
+    expect(await screen.findByText('公式情報を読み込めませんでした')).toBeInTheDocument()
+    expect(screen.queryByText('公式情報はまだありません')).not.toBeInTheDocument()
+  })
+
   it('脆弱性が0件(公式フィードが無い)なら、絞り込みに関係なく「公式情報はまだありません」と出す', async () => {
     renderApp('#/vuln', { ...sample, feed: [] })
     expect(await screen.findByText('公式情報はまだありません')).toBeInTheDocument()

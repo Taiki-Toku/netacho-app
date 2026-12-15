@@ -34,7 +34,10 @@ export function FeedScreen({ data, kind, newSince = null }: FeedScreenProps) {
         <FilterChips current={kind} routeFor={(next) => ({ name: 'feed', kind: next })} />
         <span className={pageStyles.caption}>{entries.length}件</span>
       </div>
-      {entries.length === 0 ? (
+      {entries.length === 0 && data.feedError !== null ? (
+        // 読めなかったとき(feed は空)は「該当なし」と取り違えないよう、失敗と書く
+        <EmptyState title="お知らせを読み込めませんでした" text="通信の状態を確かめて、もう一度読み込んでください。" />
+      ) : entries.length === 0 ? (
         <EmptyState title="該当するお知らせがありません" text={kind === 'all' ? '配信が届くと、ここに並びます。' : '別の種類を選んでください。'} />
       ) : (
         <ul className={pageStyles.list} aria-label="公式のお知らせ">

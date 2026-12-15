@@ -1,5 +1,6 @@
 // トップ(ホーム):日付の導線(今日の日付とバックナンバーへのリンク。v3.9)→ トップ(画像 + 文章の大きな枠)→ 脆弱性ウォッチの帯 → ニュース一覧(全件、配信の順)(仕様 4 章 1)。
 // 見出し「今日のニュース」は画面に出さず、読み上げ用の h1 としてだけ置く(日付は上のバー、件数は一覧の見出しの横にあるため)
+import { useState } from 'react'
 import { hrefFor } from '../app/router.ts'
 import { ArticleRow } from '../components/ArticleRow.tsx'
 import { EmptyState } from '../components/EmptyState.tsx'
@@ -7,6 +8,7 @@ import { SaveButton } from '../components/SaveButton.tsx'
 import { Thumb, useThumb } from '../components/Thumb.tsx'
 import { vulnName } from '../components/VulnCard.tsx'
 import { FEED_DAYS } from '../data/backend.ts'
+import { useRefreshData } from '../data/DataProvider.tsx'
 import { formatNewCount } from '../data/feedSeen.ts'
 import { bandProduct, countBySeverity, genreLabelMap, genreLabelOf, itemsOnDate, latestDate, latestVulnerability, vulnerabilities } from '../data/queries.ts'
 import type { LoadedData } from '../data/source.ts'
@@ -57,7 +59,7 @@ export function HomeScreen({ data, intro, newVulnCount = 0 }: HomeScreenProps) {
         )}
 
         <div className={step(2)}>
-          <VulnBand feed={feed} newCount={newVulnCount} />
+          <VulnBand feed={feed} feedError={data.feedError} newCount={newVulnCount} />
         </div>
 
         {top !== undefined ? (
@@ -135,6 +137,29 @@ function Feature({ item, genreLabel, introClass }: FeatureProps) {
   )
 }
 
+/** 脆弱性ウォッチの帯の場所に出す、公式フィードの読み込みの失敗。ネタは読めているので、画面全体のエラーにはしない */
+function FeedErrorBand({ detail }: { detail: string }) {
+  const refresh = useRefreshData()
+  // 押してから結果が出るまでは、二重に押せないようにし、読み込み中と分かる文にする
+  const [busy, setBusy] = useState(false)
+  const retry = () => {
+    setBusy(true)
+    void refresh().finally(() => setBusy(false))
+  }
+  return (
+    <div className={pageStyles.emptyBand}>
+      <div role="status">
+        <strong className={pageStyles.emptyTitle}>公式情報を読み込めませんでした</strong>
+        <p className={pageStyles.emptyText}>脆弱性ウォッチ:通信の状態を確かめて、もう一度読み込んでください。</p>
+        <p className={pageStyles.caption}>{detail}</p>
+      </div>
+      <button type="button" className={pageStyles.retry} onClick={retry} disabled={busy}>
+        {busy ? '読み込み中…' : 'もう一度読み込む'}
+      </button>
+    </div>
+  )
+}
+
 /** 画像の無いトップの右上に置く、印(BrandMark と同じ形)の右上の断片。飾りなので読み上げない */
 function FeatureMark() {
   return (
@@ -149,9 +174,11 @@ function FeatureMark() {
  * 脆弱性ウォッチの帯1本:1行目に Critical の件数(読む期間つき)、2行目に最新の CVE と CVSS と製品。0件でも帯は消さない。
  * CVSS は最新の1件の値なので、件数と離して大きく出さず、最新の行の中に置く(詳細設計 5.10.6)
  */
-function VulnBand({ feed, newCount }: { feed: readonly FeedEntry[]; newCount: number }) {
+function VulnBand({ feed, feedError, newCount }: { feed: readonly FeedEntry[]; feedError: string | null; newCount: number }) {
   const vulns = vulnerabilities(feed)
   const latest = latestVulnerability(feed)
+  // 公式フィードを読めなかったとき(feed は空)は、「まだありません」と取り違えないよう失敗と分かる文と、読み直しのボタンを出す
+  if (feedError !== null) return <FeedErrorBand detail={feedError} />
   if (latest === null) {
     return <EmptyState title="公式情報はまだありません" text="脆弱性ウォッチ:配信が届くと、Critical の件数と最新の CVE をここに出します。" band />
   }

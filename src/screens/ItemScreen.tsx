@@ -3,7 +3,7 @@
 // 本文(points と summary の両方があるとき)、AI がまとめたことの注記、元記事の抜粋、出典と元記事へのリンク、このニュースについて、前後のニュース。
 // 上のバーの下端に読了バー。「試してみる/確かめること」「気をつけること」、扱い・取り組み・評価・メモは出さない(データは消さず、画面で使わないだけ)。
 // 「このニュースについて」にはコーナー・情報の確かさ・カテゴリ・タグを出す。前後の移動はボタンと左右スワイプ
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { hrefFor, navigate, type ItemFrom, type Route } from '../app/router.ts'
 import { Icon } from '../components/Icon.tsx'
 import { ReadingProgress } from '../components/ReadingProgress.tsx'
@@ -29,12 +29,13 @@ interface ItemScreenProps {
 }
 
 /**
- * 戻り先:ジャンルから開いたらそのジャンル、保存から開いたら保存、バックナンバーから開いたらその日のバックナンバー。
+ * 戻り先:ジャンルから開いたらそのジャンル、保存から開いたら保存、バックナンバーから開いたらその日のバックナンバー、さがすから開いたらその検索結果。
  * 無ければ今朝のネタはトップ、前の日のネタはそのジャンル
  */
 function backRoute(items: readonly Item[], item: Item, from: ItemFrom | undefined): Route {
   if (from?.kind === 'genre') return { name: 'genre', id: from.id, kind: 'all' }
   if (from?.kind === 'saved') return { name: 'saved' }
+  if (from?.kind === 'search') return { name: 'search', q: from.q }
   // 記事の配信日と from の日付が違うときは、前後(neighbors)と同じく from なしの戻り先にそろえる
   if (from?.kind === 'archive' && item.date === from.date) return { name: 'archive', date: from.date }
   return item.date === latestDate(items) || item.genre === null ? { name: 'home' } : { name: 'genre', id: item.genre, kind: 'all' }
@@ -43,6 +44,11 @@ function backRoute(items: readonly Item[], item: Item, from: ItemFrom | undefine
 export function ItemScreen({ data, id, from }: ItemScreenProps) {
   const { items, genres } = data
   const saved = useUserState().saved
+  // 保存の一覧から開いたときの前後は、開いた時点の保存の並び(控え)で決める。
+  // この画面で保存を外しても、前後と「n / 全体」が変わらないようにする(保存の一覧に戻ると、今の保存で並ぶ)
+  const [savedSnapshot, setSavedSnapshot] = useState(saved)
+  // 控えに無い記事を保存から開いたとき(右の列の保存から移った、保存の読み込みが後から届いたなど)は、今の保存で控えを取り直す
+  if (from?.kind === 'saved' && !savedSnapshot.includes(id) && saved.includes(id)) setSavedSnapshot(saved)
   const item = findItem(items, id)
   if (item === null) {
     return (
@@ -67,7 +73,7 @@ export function ItemScreen({ data, id, from }: ItemScreenProps) {
       item={item}
       genreLabel={genreLabel}
       back={backRoute(items, item, from)}
-      nav={neighbors(items, item, from, saved)}
+      nav={neighbors(items, item, from, savedSnapshot, genres)}
       from={from}
     />
   )

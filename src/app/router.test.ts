@@ -92,6 +92,17 @@ describe('router(ハッシュの読み書き)', () => {
     }
   })
 
+  it('from=search:<検索語> を読み、hrefFor と往復する(空白・&・#・: を含む語も)。空の語は from なし', () => {
+    expect(parseHash('#/item/a?from=search:AI')).toEqual({ name: 'item', id: 'a', from: { kind: 'search', q: 'AI' } })
+    for (const q of ['仕事 自動化', 'a&b#c', 'x:y']) {
+      const route = { name: 'item', id: 'a', from: { kind: 'search', q } } as const
+      expect(parseHash(hrefFor(route))).toEqual(route)
+    }
+    for (const bad of ['search:', 'search:%20%20']) {
+      expect(parseHash(`#/item/a?from=${bad}`)).toEqual({ name: 'item', id: 'a' })
+    }
+  })
+
   it('TST-VULN-02 #/vuln/<id>?sev= を読み書きする。形の違う sev は「すべて」(鍵を付けない)。「すべて」は ?… を付けない', () => {
     expect(parseHash('#/vuln/feed-007?sev=critical')).toEqual({ name: 'vuln-detail', id: 'feed-007', severity: 'critical' })
     expect(parseHash('#/vuln/feed-007?sev=low')).toEqual({ name: 'vuln-detail', id: 'feed-007', severity: 'low' })

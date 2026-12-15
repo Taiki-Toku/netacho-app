@@ -11,7 +11,7 @@ export type FeedFilter = 'all' | FeedKind
 /** 脆弱性の絞り込み。all はすべて */
 export type SeverityFilter = 'all' | Exclude<Severity, ''>
 
-/** 詳細をどの一覧から開いたか({ kind: 'genre'; id } | { kind: 'saved' })。前後のニュースと戻り先をその一覧で決める(仕様 4 章 5) */
+/** 詳細をどの一覧から開いたか(ジャンル・保存・バックナンバー・さがす)。前後のニュースと戻り先をその一覧で決める(仕様 4 章 5) */
 export type ItemFrom = NeighborsFrom
 
 export type Route =
@@ -54,9 +54,14 @@ function asSeverityFilter(value: string | null): SeverityFilter {
   return value !== null && value !== '' && (SEVERITIES as readonly string[]).includes(value) ? (value as SeverityFilter) : 'all'
 }
 
-/** from=genre:<id> / from=saved / from=archive:<YYYY-MM-DD> を読む。形が違う・知らない値は undefined(from なし) */
+/** from=genre:<id> / from=saved / from=archive:<YYYY-MM-DD> / from=search:<検索語> を読む。形が違う・知らない値は undefined(from なし) */
 function asItemFrom(value: string | null): ItemFrom | undefined {
   if (value === 'saved') return { kind: 'saved' }
+  if (value?.startsWith('search:') === true) {
+    // 検索語は #/search?q= と同じく前後の空白を除く。空なら from なし
+    const q = value.slice('search:'.length).trim()
+    return q !== '' ? { kind: 'search', q } : undefined
+  }
   if (value?.startsWith('archive:') === true) {
     const date = value.slice('archive:'.length)
     // 暦に実在する日付だけ。それ以外は from なし(詳細設計 5.4.3)
@@ -77,6 +82,8 @@ function fromParam(from: ItemFrom): string {
       return `archive:${from.date}`
     case 'genre':
       return `genre:${from.id}`
+    case 'search':
+      return `search:${from.q}`
   }
 }
 
