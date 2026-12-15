@@ -34,6 +34,27 @@ jobs:
       - run: npm test -- --run
       - run: npm run build
 
+  # アクセシビリティの自動検査(e2e/a11y.mjs。架空データの dist を手元で配って axe を当てる。外へは通信しない)
+  # 導入直後は参考表示(A11Y_REPORT_ONLY=1):違反は PR の警告と実行の要約に出し、赤にはしない。既存の違反を直したらこの行を消して必須にする
+  # ブラウザはランナーに入っている Google Chrome を使う(playwright install でダウンロードしない)
+  a11y:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run a11y
+        env:
+          A11Y_REPORT_ONLY: "1"
+
   audit:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
