@@ -1,7 +1,7 @@
 // アクセシビリティの自動検査(axe)。架空データ(fixtures/)で作った dist/ を手元で配り、
 // 主な画面をスマホ幅と PC 幅で開いて WCAG 2.2 AA の規則に当てる。
 // 使い方:npm run build のあとに npm run a11y
-// A11Y_REPORT_ONLY=1 のときは違反があっても成功で終わる(導入直後の参考表示。既存の違反を直したら CI で外す)
+// A11Y_REPORT_ONLY=1 のときは違反があっても成功で終わる(手元で一覧だけ見たいとき用。CI は 2026-12-16 から違反で赤にする)
 // 外への通信はしない(localhost だけを開く)。本物のデータは使わない(local-data/ があるときは止める)
 import { appendFileSync, existsSync } from 'node:fs'
 import { preview } from 'vite'
