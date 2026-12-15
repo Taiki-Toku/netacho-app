@@ -90,6 +90,8 @@ DATA_PATH_RES = (
     re.compile(r"data/items/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}\.json"),
     re.compile(r"feed_digest/[0-9]{4}-[0-9]{2}-[0-9]{2}\.json"),
     re.compile(r"prefs/summary\.json"),  # 好みの件数の要約(フェーズ2 段3。詳細設計 7.6)
+    # 配信タスクの指示文の写しと署名(netacho-sync が書く)
+    re.compile(r"prompt/delivery\.(md|manifest|manifest\.sig)"),
     re.compile(r"ネタ/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}( [^/]*)?\.md"),
     re.compile(r"放送/[0-9]{4}-[0-9]{2}-[0-9]{2}\.md"),
 )
