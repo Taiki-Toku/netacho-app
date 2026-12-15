@@ -154,6 +154,7 @@ CASES = [
     ("prompt/CLAUDE.md", _add("prompt/CLAUDE.md")),  # 通るのは prompt/delivery.md だけ
     ("prompt/delivery.md.bak", _add("prompt/delivery.md.bak")),
     ("prompt/delivery.manifest.sig.md", _add("prompt/delivery.manifest.sig.md")),
+    ("prompt/sub/delivery.md", _add("prompt/sub/delivery.md")),
 ]
 
 
