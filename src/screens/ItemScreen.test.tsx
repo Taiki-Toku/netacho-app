@@ -59,7 +59,7 @@ describe('ネタの詳細', () => {
     const article = await renderItem('2026-01-02-01')
     expect(within(article).getByRole('heading', { level: 1 })).toHaveTextContent('架空:手順書の差分チェックを半自動にする')
     expect(within(article).getByText('仕事・自動化')).toBeInTheDocument()
-    expect(within(article).getByText('2026年1月2日(金)')).toBeInTheDocument()
+    expect(within(article).getByText('2026-01-02')).toBeInTheDocument()
     expect(within(article).getByText('見本のリード文です。')).toBeInTheDocument()
     expect(within(article).getByRole('heading', { level: 2, name: '要点' })).toBeInTheDocument()
     expect(within(article).getByText('見本の要点の1行目です。')).toBeInTheDocument()
@@ -104,7 +104,7 @@ describe('ネタの詳細', () => {
       back,
       within(article).getByText('仕事・自動化'),
       within(article).getByRole('heading', { level: 1 }),
-      within(article).getByText('2026年1月2日(金)'),
+      within(article).getByText('2026-01-02'),
       within(article).getByRole('button', { name: '保存する' }),
       within(article).getByRole('heading', { level: 2, name: '要点' }),
       article.querySelector('img'),
@@ -676,7 +676,7 @@ describe('ネタの詳細', () => {
 })
 
 describe('公開日とバックナンバーからの詳細(依頼 13-1)', () => {
-  it('TST-PUB-02 詳細の出典の行に「公開 11月17日」。配信日はその横に今までどおり。公開日が無ければ「公開日不明」', async () => {
+  it('TST-PUB-02 詳細の出典の行に「公開 11月17日」。配信日はその横に「配信」と明記。公開日が無ければ「公開日不明」', async () => {
     const items = parseItems([
       { id: 'p1', date: '2026-11-20', order: 1, title: '公開日あり', publishedAt: '2026-11-17' },
       { id: 'p2', date: '2026-11-20', order: 2, title: '公開日なし' },
@@ -686,7 +686,7 @@ describe('公開日とバックナンバーからの詳細(依頼 13-1)', () => 
     const meta = within(article).getByText('公開 11月17日').parentElement
     expect(meta).not.toBeNull()
     // 出典と同じ行。配信日(2026年11月20日)とは別の値として並ぶ
-    expect(meta?.textContent).toContain('2026年11月20日')
+    expect(meta?.textContent).toContain('配信 2026-11-20')
     expect(within(article).queryByText('公開 11月20日')).not.toBeInTheDocument()
 
     window.location.hash = '#/item/p2'
