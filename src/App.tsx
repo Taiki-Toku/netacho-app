@@ -138,6 +138,20 @@ function keepsPosition(hash: string, other: string): boolean {
   return isListHash(hash) || isSettingsLike(parseHash(other))
 }
 
+function restoreListFocus(hash: string, previous: string) {
+  const detail = parseHash(previous)
+  if (!isListHash(hash) || (detail.name !== 'item' && detail.name !== 'vuln-detail')) return
+
+  // 絞り込みなどの戻り先が変わっても、同じ種類・ID の行を探す。
+  const link = Array.from(document.querySelectorAll<HTMLAnchorElement>('main a[href^="#/"]')).find((a) => {
+    const route = parseHash(a.hash)
+    return route.name === detail.name && route.id === detail.id
+  })
+  const target = link ?? document.querySelector<HTMLElement>('main h1')
+  if (target && !link) target.tabIndex = -1
+  target?.focus({ preventScroll: true })
+}
+
 /** 右の列を出す画面(詳細と脆弱性の一覧では出さない) */
 function hasRail(route: Route): boolean {
   return (
@@ -199,7 +213,7 @@ function Shell() {
   }
 
   // 画面の種類が変わったら、一覧(と設定から戻った画面)なら前にいた位置へ、それ以外は先頭へ(絞り込みを変えただけのときは動かさない。詳細設計 5.7.3)
-  useScrollMemory({ screenKey: screenKey(route), ready: data !== null || settingsScreen !== null, keepsPosition })
+  useScrollMemory({ screenKey: screenKey(route), ready: data !== null || settingsScreen !== null, keepsPosition, restoreFocus: restoreListFocus })
 
   // 引っぱって更新で指に付けて動かす枠(上のバー・ジャンルのタブ・本文)。下のメニュー・「先頭へ戻る」・トーストはこの外
   const pullRef = useRef<HTMLDivElement>(null)

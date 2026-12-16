@@ -143,6 +143,9 @@ describe('App(骨組み)', () => {
       await goHistory(-1)
       expect(window.location.hash).toBe(hash)
       await check()
+      if (hash === '#/genre/product?kind=release') {
+        await waitFor(() => expect(screen.getAllByRole('link').find((a) => a.getAttribute('href') === itemHash)).toHaveFocus())
+      }
     }
     // 進むで同じ順にたどり直す
     for (const [hash, check] of [...steps].reverse().slice(1)) {
