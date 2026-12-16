@@ -286,10 +286,38 @@
    写真のあるトップは、写真を右の小さな枠にし(一覧の行と同じ大きさ)、左にラベルと見出し、その下にリードと媒体名を全幅で置く。
    文章の列(featureCopy)を display: contents にして、中身を枠の格子に直接並べる */
 @media (--bp-mobile) {
+  /* 本文の上余白を日付行に使う。バックナンバーの押せる高さは保つ。 */
+  .dateGuide {
+    margin-block: calc(-1 * var(--sp-5h)) 0;
+  }
+
+  .feature .featureTitle {
+    margin-block: var(--sp-1);
+  }
+
+  .feature .metaRow {
+    margin-top: 0;
+  }
+
+  /* 「一覧へ」は上段だけに置き、最新情報に横幅を渡す。 */
+  .bandBody {
+    display: contents;
+  }
+
+  .bandText {
+    grid-column: 1 / -1;
+    column-gap: var(--sp-1);
+  }
+
+  .bandMore {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
   .feature,
   .featureTextOnly {
     min-height: 0;
-    padding: var(--sp-4);
+    padding: var(--sp-2) var(--sp-4);
   }
 
   .feature {
@@ -369,11 +397,14 @@
 
   /* 帯と一覧の見出しの間隔も詰める(ホームのスマホだけ。他の画面の見出しの余白は変えない) */
   .band {
-    margin-top: var(--sp-3);
-    padding-block: var(--sp-2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--sp-1);
+    margin-top: var(--sp-2);
+    padding: var(--sp-1) var(--sp-2);
   }
 
   .listHead {
-    margin: var(--sp-3) 0 var(--sp-2);
+    margin: var(--sp-2) 0 0;
   }
 }
