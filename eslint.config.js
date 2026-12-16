@@ -28,15 +28,17 @@ const forbiddenHtmlSinks = [
     message: 'document.write は使わない(XSS の原因になる)。',
   },
   {
-    selector: "JSXAttribute[name.name='srcDoc']",
+    selector: "JSXAttribute[name.name=/^srcdoc$/i], MemberExpression[property.name=/^srcdoc$/i]",
     message: 'srcDoc は使わない(HTML 文字列をそのまま描画するため)。',
   },
   {
-    selector: "CallExpression[callee.property.name=/^(parseFromString|createContextualFragment|setHTMLUnsafe)$/]",
+    selector:
+      "CallExpression[callee.property.name=/^(parseFromString|parseHTMLUnsafe|createContextualFragment|setHTMLUnsafe)$/], CallExpression[callee.property.value=/^(parseFromString|parseHTMLUnsafe|createContextualFragment|setHTMLUnsafe)$/]",
     message: 'HTML 文字列を DOM にする API は使わない(XSS の原因になる)。',
   },
   {
-    selector: "CallExpression[callee.object.name='window'][callee.property.name='open'], CallExpression[callee.name='open']",
+    selector:
+      "CallExpression[callee.object.name=/^(window|globalThis|self)$/][callee.property.name='open'], CallExpression[callee.object.name=/^(window|globalThis|self)$/][callee.property.value='open'], CallExpression[callee.name='open']",
     message: 'window.open は使わない。外部のリンクは httpsHref を通した <a> にする。',
   },
 ]

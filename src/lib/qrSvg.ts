@@ -39,8 +39,7 @@ export function qrPathOf(qrCode: string | null | undefined): QrPath | null {
   const text = raw.slice(at)
   let doc: Document
   try {
-    // 例外:画面に差し込まない別の文書として解析し、rect の数値だけを取り出す(ESLint の HTML 解析の禁止の対象外)
-    // eslint-disable-next-line no-restricted-syntax
+    // eslint-disable-next-line no-restricted-syntax -- 画面に差し込まない別の文書として解析し、rect の数値だけを取り出すため
     doc = new DOMParser().parseFromString(text, 'image/svg+xml')
   } catch {
     return null
