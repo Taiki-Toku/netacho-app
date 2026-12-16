@@ -52,10 +52,11 @@ interface ScrollMemoryOptions {
    * その画面の位置を覚える・戻すか。hash はその画面、other は相手の画面
    * (離れるときは移る先、来たときは来る前の画面。最初の表示では '')
    */
+  restoreFocus?: (hash: string, previous: string) => void
   keepsPosition: (hash: string, other: string) => boolean
 }
 
-export function useScrollMemory({ screenKey, ready, keepsPosition }: ScrollMemoryOptions) {
+export function useScrollMemory({ screenKey, ready, keepsPosition, restoreFocus }: ScrollMemoryOptions) {
   // 画面(App)ごとに1つ。作り直さない
   const [memory] = useState(() => new ScrollMemory())
   // 最後に位置を移した画面の鍵(同じ画面で読み込みをやり直したときに、もう一度移さない)
@@ -96,5 +97,6 @@ export function useScrollMemory({ screenKey, ready, keepsPosition }: ScrollMemor
     const hash = window.location.hash
     const y = keepsPositionRef.current(hash, cameFrom.current) ? (memory.recall(hash) ?? 0) : 0
     window.scrollTo(0, y)
-  }, [memory, screenKey, ready])
+    restoreFocus?.(hash, cameFrom.current)
+  }, [memory, screenKey, ready, restoreFocus])
 }

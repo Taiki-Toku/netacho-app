@@ -218,7 +218,8 @@ describe('さがす:結果の画面', () => {
   it('ジャンルも分けて出す(4分類)。一致しなければ0件の案内', async () => {
     renderApp('#/search?q=エージェント', sample)
     expect(await waitForHeading('「エージェント」の結果')).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+    // 右の列(aside)の見出しは除き、結果の見出しだけを見る
+    expect(screen.getAllByRole('heading', { level: 2 }).filter((h) => h.closest('aside') === null).map((heading) => heading.textContent)).toEqual([
       'ニュース',
       '公式のお知らせ',
       '脆弱性',

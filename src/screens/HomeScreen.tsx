@@ -189,26 +189,25 @@ function VulnBand({ feed, feedError, newCount }: { feed: readonly FeedEntry[]; f
     <a
       className={styles.band}
       href={hrefFor({ name: 'vuln', severity: 'all' })}
-      // 見た目の文字はつながって読まれるため、区切りを入れた名前を付ける(見える文字で始める)
-      aria-label={`脆弱性ウォッチ。${newCount > 0 ? `新着 ${formatNewCount(newCount)}件。` : ''}直近${FEED_DAYS}日の Critical ${critical}件。最新:${vulnName(latest)}${product !== '' ? ` ${product}` : ''}、CVSS ${cvss}`}
+      // 読み上げ名は見えている文字そのもの(aria-label で別の言葉にしない。音声で操作する人が見えている文字で押せるように。WCAG 2.5.3)。
+      // 文字がつながって読まれないよう、部品の間に空白を置く(flex の中の空白は見た目に出ない)
     >
       <span className={styles.bandBody}>
         <strong className={styles.bandTitle}>
-          脆弱性ウォッチ
-          {newCount > 0 ? <span className={styles.bandNew}>新着 {formatNewCount(newCount)}</span> : null}
+          脆弱性ウォッチ{' '}
+          {newCount > 0 ? <span className={styles.bandNew}>新着 {formatNewCount(newCount)}</span> : null}{' '}
           <span className={styles.bandCount}>
             {FEED_DAYS}日で Critical {critical}件
           </span>
-        </strong>
+        </strong>{' '}
         <small className={styles.bandText}>
-          <span className={styles.bandLatest}>最新</span>
-          <span>{vulnName(latest)}</span>
+          <span className={styles.bandLatest}>最新</span>{' '}
+          <span>{vulnName(latest)}</span>{' '}
           {/* 数字の色は深刻度の札と同じ(K-081、詳細設計 5.10)。深刻度が無いときは none */}
           <span className={styles.bandScore} data-sev={latest.severity === '' ? 'none' : latest.severity}>
-            <span className={styles.bandScoreLabel}>CVSS</span>
-            {cvss}
+            <span className={styles.bandScoreLabel}>CVSS</span> {cvss}
           </span>
-          {product !== '' ? <span>{product}</span> : null}
+          {product !== '' ? <>{' '}<span>{product}</span></> : null}
         </small>
       </span>
       <span className={styles.bandMore} aria-hidden="true">

@@ -16,7 +16,7 @@ import { itemSourceName } from '../data/sourceName.ts'
 import type { Item } from '../data/types.ts'
 import { useRecordOpen } from '../data/openRecorder.ts'
 import { useUserState } from '../data/userStore.ts'
-import { formatDateLong, formatPublishedDate } from '../lib/format.ts'
+import { formatPublishedDate } from '../lib/format.ts'
 import { useSwipe } from '../lib/useSwipe.ts'
 import pageStyles from '../components/page.module.css'
 import styles from './ItemScreen.module.css'
@@ -142,11 +142,17 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
         </h1>
         <div className={styles.metaRow}>
           <span>{itemSourceName(item, genreLabel)}</span>
-          {/* 元記事の公開日(無ければ「公開日不明」)。その右の日付は今までどおり配信日 */}
+          {/* 元記事の公開日(無ければ「公開日不明」)。配信日は年を残し、狭い幅にも収まる短い表記にする */}
           <span>{formatPublishedDate(item.publishedAt)}</span>
-          <span>{formatDateLong(item.date)}</span>
+          <span>配信 <time dateTime={item.date}>{item.date}</time></span>
+          {/* 「1 / 7」は読み上げで意味が伝わらないので、読み上げには「7本中1本目」を渡す */}
           <span>
-            {nav.position} / {nav.total}
+            <span aria-hidden="true">
+              {nav.position} / {nav.total}
+            </span>
+            <span className="visually-hidden">
+              {nav.total}本中{nav.position}本目
+            </span>
           </span>
           {/* 保存ボタンは媒体・日付の行の右端に置き、要点までの距離を縮める(2026-12-13 デザイン会議 PR 91) */}
           <span className={styles.metaSave}>

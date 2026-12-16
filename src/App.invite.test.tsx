@@ -139,6 +139,7 @@ describe('招待とログインの確かめの例外', () => {
     window.location.hash = `#/invite/${MOCK_INVITE_CODE}`
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     expect(await screen.findByLabelText('アカウント名')).toBeInTheDocument()
+    expect(document.title).not.toContain('ログイン')
     expect(window.location.hash).toBe('#/home')
   })
 
