@@ -1,4 +1,5 @@
 .row {
+  position: relative;
   display: grid;
   grid-template-columns: var(--badge) minmax(0, 1fr);
   gap: var(--sp-3h);
@@ -46,6 +47,18 @@
   text-underline-offset: var(--underline-offset);
   text-decoration-thickness: var(--line-thin);
   text-decoration-color: var(--line);
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* 原題と概要の訳は、行のリンクより手前で選択できるようにする。 */
+.body > p[lang='ja'] {
+  position: relative;
+  z-index: var(--z-row-control);
 }
 
 @media (hover: hover) {

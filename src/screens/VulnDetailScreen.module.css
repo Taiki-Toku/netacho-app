@@ -171,7 +171,15 @@
   min-width: 0;
 }
 
+.field:has(.link) {
+  padding-block: 0;
+  align-items: center;
+}
+
 .link {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
   text-decoration: underline;
   text-underline-offset: var(--underline-offset);
   text-decoration-thickness: var(--line-thin);
