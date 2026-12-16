@@ -347,7 +347,7 @@ describe('Supabase モード:公開日不明', () => {
     expect(within(second).queryByText('公開日不明')).not.toBeInTheDocument()
     expect(within(second).getByText('11/10 09:00')).toBeInTheDocument()
     // 右の欄も同じ
-    const rail = screen.getByRole('heading', { level: 3, name: '公式のお知らせ' }).closest('section')
+    const rail = screen.getByRole('heading', { level: 2, name: '公式のお知らせ' }).closest('section')
     if (rail === null) throw new Error('右の欄がありません')
     expect(within(rail).getByText('公開日不明')).toBeInTheDocument()
   })

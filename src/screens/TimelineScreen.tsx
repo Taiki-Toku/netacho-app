@@ -22,14 +22,17 @@ export function TimelineScreen({ data, tag }: { data: LoadedData; tag: string })
   return (
     <section aria-labelledby="timeline-title">
       <h1 id="timeline-title" className={pageStyles.heading} tabIndex={-1}>
-        「{tag}」の年表
+        {tag === '' ? '年表' : `「${tag}」の年表`}
       </h1>
-      {items.length === 0 ? (
+      {/* タグ無しの URL(#/timeline)は、空のかっこを見出しにせず、入口の案内を出す */}
+      {tag === '' ? (
+        <EmptyState title="タグが選ばれていません" text="さがすの結果から、タグの年表を開けます。" spaced />
+      ) : items.length === 0 ? (
         <EmptyState title="このタグのニュースはありません" text="さがすで別の言葉を試してください。" spaced />
       ) : (
         <>
           <p className={pageStyles.caption}>
-            {items.length}件・古い順{first !== undefined && last !== undefined ? `。${first.date} 〜 ${last.date}` : ''}
+            {items.length}件、古い順{first !== undefined && last !== undefined ? `。${first.date} 〜 ${last.date}` : ''}
           </p>
           {groups.map((group) => (
             <section key={group.month} aria-labelledby={`timeline-${group.month}`}>
@@ -49,7 +52,7 @@ export function TimelineScreen({ data, tag }: { data: LoadedData; tag: string })
         </>
       )}
       <a className={pageStyles.textLink} href={hrefFor({ name: 'search', q: tag })}>
-        「{tag}」をさがすで見る
+        {tag === '' ? 'さがすを開く' : `「${tag}」をさがすで見る`}
       </a>
     </section>
   )

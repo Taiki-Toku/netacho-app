@@ -29,9 +29,9 @@ export function RightRail({ data }: { data: LoadedData }) {
     <aside className={styles.rail} aria-label="補助の情報">
       <section className={styles.card} aria-labelledby="rail-vuln">
         <div className={styles.head}>
-          <h3 id="rail-vuln" className={styles.title}>
+          <h2 id="rail-vuln" className={styles.title}>
             脆弱性ウォッチ
-          </h3>
+          </h2>
           {top !== null ? <SeverityPill severity={top.severity} /> : null}
         </div>
         {top === null ? (
@@ -65,9 +65,9 @@ export function RightRail({ data }: { data: LoadedData }) {
       </section>
 
       <section className={styles.card} aria-labelledby="rail-feed">
-        <h3 id="rail-feed" className={styles.title}>
+        <h2 id="rail-feed" className={styles.title}>
           公式のお知らせ
-        </h3>
+        </h2>
         {latest.length === 0 ? (
           <p className={styles.desc}>{data.feedError !== null ? 'お知らせを読み込めませんでした。' : 'お知らせはまだありません。'}</p>
         ) : (
@@ -97,9 +97,9 @@ export function RightRail({ data }: { data: LoadedData }) {
       </section>
 
       <section className={styles.card} aria-labelledby="rail-saved">
-        <h3 id="rail-saved" className={styles.title}>
+        <h2 id="rail-saved" className={styles.title}>
           保存したニュース
-        </h3>
+        </h2>
         {saved.length === 0 ? (
           <p className={styles.desc}>しおりの印を押すと、ここに並びます。</p>
         ) : (

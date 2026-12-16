@@ -145,8 +145,14 @@ function ItemView({ item, genreLabel, back, nav, from }: ItemViewProps) {
           {/* 元記事の公開日(無ければ「公開日不明」)。その右の日付は今までどおり配信日 */}
           <span>{formatPublishedDate(item.publishedAt)}</span>
           <span>{formatDateLong(item.date)}</span>
+          {/* 「1 / 7」は読み上げで意味が伝わらないので、読み上げには「7本中1本目」を渡す */}
           <span>
-            {nav.position} / {nav.total}
+            <span aria-hidden="true">
+              {nav.position} / {nav.total}
+            </span>
+            <span className="visually-hidden">
+              {nav.total}本中{nav.position}本目
+            </span>
           </span>
           {/* 保存ボタンは媒体・日付の行の右端に置き、要点までの距離を縮める(2026-12-13 デザイン会議 PR 91) */}
           <span className={styles.metaSave}>

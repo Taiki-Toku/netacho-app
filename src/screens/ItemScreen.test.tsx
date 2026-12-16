@@ -93,6 +93,8 @@ describe('ネタの詳細', () => {
     expect(article.querySelector('textarea')).toBeNull()
     // 位置は見出しの下と、前後のボタンの間(aria-hidden)の2か所に同じ書き方で出る
     expect(within(article).getAllByText('1 / 7')).toHaveLength(2)
+    // 日付の行の位置は、読み上げでは「7本中1本目」
+    expect(within(article).getByText('7本中1本目')).toHaveClass('visually-hidden')
   })
 
   it('並び:一覧に戻る(1行)→ジャンル名→見出し→出典と日付→保存→要点→画像→本文→AI の注記→抜粋→出典→このニュースについて→前後', async () => {

@@ -97,7 +97,7 @@ describe('新着の印(詳細設計 5.12.3)', () => {
   it('TST-FX-04 前に見た後に入った脆弱性の件数がトップの帯と左のメニューに出て、一覧の行に印が付き、開いた後は消える', async () => {
     const data = withFeed({ 'feed-007': { firstSeenAt: AFTER }, 'feed-008': { firstSeenAt: BEFORE }, 'feed-011': { firstSeenAt: AFTER } })
     renderWithSeen('#/home', data, { feed: SEEN_AT, vuln: SEEN_AT })
-    const band = await screen.findByRole('link', { name: /脆弱性ウォッチ。新着 1件。/ })
+    const band = await screen.findByRole('link', { name: /^脆弱性ウォッチ 新着 1 90日で/ })
     expect(band).toHaveTextContent('新着 1')
     const official = screen.getByRole('navigation', { name: 'OFFICIAL' })
     const side = within(official).getByRole('link', { name: /脆弱性/ })
@@ -111,7 +111,7 @@ describe('新着の印(詳細設計 5.12.3)', () => {
     expect(marked[0]).toHaveTextContent('CVE-2026-90001')
 
     window.location.hash = '#/home'
-    const after = await screen.findByRole('link', { name: /^脆弱性ウォッチ。直近/ })
+    const after = await screen.findByRole('link', { name: /^脆弱性ウォッチ 90日で/ })
     expect(after).not.toHaveTextContent('新着')
     // お知らせの新着は、脆弱性を開いても消えない(群ごとに持つ)
     expect(screen.getAllByText(/新着/).length).toBeGreaterThan(0)
@@ -123,7 +123,7 @@ describe('新着の印(詳細設計 5.12.3)', () => {
   it('TST-FX-04 初めての端末(前に見た時刻なし)では新着を出さず、今の時刻を入れる', async () => {
     const data = withFeed({ 'feed-007': { firstSeenAt: AFTER } })
     renderWithSeen('#/home', data, { feed: null, vuln: null })
-    const band = await screen.findByRole('link', { name: /^脆弱性ウォッチ。直近/ })
+    const band = await screen.findByRole('link', { name: /^脆弱性ウォッチ 90日で/ })
     expect(band).not.toHaveTextContent('新着')
     const stored = JSON.parse(window.localStorage.getItem('nodal-feed-seen') ?? '{}') as Record<string, string | null>
     expect(stored.feed).not.toBeNull()

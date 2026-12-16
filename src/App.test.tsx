@@ -53,6 +53,18 @@ describe('App(骨組み)', () => {
     window.location.hash = ''
   })
 
+  it('画面の題名は、その画面の見出しと NODAL(WCAG 2.4.2。タブと履歴で画面を区別できる)', async () => {
+    renderApp('#/feed', sample)
+    await waitForHeading('公式のお知らせ')
+    await waitFor(() => expect(document.title).toBe('公式のお知らせ - NODAL'))
+    window.location.hash = '#/saved'
+    await waitForHeading('保存したニュース')
+    await waitFor(() => expect(document.title).toBe('保存したニュース - NODAL'))
+    window.location.hash = ''
+    await waitForHeading('今日のニュース')
+    await waitFor(() => expect(document.title).toBe('今日のニュース - NODAL'))
+  })
+
   it('ジャンルの帯はホームとジャンルの画面だけに出し、記事・公式情報・脆弱性・保存では隠す(デザイン会議 C7)', async () => {
     renderApp('', sample)
     await waitForHeading('今日のニュース')

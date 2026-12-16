@@ -14,7 +14,8 @@ describe('ジャンルの画面', () => {
       '#/item/2026-01-02-01?from=genre%3Awork',
       '#/item/2026-01-01-01?from=genre%3Awork',
     ])
-    expect(screen.queryByRole('heading', { level: 2, name: '公式のお知らせ' })).not.toBeInTheDocument()
+    // 右の列(aside)にも同じ名前の見出しがあるので、本文の見出しだけを数える
+    expect(screen.queryAllByRole('heading', { level: 2, name: '公式のお知らせ' }).filter((h) => h.closest('aside') === null)).toHaveLength(0)
     const genres = screen.getByRole('navigation', { name: 'GENRES' })
     expect(within(genres).getByRole('link', { name: '仕事・自動化', current: 'page' })).toBeInTheDocument()
   })
@@ -23,7 +24,7 @@ describe('ジャンルの画面', () => {
     renderApp('#/genre/product', sample)
     expect(await waitForHeading('プロダクト')).toBeInTheDocument()
     expect(screen.getByText('2本のニュースと、公式のお知らせ')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: '公式のお知らせ' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2, name: '公式のお知らせ' }).filter((h) => h.closest('aside') === null)).toHaveLength(1)
     const chips = screen.getByRole('navigation', { name: 'お知らせの種類' })
     expect(within(chips).getAllByRole('link').map((a) => a.textContent)).toEqual(['すべて', 'リリース', 'サポート終了', '試験', '障害'])
     expect(within(chips).getByRole('link', { name: 'すべて' })).toHaveAttribute('aria-current', 'true')

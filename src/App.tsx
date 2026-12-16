@@ -50,6 +50,8 @@ import { VulnDetailScreen } from './screens/VulnDetailScreen.tsx'
 import { VulnScreen } from './screens/VulnScreen.tsx'
 import styles from './App.module.css'
 
+const APP_TITLE = 'NODAL'
+
 /** 公式情報の「新着」(詳細設計 5.12.3)。newSince は一覧の行に印を付ける基準(画面に入る前に見た時刻) */
 interface Freshness {
   newSince: string | null
@@ -210,6 +212,18 @@ function Shell() {
   const tabSwipeRef = useRef<HTMLElement>(null)
   // 開いたままの画面が古い版のときの案内(FUT-05)
   const updateAvailable = useAppUpdate()
+  // 画面の題名(タブ・履歴・読み上げ)を、その画面の見出しに合わせる(WCAG 2.4.2)。見出しは外から来た文字のこともあるが、
+  // document.title は文字として入るだけで HTML として解釈されない。描画の後に h1 を読むので、画面ごとの見出しの作りに依らない
+  useEffect(() => {
+    const heading = document.querySelector('#main h1')?.textContent?.trim() ?? ''
+    document.title = heading === '' ? APP_TITLE : `${heading} - ${APP_TITLE}`
+  })
+  useEffect(
+    () => () => {
+      document.title = APP_TITLE
+    },
+    [],
+  )
   const tabSwipeHandlers = useSwipe(tabSwipeRef, {
     canLeft: neighbors.next !== null,
     canRight: neighbors.prev !== null,
