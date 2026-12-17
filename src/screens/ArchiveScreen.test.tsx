@@ -199,7 +199,7 @@ describe('バックナンバー', () => {
 
     // 外して0件になっても、リンクは残る
     fireEvent.click(within(list).getByRole('button', { name: '保存から外す' }))
-    expect(within(section).getByText('まだ何も入っていません')).toBeInTheDocument()
+    expect(within(section).getByText('保存したニュースはありません')).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: 'バックナンバー' })).toHaveAttribute('href', '#/archive')
   })
 
