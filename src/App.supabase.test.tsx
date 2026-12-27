@@ -7,7 +7,7 @@ import { rowsToFeed } from './data/feedRow.ts'
 import type { FeedEntry } from './data/types.ts'
 import genresJson from '../fixtures/genres.json'
 import { MOCK_TOTP, mockBackend } from './test/mockBackend.ts'
-import { follow, freshUserStore, waitForHeading } from './test/renderApp.tsx'
+import { follow, freshUserStore, waitForFocusedHeading, waitForHeading } from './test/renderApp.tsx'
 import { fullSample } from './test/sampleData.ts'
 
 function renderSupabase(backend: ReturnType<typeof mockBackend>, hash = '') {
@@ -194,13 +194,13 @@ describe('Supabase モード:ネタの読み込み', () => {
     }
 
     openAccountMenuLink('About')
-    expect(await waitForHeading('このアプリについて')).toHaveFocus()
+    await waitForFocusedHeading('このアプリについて')
     expect(main.getByText('最後に読み込んだ時刻')).toBeInTheDocument()
     expect(main.getByText('読み込めませんでした', { selector: 'dd' })).toBeInTheDocument()
     expect(main.queryByRole('alert')).not.toBeInTheDocument()
 
     openAccountMenuLink('Help')
-    expect(await waitForHeading('使い方')).toHaveFocus()
+    await waitForFocusedHeading('使い方')
     expect(main.getByRole('heading', { name: '画面の見方' })).toBeInTheDocument()
 
     const official = within(screen.getByRole('navigation', { name: 'OFFICIAL' }))
@@ -212,13 +212,13 @@ describe('Supabase モード:ネタの読み込み', () => {
     expect(main.queryByText('表示できるニュースがありません')).not.toBeInTheDocument()
 
     openAccountMenuLink('Account')
-    expect(await waitForHeading('プロフィール')).toHaveFocus()
+    await waitForFocusedHeading('プロフィール')
     const accountNav = within(screen.getByRole('navigation', { name: 'アカウントの区分' }))
     follow(accountNav.getByRole('link', { name: 'Security' }))
-    expect(await waitForHeading('ログインとセキュリティ')).toHaveFocus()
+    await waitForFocusedHeading('ログインとセキュリティ')
     expect(document.title).toBe('ログインとセキュリティ - NODAL')
     follow(accountNav.getByRole('link', { name: 'Profile' }))
-    expect(await waitForHeading('プロフィール')).toHaveFocus()
+    await waitForFocusedHeading('プロフィール')
     expect(backend.loadItems).toHaveBeenCalledTimes(1)
     expect(document.title).toBe('プロフィール - NODAL')
     fireEvent.click(main.getByRole('button', { name: 'ログアウト' }))
@@ -415,20 +415,20 @@ describe('Supabase モード:ログアウト', () => {
     await waitForHeading('今日のニュース')
     // メニューの About から移ったときと同じく、アプリの中で画面が変わったら見出しへフォーカスを移す
     window.location.hash = '#/settings'
-    expect(await waitForHeading('このアプリについて')).toHaveFocus()
+    await waitForFocusedHeading('このアプリについて')
     expect(screen.queryByRole('button', { name: 'ログアウト' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '保存と記録をすべて削除' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'アカウント' })).not.toBeInTheDocument()
     // 設定・アカウントではジャンルの帯を出さない
     expect(screen.queryByRole('navigation', { name: 'ジャンルのタブ' })).not.toBeInTheDocument()
     window.location.hash = '#/account'
-    expect(await waitForHeading('プロフィール')).toHaveFocus()
+    await waitForFocusedHeading('プロフィール')
     expect(screen.getByText('保存と開いた記事の記録を削除します。アカウントは削除しません。')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'アカウントの区分' })
     expect(within(nav).getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'Security' })).toHaveAttribute('href', '#/account/security')
     window.location.hash = '#/account/security'
-    expect(await waitForHeading('ログインとセキュリティ')).toHaveFocus()
+    await waitForFocusedHeading('ログインとセキュリティ')
     expect(within(screen.getByRole('navigation', { name: 'アカウントの区分' })).getByRole('link', { name: 'Security' })).toHaveAttribute('aria-current', 'page')
     window.location.hash = ''
   })
