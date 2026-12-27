@@ -194,6 +194,14 @@ def test_tst_sync_14_non_public_destinations(world: World, addrs: list[str]) -> 
     assert world.connected == []
 
 
+@pytest.mark.parametrize("addrs", [[PUBLIC4, "::1"], ["fc00::1", PUBLIC4]])
+def test_tst_sync_26_rejects_mixed_addresses(world: World, addrs: list[str]) -> None:
+    """TST-SYNC-26:公開 IPv4 と非公開 IPv6 が混在したら、順序を問わず接続しない。"""
+    world.dns["mixed.example.com"] = addrs
+    assert world.fetcher().fetch("https://mixed.example.com/") is None
+    assert world.connected == []
+
+
 def test_tst_sync_26_prefers_ipv4(world: World) -> None:
     """TST-SYNC-26:名前解決の結果が IPv6 から並んでも、IPv4 につなぐ(GitHub Actions に IPv6 の経路が無いため。K-080)。"""
     world.dns["v6first.example.com"] = [PUBLIC6, PUBLIC4]

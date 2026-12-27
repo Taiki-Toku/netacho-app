@@ -45,6 +45,7 @@ const launchOptions = process.env.PW_CHROMIUM_PATH
 const server = await preview({ preview: { port: 4173, strictPort: true, host: '127.0.0.1' }, logLevel: 'error' })
 const base = 'http://127.0.0.1:4173/'
 const browser = await chromium.launch(launchOptions)
+const singleLine = (value) => value.replace(/[\r\n]/g, '')
 const found = []
 try {
   for (const [vpName, ctxOptions] of VIEWPORTS) {
@@ -64,10 +65,10 @@ try {
       for (const v of result.violations) {
         found.push({
           where: `${vpName}・${name}`,
-          id: v.id,
-          impact: v.impact ?? '',
-          help: v.help,
-          nodes: v.nodes.map((n) => n.target.join(' ')),
+          id: singleLine(v.id),
+          impact: singleLine(v.impact ?? ''),
+          help: singleLine(v.help),
+          nodes: v.nodes.map((n) => singleLine(n.target.join(' '))),
         })
       }
     }
@@ -92,7 +93,8 @@ const text = lines.join('\n')
 console.log(text)
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n')
 if (process.env.GITHUB_ACTIONS) {
-  for (const f of found) console.log(`::warning title=axe ${f.id}::${f.where}:${f.help}`)
+  const level = process.env.A11Y_REPORT_ONLY === '1' ? 'warning' : 'error'
+  for (const f of found) console.log(`::${level} title=axe ${f.id}::${f.where}:${f.help}`)
 }
 
 if (found.length > 0 && process.env.A11Y_REPORT_ONLY !== '1') process.exit(1)
