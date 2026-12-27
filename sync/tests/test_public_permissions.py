@@ -1,4 +1,4 @@
-"""全マイグレーション適用後の public の表と実効権限。"""
+"""全マイグレーション適用後の public の表と実効権限(ビューと外部表も数える。関数の権限と RLS の条件は別の試験)。"""
 
 from typing import Any
 
@@ -44,7 +44,7 @@ def test_public_permissions(admin_sql: Any) -> None:
         cross join unnest(%s::name[]) as r(role_name)
         cross join unnest(array['SELECT','INSERT','UPDATE','DELETE'])
             with ordinality as op(priv, pos)
-        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f')
         order by c.relname, r.role_name, op.pos
     """, (list(ROLES),))
     actual: dict[str, dict[str, str]] = {}
@@ -58,3 +58,17 @@ def test_public_permissions(admin_sql: Any) -> None:
         table: dict(zip(ROLES, grants, strict=True))
         for table, grants in EXPECTED.items()
     }
+
+
+def test_public_no_extra_table_privileges(admin_sql: Any) -> None:
+    """アプリと同期のロールに、読み書きのほかの権限(TRUNCATE など)が無い。"""
+    extra = admin_sql("""
+        select c.relname, r.role_name, op.priv
+        from pg_class c
+        cross join unnest(%s::name[]) as r(role_name)
+        cross join unnest(array['TRUNCATE','REFERENCES','TRIGGER']) as op(priv)
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f')
+          and has_table_privilege(r.role_name, c.oid, op.priv)
+        order by 1, 2, 3
+    """, (list(ROLES),))
+    assert extra == []
