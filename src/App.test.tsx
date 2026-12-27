@@ -594,7 +594,7 @@ describe('スマホで、ジャンルのタブを左右のスワイプで移る(
     expect(window.location.hash).toBe('#/home')
   })
 
-  it('TST-TAB-05 送り出しの動きの途中で別のタブを押したら、その後に古い移り先へ勝手に移らない', async () => {
+  it('TST-TAB-06 送り出しの動きの途中で別のタブを押したら、その後に古い移り先へ勝手に移らない', async () => {
     stubWidth(true)
     renderApp('#/home', sample)
     await waitForHeading('今日のニュース')

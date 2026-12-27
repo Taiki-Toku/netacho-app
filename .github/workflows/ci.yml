@@ -105,16 +105,16 @@ jobs:
       - name: gitleaks
         env:
           GL_VER: "8.30.1"
+          GL_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
         run: |
           set -euo pipefail
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GL_VER}"
           curl -fsSLO "${base}/gitleaks_${GL_VER}_linux_x64.tar.gz"
-          curl -fsSLO "${base}/gitleaks_${GL_VER}_checksums.txt"
-          grep " gitleaks_${GL_VER}_linux_x64.tar.gz$" "gitleaks_${GL_VER}_checksums.txt" | sha256sum -c -
+          printf '%s  %s\n' "$GL_SHA256" "gitleaks_${GL_VER}_linux_x64.tar.gz" | sha256sum -c -
           tar -xzf "gitleaks_${GL_VER}_linux_x64.tar.gz" gitleaks
           ./gitleaks git --redact --exit-code 1 .
 
-  # 同期のコード(sync/)の試験。PostgreSQL 16 に Supabase の模擬の土台と 0001〜0009 を流し、pytest を動かす(詳細設計 2.13・2.14)
+  # 同期のコード(sync/)の試験。PostgreSQL 16 に Supabase の模擬の土台と全マイグレーションを流し、pytest を動かす(詳細設計 2.13・2.14)
   # DB はこのジョブの中だけの使い捨てで、外からは届かない。パスワードを使わない(trust)のはそのため
   sync:
     if: github.event.pull_request.draft != true
@@ -154,15 +154,9 @@ jobs:
         run: |
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -q -f sync/tests/sql/supabase_mock.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0001_init.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0002_feed_and_items.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0003_sync_state.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0004_user_saves.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0005_item_opens.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0006_pref_summary.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0007_require_aal2.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0008_backup_user_saves.sql
-          psql -v ON_ERROR_STOP=1 -q -f supabase/migrations/0009_invites.sql
+          for migration in supabase/migrations/*.sql; do
+            psql -v ON_ERROR_STOP=1 -q -f "$migration"
+          done
           psql -v ON_ERROR_STOP=1 -q -c "alter role netacho_sync login"
       - run: python -m pytest -q
         working-directory: sync
@@ -186,8 +180,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          changed="$(git diff --no-renames --name-only "${BASE_SHA}...${HEAD_SHA}")"
-          hits="$(printf '%s\n' "${changed}" | grep -E '^(\.github/|\.claude/|scripts/|functions/|CLAUDE\.md$|vite\.config\.ts$|src/lib/(buildInfo|securityHeaders|customMedia)\.ts$|package\.json$|package-lock\.json$|\.npmrc$|\.gitleaks\.toml$|\.gitleaksignore$|wrangler\.(toml|json|jsonc)$|eslint\.config\.[cm]?[jt]s$|public/(_headers|_redirects|_routes\.json)$|sync/requirements[^/]*$|sync/nodal_sync/|supabase/migrations/)' || true)"
+          changed="$(git -c core.quotePath=false diff --no-renames --name-only "${BASE_SHA}...${HEAD_SHA}")"
+          hits="$(printf '%s\n' "${changed}" | grep -E '^"?(\.github/|\.claude/|scripts/|functions/|(CLAUDE|AGENTS)\.md$|docs/requests/|e2e/|src/test/|sync/tests/|sync/pytest\.ini$|\.nvmrc$|tsconfig\.json$|index\.html$|vite\.config\.ts$|src/lib/(buildInfo|securityHeaders|customMedia)\.ts$|package\.json$|package-lock\.json$|\.npmrc$|\.gitleaks\.toml$|\.gitleaksignore$|wrangler\.(toml|json|jsonc)$|eslint\.config\.[cm]?[jt]s$|public/(_headers|_redirects|_routes\.json)$|sync/requirements[^/]*$|sync/nodal_sync/|supabase/migrations/)' || true)"
           if [ -n "${hits}" ]; then
             echo "::error::守る対象のファイルが変わっています。オーナーが差分を目で確かめてからマージしてください"
             printf '%s\n' "${hits}"

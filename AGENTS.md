@@ -1,7 +1,7 @@
 # AGENTS.md
 
 このリポジトリは、毎朝のニュースを読む個人用の PWA「NODAL」です。オーナー1名が毎日、主に iPhone で使います。
-構成は React + TypeScript + Vite(vite-plugin-pwa)、Supabase(認証・DB・RLS)、Cloudflare Pages です。
+構成は React + TypeScript + Vite(PWA のマニフェストだけ。Service Worker は使わない)、Supabase(認証・DB・RLS)、Cloudflare Pages です。
 開発のルールの正本は `CLAUDE.md` です。この文書は、レビューのときに見る点だけを書きます。
 
 ## Code Review Rules
