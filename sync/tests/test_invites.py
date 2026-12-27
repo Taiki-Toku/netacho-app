@@ -138,6 +138,51 @@ def test_limits(inv_db: str) -> None:
         owner_invite(inv_db)
 
 
+def fill_members(admin_sql: Any, total: int) -> None:
+    """app_users を total 人にする(A・B の2人に、架空の利用者を足す)。"""
+    for n in range(total - 2):
+        uid = f"00000000-0000-4000-8000-0000000001{n:02d}"
+        admin_sql("insert into auth.users (id) values (%s)", (uid,))
+        admin_sql("insert into public.app_users (user_id, mfa_required) values (%s, true)", (uid,))
+
+
+def test_member_limit(inv_db: str, admin_sql: Any) -> None:
+    """利用者は 10 人まで。10 人目は登録でき、その後は招待を作ることも、前に作った招待で登録することもできない。"""
+    import psycopg
+    fill_members(admin_sql, 9)
+    first, second = owner_invite(inv_db), owner_invite(inv_db)
+    signup(inv_db, NEW_1, "taro@nodal.invalid", {"invite_code": first})
+    assert admin_sql("select count(*) from public.app_users") == [(10,)]
+    with pytest.raises(psycopg.errors.RaiseException, match="10人まで"):
+        owner_invite(inv_db)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege, match="10人まで"):
+        signup(inv_db, NEW_2, "jiro@nodal.invalid", {"invite_code": second})
+    assert admin_sql("select count(*) from public.app_users") == [(10,)]
+    # 失敗した登録は、招待を使用済みにしない
+    assert admin_sql("select count(*) from public.invites where used_at is null") == [(1,)]
+
+
+def test_member_limit_concurrent(inv_db: str, admin_sql: Any) -> None:
+    """残り1人のとき、別々のコードで同時に登録しても 10 人を越えない(2人目は1人目が終わるまで待ち、断られる)。"""
+    import psycopg
+    fill_members(admin_sql, 9)
+    first, second = owner_invite(inv_db), owner_invite(inv_db)
+    insert = "insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s::jsonb)"
+    with psycopg.connect(inv_db) as one, psycopg.connect(inv_db) as two:
+        for c in (one, two):
+            c.execute("set local role supabase_auth_admin")
+        one.execute(insert, (NEW_1, "taro@nodal.invalid", json.dumps({"invite_code": first})))
+        # 1人目が確定するまで、2人目は人数を数えるところへ進めない
+        two.execute("set local lock_timeout = '300ms'")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            two.execute(insert, (NEW_2, "jiro@nodal.invalid", json.dumps({"invite_code": second})))
+        two.rollback()
+        one.commit()
+    with pytest.raises(psycopg.errors.InsufficientPrivilege, match="10人まで"):
+        signup(inv_db, NEW_2, "jiro@nodal.invalid", {"invite_code": second})
+    assert admin_sql("select count(*) from public.app_users") == [(10,)]
+
+
 def test_d_mfa_required_needs_aal2(inv_db: str) -> None:
     """d:招待で入った人は aal1 では記事が 0 行、aal2 で読める。"""
     code = owner_invite(inv_db)
