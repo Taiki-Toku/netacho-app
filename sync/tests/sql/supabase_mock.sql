@@ -29,3 +29,5 @@ create role supabase_auth_admin nologin;
 alter table auth.users add column email text, add column raw_user_meta_data jsonb;
 grant usage on schema auth to supabase_auth_admin;
 grant select, insert, update on auth.users to supabase_auth_admin;
+-- 0010 の更新試験に使う Auth の列
+alter table auth.users add column email_change varchar(255), add column encrypted_password varchar(255);
