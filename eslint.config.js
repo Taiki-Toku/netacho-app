@@ -27,6 +27,20 @@ const forbiddenHtmlSinks = [
     selector: "CallExpression[callee.object.name='document'][callee.property.name=/^write(ln)?$/]",
     message: 'document.write は使わない(XSS の原因になる)。',
   },
+  {
+    selector: "JSXAttribute[name.name=/^srcdoc$/i], MemberExpression[property.name=/^srcdoc$/i]",
+    message: 'srcDoc は使わない(HTML 文字列をそのまま描画するため)。',
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(parseFromString|parseHTMLUnsafe|createContextualFragment|setHTMLUnsafe)$/], CallExpression[callee.property.value=/^(parseFromString|parseHTMLUnsafe|createContextualFragment|setHTMLUnsafe)$/]",
+    message: 'HTML 文字列を DOM にする API は使わない(XSS の原因になる)。',
+  },
+  {
+    selector:
+      "CallExpression[callee.object.name=/^(window|globalThis|self)$/][callee.property.name='open'], CallExpression[callee.object.name=/^(window|globalThis|self)$/][callee.property.value='open'], CallExpression[callee.name='open']",
+    message: 'window.open は使わない。外部のリンクは httpsHref を通した <a> にする。',
+  },
 ]
 
 export default tseslint.config(
@@ -62,6 +76,7 @@ export default tseslint.config(
     rules: {
       // --- セキュリティ規約 ---
       'react/no-danger': 'error',
+      'react/jsx-no-script-url': 'error',
       'no-restricted-syntax': ['error', ...forbiddenHtmlSinks],
       'no-eval': 'error',
       'no-implied-eval': 'error',
