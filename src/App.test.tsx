@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App.tsx'
-import { follow, goHistory, renderApp, waitForHeading } from './test/renderApp.tsx'
+import { follow, goHistory, renderApp, waitForFocusedHeading, waitForHeading } from './test/renderApp.tsx'
 import { fullSample as sample } from './test/sampleData.ts'
 import scrollTopCss from './components/ScrollTopButton.module.css?raw'
 import tokensCss from './styles/tokens.css?raw'
@@ -203,7 +203,7 @@ describe('App(骨組み)', () => {
     expect(screen.getByText('読み込み中')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '設定' })).not.toBeInTheDocument()
 
-    expect(await waitForHeading('設定')).toHaveFocus()
+    await waitForFocusedHeading('設定')
     expect(screen.getByText('読み込めませんでした', { selector: 'dd' })).toBeInTheDocument()
     expect(screen.queryByText(/見本のデータを表示しています/)).not.toBeInTheDocument()
   })

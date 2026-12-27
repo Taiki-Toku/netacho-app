@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { goHistory, renderApp, waitForHeading } from '../test/renderApp.tsx'
+import { goHistory, renderApp, waitForFocusedHeading, waitForHeading } from '../test/renderApp.tsx'
 import { fullSample as sample } from '../test/sampleData.ts'
 import tokensCss from '../styles/tokens.css?raw'
 import progressCss from '../components/ReadingProgress.module.css?raw'
@@ -209,7 +209,7 @@ describe('さがす:入力中の候補', () => {
     await user.click(screen.getByRole('button', { name: '検索欄を開く' }))
     await user.keyboard('{ArrowDown}{Enter}')
     expect(window.location.hash).toBe('#/item/2026-01-02-03')
-    expect(await waitForHeading(/やらないこと/)).toHaveFocus()
+    await waitForFocusedHeading(/やらないこと/)
     window.location.hash = ''
   })
 })
