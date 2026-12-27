@@ -19,8 +19,8 @@ def seed_users(admin_sql: Any) -> None:
     admin_sql("delete from auth.users")
     admin_sql("insert into auth.users (id) values (%s), (%s), (%s)", (USER_A, USER_B, OUTSIDER))
     admin_sql("insert into public.app_users (user_id) values (%s), (%s)", (USER_A, USER_B))
-    # 0009:A がオーナー、B は招待で入った知人にあたる(mfa_required は試験ごとに立てる)
-    admin_sql("update public.app_users set is_owner = true where user_id = %s", (USER_A,))
+    # A は mfa_required を有効にしたオーナー、B は招待で入った知人にあたる。
+    admin_sql("update public.app_users set is_owner = true, mfa_required = true where user_id = %s", (USER_A,))
 
 
 def add_item(admin_sql: Any, item_id: str, genre: str = "work", tags: list[str] | None = None) -> None:
@@ -30,12 +30,15 @@ def add_item(admin_sql: Any, item_id: str, genre: str = "work", tags: list[str] 
 
 def run_as(admin_url: str, role: str, uid: str | None, query: str,
            params: tuple[Any, ...] | None = None) -> list[tuple[Any, ...]]:
+    """指定ロールで実行する。USER_A の authenticated にだけ aal2 を付ける。"""
     import psycopg
     from psycopg import sql
     with psycopg.connect(admin_url) as c:
         try:
             if uid is not None:
                 c.execute("select set_config('request.jwt.claim.sub', %s, true)", (uid,))
+                if uid == USER_A and role == "authenticated":
+                    c.execute("""set local request.jwt.claims = '{"aal":"aal2"}'""")
             c.execute(sql.SQL("set local role {}").format(sql.Identifier(role)))
             cur = c.execute(query, params)
             return cur.fetchall() if cur.description else [(cur.rowcount,)]

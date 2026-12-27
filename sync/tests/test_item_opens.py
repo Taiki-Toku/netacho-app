@@ -63,6 +63,7 @@ def test_tst_pref_12_insert_defaults_and_same_day(opens_db: str) -> None:
     with psycopg.connect(opens_db) as c:
         try:
             c.execute("select set_config('request.jwt.claim.sub', %s, true)", (USER_A,))
+            c.execute("""set local request.jwt.claims = '{"aal":"aal2"}'""")
             c.execute(sql.SQL("set local role {}").format(sql.Identifier("authenticated")))
             c.execute("insert into public.item_opens (item_id) values (%s)", (ITEM,))
             row = c.execute("select owner_id::text, opened_on = (now() at time zone 'Asia/Tokyo')::date "

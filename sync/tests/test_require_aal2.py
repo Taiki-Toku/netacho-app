@@ -30,6 +30,8 @@ def aal_db(db_urls: tuple[str, str], admin_sql: Any) -> str:
     """利用者 A・B(許可ユーザー)、記事1本、A・B の保存と記録を1行ずつ用意する。admin の URL を返す。"""
     from dbroles import seed_users
     seed_users(admin_sql)
+    # 0007 の要素による判定を単独で確かめるため、A も一般利用者にする。
+    admin_sql("update public.app_users set is_owner = false, mfa_required = false where user_id = %s", (USER_A,))
     admin_sql("delete from auth.mfa_factors")
     add_item(admin_sql, ITEM)
     for uid in (USER_A, USER_B):
