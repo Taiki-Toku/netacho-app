@@ -19,7 +19,7 @@ grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
-alter default privileges in schema public grant all on functions to anon, authenticated;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 -- 0007(FUT-10)のための模擬:JWT の中身(auth.jwt())と、認証アプリの要素(auth.mfa_factors)。本物は列がもっと多く、status は enum
 create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim', true), ''),

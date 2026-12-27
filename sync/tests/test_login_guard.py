@@ -39,13 +39,27 @@ def migration_db(login_db: str) -> Iterator[Any]:
             yield c
 
 
-def apply_guard(c: Any) -> None:
+def transaction_body(script: str) -> str:
+    prefix, body = script.split("\nbegin;\n")
+    body, suffix = body.split("\ncommit;\n")
+    assert all(not line.strip() or line.startswith("--") for line in (prefix + "\n" + suffix).splitlines())
+    assert body.strip()
+    return body
+
+
+def apply_guard(c: Any, script: str = SCRIPT) -> None:
     # 外側のトランザクションを保ち、失敗時はセーブポイントまで戻して結果を検査する。
-    _, begin, rest = SCRIPT.partition("\nbegin;\n")
-    body, commit, _ = rest.partition("\ncommit;\n")
-    assert begin and commit
     with c.transaction():
-        c.execute(body)
+        c.execute(transaction_body(script))
+
+
+def assert_guard_absent(c: Any) -> None:
+    assert c.execute("""
+        select not exists (select 1 from pg_catalog.pg_trigger
+                           where tgrelid = 'auth.users'::regclass and tgname = 'nodal_login_before_update'),
+               to_regprocedure('public.on_auth_user_before_update()') is null,
+               not exists (select 1 from public.schema_migrations where version = '0010')
+    """).fetchone() == (True, True, True)
 
 
 def test_owner_verified(migration_db: Any) -> None:
@@ -83,11 +97,81 @@ def test_invalid_invitee(migration_db: Any, change: str) -> None:
     assert c.execute("select version from public.schema_migrations where version = '0010'").fetchall() == []
 
 
-def test_without_owner(migration_db: Any) -> None:
+def test_empty_app_users(migration_db: Any) -> None:
+    c = migration_db
+    c.execute("delete from public.app_users")
+    apply_guard(c)
+    assert c.execute("select version from public.schema_migrations where version = '0010'").fetchall() == [("0010",)]
+
+
+def test_members_without_owner(migration_db: Any) -> None:
+    import psycopg
     c = migration_db
     c.execute("delete from public.app_users where is_owner")
-    apply_guard(c)
+    with pytest.raises(psycopg.errors.RaiseException, match="オーナーの行が必要"):
+        apply_guard(c)
+    assert_guard_absent(c)
     assert c.execute("select mfa_required from public.app_users").fetchall() == [(False,)]
+
+
+def test_auth_update_lock(login_db: str) -> None:
+    import psycopg
+    # DROP TRIGGER のロックと競合させず、適用順の確認に必要な記録だけを一時的に外す。
+    with psycopg.connect(login_db) as writer, psycopg.connect(login_db) as c:
+        with writer.transaction(force_rollback=True), c.transaction(force_rollback=True):
+            writer.execute("set local statement_timeout = '3s'")
+            c.execute("set local statement_timeout = '3s'")
+            c.execute("set local lock_timeout = '0'")
+            assert writer.execute("update auth.users set email = email where id = %s", (USER_B,)).rowcount == 1
+            assert c.execute("delete from public.schema_migrations where version = '0010'").rowcount == 1
+            script = SCRIPT.replace("\nset local lock_timeout = '5s';", "\nset local lock_timeout = '150ms';", 1)
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                apply_guard(c, script)
+            assert c.execute("select version from public.schema_migrations where version = '0010'").fetchall() == []
+
+
+def commented_sql(first: str, last: str) -> str:
+    lines = SCRIPT.splitlines()
+    start = lines.index("-- " + first)
+    end = lines.index("-- " + last, start)
+    block = lines[start:end + 1]
+    assert all(line.startswith("-- ") for line in block)
+    return "\n".join(line.removeprefix("-- ") for line in block)
+
+
+def restore_body(c: Any) -> str:
+    query = commented_sql("select format($f$do $r$ begin", "from public.app_users where is_owner;")
+    [(restore_sql,)] = c.execute(query).fetchall()
+    normal = commented_sql("begin;", "commit;")
+    body = transaction_body("\n" + normal + "\n")
+    before, after = body.split("\nここに restore_sql を挿入\n")
+    return "\n".join((before, restore_sql, after))
+
+
+@pytest.mark.parametrize("original", [False, True])
+def test_restore_guard(migration_db: Any, original: bool) -> None:
+    c = migration_db
+    c.execute("update public.app_users set mfa_required = %s where is_owner", (original,))
+    restore = restore_body(c)
+    c.execute(FACTOR, (USER_A, "verified"))
+    apply_guard(c)
+    assert c.execute(FLAG).fetchall() == [(True,)]
+    with c.transaction():
+        c.execute(restore)
+    assert_guard_absent(c)
+    assert c.execute(FLAG).fetchall() == [(original,)]
+
+
+def test_restore_missing_owner(migration_db: Any) -> None:
+    import psycopg
+    c = migration_db
+    restore = restore_body(c)
+    c.execute(FACTOR, (USER_A, "verified"))
+    apply_guard(c)
+    c.execute("delete from public.app_users where is_owner")
+    with pytest.raises(psycopg.errors.RaiseException, match="復元するオーナーの行がありません"):
+        with c.transaction():
+            c.execute(restore)
 
 
 def test_requires_0009(migration_db: Any) -> None:
@@ -172,9 +256,7 @@ def test_trigger_permissions(admin_sql: Any) -> None:
 def test_replace_trigger_function(member_db: str) -> None:
     import psycopg
     # 戻し方のコメントにある SQL 自体を試し、関数とデータの変更をまとめて戻す。
-    start = SCRIPT.index("-- create or replace function public.on_auth_user_before_update()")
-    end = SCRIPT.index("-- $$;", start) + len("-- $$;")
-    replacement = "\n".join(line.removeprefix("-- ") for line in SCRIPT[start:end].splitlines())
+    replacement = commented_sql("create or replace function public.on_auth_user_before_update()", "$$;")
     with psycopg.connect(member_db) as c:
         with c.transaction(force_rollback=True):
             c.execute(replacement)

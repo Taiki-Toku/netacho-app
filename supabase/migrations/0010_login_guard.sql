@@ -24,7 +24,7 @@ do $$
 begin
   if exists (
     select 1 from public.app_users a
-    join auth.users u on u.id = a.user_id
+    left join auth.users u on u.id = a.user_id
     where not a.is_owner
       and (u.email is null or u.email not like '%@nodal.invalid'
            or coalesce(u.email_change, '') <> '')
@@ -50,6 +50,8 @@ begin
       raise exception '0010 にはオーナー本人の確認済みの認証要素が必要です';
     end if;
     update public.app_users set mfa_required = true where user_id = owner_id;
+  elsif exists (select 1 from public.app_users) then
+    raise exception '0010 にはオーナーの行が必要です';
   end if;
 end;
 $$;
@@ -100,15 +102,17 @@ commit;
 
 -- ---------------------------------------------------------------
 -- 4. 戻し方(SQL エディタで実行)
--- 適用前に次を実行し、値と復元用 SQL を手元に控える。0行なら復元用 UPDATE は不要。
--- select user_id, mfa_required,
---        format('update public.app_users set mfa_required = %L where user_id = %L and is_owner returning user_id;',
---               mfa_required, user_id) as restore_sql
+-- 適用前に次を実行し、復元用 SQL を手元に控える。0行なら復元用 SQL は不要。
+-- select format($f$do $r$ begin
+--   update public.app_users set mfa_required = %L where user_id = %L and is_owner;
+--   if not found then raise exception '復元するオーナーの行がありません'; end if;
+-- end $r$;$f$, mfa_required, user_id) as restore_sql
 -- from public.app_users where is_owner;
 --
 -- 通常は次のトランザクション内に控えた restore_sql を挿入する。
--- 適用時と同じオーナーであることを確認し、UPDATE の結果が一致しなければ commit の代わりに rollback する。
+-- restore_sql は適用時と同じオーナーを更新する。対象が0行なら例外で止まるので rollback; を実行する。
 -- begin;
+-- set local lock_timeout = '5s';
 -- drop trigger nodal_login_before_update on auth.users;
 -- drop function public.on_auth_user_before_update();
 -- ここに restore_sql を挿入
@@ -117,7 +121,9 @@ commit;
 --
 -- DROP TRIGGER が権限で拒まれたら rollback; を実行し、代わりに次を使う。
 -- 関数の置換で既存の権限を保つ。トリガーと関数が残るので schema_migrations の 0010 も残す。
+-- 再び有効にするときは 0010 を流し直さず、CREATE OR REPLACE FUNCTION で元の関数の本文に戻す。
 -- begin;
+-- set local lock_timeout = '5s';
 -- create or replace function public.on_auth_user_before_update()
 -- returns trigger
 -- language plpgsql
@@ -128,13 +134,13 @@ commit;
 --   return new;
 -- end;
 -- $$;
--- ここに同じ restore_sql を挿入し、通常と同じ確認を行う
+-- ここに同じ restore_sql を挿入
 -- commit;
 -- ---------------------------------------------------------------
 
 -- ---------------------------------------------------------------
 -- 5. 試験で確かめること(sync/tests/test_login_guard.py)
---    a. 本人の確認済み要素を必須とし、オーナー不在は通す。適用順と二重適用を検査する。
+--    a. 本人の確認済み要素を必須とし、app_users が空のときだけオーナー不在を通す。適用順と二重適用を検査する。
 --    b. オーナーは対象の6表で aal1 は0行、aal2 は読み取り可。
 --    c. 招待アカウントのメールを固定し、パスワード・表示名の更新と利用者の削除を保つ。
 --    d. オーナーと管理用ロールの更新を通し、関数の実行権限を制限する。
