@@ -1,9 +1,11 @@
 -- NODAL:0010 オーナーの2段階認証と招待アカウントのメールアドレスを守る
 -- 前提:0009 を適用済み。確認から記録までを1つのトランザクションで流す。
 begin;
+-- ロック待ちを短く区切り、通常の処理への影響を抑える。
+set local lock_timeout = '5s';
 
 -- ---------------------------------------------------------------
--- 0. 適用順と二重適用を確かめる
+-- 0. 適用順と二重適用、招待アカウントの前提を確かめる
 -- ---------------------------------------------------------------
 do $$
 begin
@@ -12,6 +14,22 @@ begin
   end if;
   if not exists (select 1 from public.schema_migrations where version = '0009') then
     raise exception '0010 には 0009 の適用が必要です';
+  end if;
+end;
+$$;
+
+-- CREATE TRIGGER と同じ強さで Auth 側からロックし、メールと所属の確認結果を確定まで保つ。
+lock table auth.users, public.app_users in share row exclusive mode;
+do $$
+begin
+  if exists (
+    select 1 from public.app_users a
+    join auth.users u on u.id = a.user_id
+    where not a.is_owner
+      and (u.email is null or u.email not like '%@nodal.invalid'
+           or coalesce(u.email_change, '') <> '')
+  ) then
+    raise exception '0010 の前提に合わない招待アカウントがあります';
   end if;
 end;
 $$;
@@ -81,11 +99,37 @@ insert into public.schema_migrations (version) values ('0010');
 commit;
 
 -- ---------------------------------------------------------------
--- 4. 戻し方(SQL エディタで1つのトランザクションで)
---    drop trigger nodal_login_before_update on auth.users;
---    drop function public.on_auth_user_before_update();
---    適用時と同じオーナーであることを確認し、記録しておいた mfa_required の値に戻す。
---    delete from public.schema_migrations where version = '0010';
+-- 4. 戻し方(SQL エディタで実行)
+-- 適用前に次を実行し、値と復元用 SQL を手元に控える。0行なら復元用 UPDATE は不要。
+-- select user_id, mfa_required,
+--        format('update public.app_users set mfa_required = %L where user_id = %L and is_owner returning user_id;',
+--               mfa_required, user_id) as restore_sql
+-- from public.app_users where is_owner;
+--
+-- 通常は次のトランザクション内に控えた restore_sql を挿入する。
+-- 適用時と同じオーナーであることを確認し、UPDATE の結果が一致しなければ commit の代わりに rollback する。
+-- begin;
+-- drop trigger nodal_login_before_update on auth.users;
+-- drop function public.on_auth_user_before_update();
+-- ここに restore_sql を挿入
+-- delete from public.schema_migrations where version = '0010';
+-- commit;
+--
+-- DROP TRIGGER が権限で拒まれたら rollback; を実行し、代わりに次を使う。
+-- 関数の置換で既存の権限を保つ。トリガーと関数が残るので schema_migrations の 0010 も残す。
+-- begin;
+-- create or replace function public.on_auth_user_before_update()
+-- returns trigger
+-- language plpgsql
+-- security definer
+-- set search_path = ''
+-- as $$
+-- begin
+--   return new;
+-- end;
+-- $$;
+-- ここに同じ restore_sql を挿入し、通常と同じ確認を行う
+-- commit;
 -- ---------------------------------------------------------------
 
 -- ---------------------------------------------------------------

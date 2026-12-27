@@ -35,6 +35,7 @@ def migration_db(login_db: str) -> Iterator[Any]:
             c.execute("drop function public.on_auth_user_before_update()")
             c.execute("delete from public.schema_migrations where version = '0010'")
             c.execute("update public.app_users set mfa_required = false where is_owner")
+            c.execute("update auth.users set email = 'b@nodal.invalid' where id = %s", (USER_B,))
             yield c
 
 
@@ -64,6 +65,20 @@ def test_requires_owner_verification(migration_db: Any, factor: tuple[str, str] 
         c.execute(FACTOR, factor)
     with pytest.raises(psycopg.errors.RaiseException, match="オーナー本人"):
         apply_guard(c)
+    assert c.execute(FLAG).fetchall() == [(False,)]
+    assert c.execute("select version from public.schema_migrations where version = '0010'").fetchall() == []
+
+
+@pytest.mark.parametrize("change", ["email = 'b@example.invalid'", "email = null",
+                                    "email_change = 'new@example.invalid'"])
+def test_invalid_invitee(migration_db: Any, change: str) -> None:
+    import psycopg
+    c = migration_db
+    c.execute(FACTOR, (USER_A, "verified"))
+    c.execute(f"update auth.users set {change} where id = %s", (USER_B,))
+    with pytest.raises(psycopg.errors.RaiseException) as exc:
+        apply_guard(c)
+    assert exc.value.diag.message_primary == "0010 の前提に合わない招待アカウントがあります"
     assert c.execute(FLAG).fetchall() == [(False,)]
     assert c.execute("select version from public.schema_migrations where version = '0010'").fetchall() == []
 
@@ -142,9 +157,29 @@ def test_remove_member(member_db: str, admin_sql: Any) -> None:
     assert admin_sql("select user_id from public.app_users where user_id = %s", (NEW_1,)) == []
 
 
+PERMISSIONS = """
+    select rolname, has_function_privilege(rolname, 'public.on_auth_user_before_update()', 'EXECUTE')
+    from pg_catalog.pg_roles where rolname in ('anon', 'authenticated', 'service_role')
+    order by rolname
+"""
+NO_EXECUTE = [("anon", False), ("authenticated", False), ("service_role", False)]
+
+
 def test_trigger_permissions(admin_sql: Any) -> None:
-    assert admin_sql("""
-        select rolname from pg_catalog.pg_roles
-        where rolname in ('anon', 'authenticated', 'service_role')
-          and has_function_privilege(rolname, 'public.on_auth_user_before_update()', 'EXECUTE')
-    """) == []
+    assert admin_sql(PERMISSIONS) == NO_EXECUTE
+
+
+def test_replace_trigger_function(member_db: str) -> None:
+    import psycopg
+    # 戻し方のコメントにある SQL 自体を試し、関数とデータの変更をまとめて戻す。
+    start = SCRIPT.index("-- create or replace function public.on_auth_user_before_update()")
+    end = SCRIPT.index("-- $$;", start) + len("-- $$;")
+    replacement = "\n".join(line.removeprefix("-- ") for line in SCRIPT[start:end].splitlines())
+    with psycopg.connect(member_db) as c:
+        with c.transaction(force_rollback=True):
+            c.execute(replacement)
+            assert c.execute(PERMISSIONS).fetchall() == NO_EXECUTE
+            assert c.execute("select version from public.schema_migrations where version = '0010'").fetchone() == ("0010",)
+            c.execute("set local role supabase_auth_admin")
+            assert c.execute("update auth.users set email = 'new@example.invalid' where id = %s returning email",
+                             (NEW_1,)).fetchone() == ("new@example.invalid",)

@@ -3,6 +3,13 @@
 -- 新しい表に anon・authenticated の権限が自動で付く、厳しい側の既定の権限にしてある(0001 以降の revoke が効くことを確かめるため)。
 create role anon nologin;
 create role authenticated nologin;
+do $$
+begin
+  if not exists (select 1 from pg_catalog.pg_roles where rolname = 'service_role') then
+    create role service_role nologin;
+  end if;
+end;
+$$;
 create schema auth;
 create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$
