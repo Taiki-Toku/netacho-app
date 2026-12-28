@@ -7,7 +7,7 @@ describe('保存', () => {
   it('何も保存していなければ案内を出す', async () => {
     renderApp('#/saved', sample)
     expect(await waitForHeading('保存したニュース')).toBeInTheDocument()
-    expect(screen.getByText('まだ何も入っていません')).toBeInTheDocument()
+    expect(screen.getByText('保存したニュースはありません')).toBeInTheDocument()
     window.location.hash = ''
   })
 

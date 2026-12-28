@@ -165,7 +165,7 @@ describe('App(骨組み)', () => {
     expect(await waitForHeading('今日のニュース')).toBeInTheDocument()
     expect(screen.getByText('今日のニュースはまだありません')).toBeInTheDocument()
     window.location.hash = '#/saved'
-    expect(await screen.findByText('まだ何も入っていません')).toBeInTheDocument()
+    expect(await screen.findByText('保存したニュースはありません')).toBeInTheDocument()
     window.location.hash = '#/feed'
     expect(await screen.findByText('該当するお知らせがありません')).toBeInTheDocument()
     window.location.hash = ''

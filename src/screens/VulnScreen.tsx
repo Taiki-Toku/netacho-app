@@ -33,7 +33,7 @@ export function VulnScreen({ data, severity, newSince = null }: VulnScreenProps)
       <h1 id="vuln-title" className={pageStyles.heading} tabIndex={-1}>
         脆弱性
       </h1>
-      <p className={pageStyles.subtitle}>深刻度と、修正の状況から確かめます。</p>
+      <p className={pageStyles.subtitle}>深刻度を選んで絞り込めます。</p>
       {data.feedError !== null ? (
         <p className={pageStyles.caption} role="status">
           {data.feedError}

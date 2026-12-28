@@ -19,9 +19,9 @@ export function SavedScreen({ data }: { data: LoadedData }) {
       <h1 id="saved-title" className={pageStyles.heading} tabIndex={-1}>
         保存したニュース
       </h1>
-      <p className={pageStyles.subtitle}>気になったニュースを、ここにためておきます。</p>
+      {/* 0件のときは説明を重ねず、空の知らせだけにする(2026-12-14 デザイン会議 S1) */}
       {list.length === 0 ? (
-        <EmptyState title="まだ何も入っていません" text="ニュースの右下にある、しおりの印を押すと入ります。" spaced />
+        <EmptyState title="保存したニュースはありません" text="記事のしおりの印を押すと保存できます。" spaced />
       ) : (
         <ol className={pageStyles.listSpaced} aria-label="保存したニュース">
           {list.map((item) => (
