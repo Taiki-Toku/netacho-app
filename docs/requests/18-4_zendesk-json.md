@@ -4,7 +4,7 @@
 
 ## 目的
 ある製品(ExampleAgent。架空の名前)のリリースノートを取得先にする(K-036)。
-- リリースノートは Zendesk の Help Center にあり、RSS・Atom は無い。記事の一覧の API(`/api/v2/help_center/en-us/sections/<id>/articles.json`)はログインなしで読める(12-03 に内蔵ブラウザで確かめた。Windows の節は 83 件、月に1本ほど)
+- リリースノートは Zendesk の Help Center にあり、RSS・Atom は無い。記事の一覧の API(`/api/v2/help_center/en-us/sections/<id>/articles.json`)はログインなしで読める(12-03 に内蔵ブラウザで確かめた)
 - 今の読み方(rss2・atom・rss1・kev-json)では読めないので、format `zendesk-json` を足す
 
 ## 設計の変更(03_詳細設計書.md の 3.5 の表に1行)
@@ -49,4 +49,4 @@
 
 ## マージの後
 - netacho-sync の app-ref を新しい main の SHA にする(18-1〜18-3 と一緒でよい)
-- 取得先の候補 `example-agent-releases`(drafts/netacho-sync/config/feed_sources.k036_candidates.json。enabled: false、max_age_days 30)を段 A に入れ、dry_run で確かめる
+- 取得先の候補 `example-agent-releases`(架空の ID。実際の ID は非公開の設定にある。drafts/netacho-sync/config/feed_sources.k036_candidates.json。enabled: false、max_age_days 30)を段 A に入れ、dry_run で確かめる
