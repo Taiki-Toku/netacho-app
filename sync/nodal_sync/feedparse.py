@@ -528,7 +528,7 @@ ZENDESK_ID_RE = re.compile(r"[0-9]{1,20}")
 
 
 def _read_zendesk(body: bytes, now: dt.datetime, invalid: Counter[str]) -> list[_Raw]:
-    """Zendesk の Help Center の記事の一覧(API の articles.json):articles[]。K-078(Heimdal のリリースノート)。
+    """Zendesk の Help Center の記事の一覧(API の articles.json):articles[]。K-078。
     guid は記事の id(数字)、title・html_url・body(HTML。clean_text でタグを除く)・created_at(ISO 8601)を読む。"""
     try:
         obj = parse_json_strict(body)

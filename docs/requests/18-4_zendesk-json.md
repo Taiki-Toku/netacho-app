@@ -3,7 +3,7 @@
 **状態:承認済み(2026-12-03、日本時間。オーナーが、K-036 のテーマの設計の変更の承認を設計のチャットに任せた。この委任はこの依頼に書いた設計の変更だけのもので、ほかの操作の許可ではない)。設計の変更は 03_詳細設計書.md の 3.5(読み方の表)・3.11(TST-FEED-23)と 07_試験仕様書.md の対応表に写した。**
 
 ## 目的
-最優先3製品の1つ Heimdal のリリースノートを取得先にする(K-036 の「3製品の見落としを無くす」)。
+ある製品(ExampleAgent。架空の名前)のリリースノートを取得先にする(K-036)。
 - リリースノートは Zendesk の Help Center にあり、RSS・Atom は無い。記事の一覧の API(`/api/v2/help_center/en-us/sections/<id>/articles.json`)はログインなしで読める(12-03 に内蔵ブラウザで確かめた。Windows の節は 83 件、月に1本ほど)
 - 今の読み方(rss2・atom・rss1・kev-json)では読めないので、format `zendesk-json` を足す
 
@@ -34,7 +34,7 @@
 - main の上:`cd sync && python -m pytest` で 455 件合格(153 件は psycopg が無いため飛ばした)。`mypy --strict nodal_sync/feedparse.py nodal_sync/feedconfig.py`:問題なし
 - 12-03 に pr-reviewer で事前にレビューした:重大 0。中 2 のうち①は、レビューの途中で作業ツリーを切り替えたための見え方の違い(合わせたブランチで source-match の分岐と試験があることを確かめた)、②の並び順は取得先の URL に sort_by=created_at&sort_order=desc を付けてある。軽のうち、型の検査を「null か文字列」に、試験の追加(長さ・URL・id の21桁と小数・偽になる値・下書き・本文の &lt;script&gt;)、見本を架空の値に、E_ITEM_SHAPE の説明、下書き(draft: true)を入れない、を差分に入れた。直していない軽:本文の文字参照を2回戻す既存の clean_text の動き(表示は React の文字なので害は無い)/html_url のホストを限らない(rss2 と同じ扱い)/Python 3.11 以上が要る(feed.yml は 3.12)
 - 4つ(18-1〜18-4)を順にマージして 478 件合格
-- 本物の Heimdal の API の応答の形(本文が途中で切れた HTML を含む)で、記事が1件読め、本文が文字だけになり、公開日が入ることを確かめた
+- 本物の API の応答の形(本文が途中で切れた HTML を含む)で、記事が1件読め、本文が文字だけになり、公開日が入ることを確かめた
 
 ## 確かめること(ジョブ)
 1. `cd sync && python -m pytest`(pytest が無ければ、無いことと代わりに使ったものを報告に書く)
@@ -49,4 +49,4 @@
 
 ## マージの後
 - netacho-sync の app-ref を新しい main の SHA にする(18-1〜18-3 と一緒でよい)
-- 取得先の候補 `heimdal-windows-releases`(drafts/netacho-sync/config/feed_sources.k036_candidates.json。enabled: false、max_age_days 30)を段 A に入れ、dry_run で確かめる
+- 取得先の候補 `example-agent-releases`(drafts/netacho-sync/config/feed_sources.k036_candidates.json。enabled: false、max_age_days 30)を段 A に入れ、dry_run で確かめる

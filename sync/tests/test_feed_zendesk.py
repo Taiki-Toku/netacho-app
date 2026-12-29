@@ -1,4 +1,4 @@
-"""TST-FEED-23:Zendesk の Help Center の記事の一覧(format zendesk-json。K-078、Heimdal のリリースノート)。"""
+"""TST-FEED-23:Zendesk の Help Center の記事の一覧(format zendesk-json。K-078)。"""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def body_of(*articles: Any, **top: Any) -> bytes:
 
 
 def zsrc() -> Any:
-    return src(id="heimdal-releases", kind="release", vendor="Heimdal", product="Heimdal",
+    return src(id="example-agent-releases", kind="release", vendor="Example", product="ExampleAgent",
                format="zendesk-json", url="https://support.example.com/api/v2/help_center/en-us/sections/1/articles.json",
                filter="all")
 
@@ -51,13 +51,13 @@ def test_tst_feed_23_reads_articles() -> None:
     res = parse_feed(zsrc(), body_of(article()), WATCH, NOW)
     assert res.error is None and len(res.entries) == 1
     e = res.entries[0]
-    assert e.id == entry_id("heimdal-releases", "900000000000001")
+    assert e.id == entry_id("example-agent-releases", "900000000000001")
     assert e.title == "9.9.0 RC Example Agent: Sample Feature"
     assert e.url == "https://support.example.com/hc/en-us/articles/900000000000001-9-9-0-RC"
     # 本文の HTML はタグを除いた文字だけ(script の中身も残さない)
     assert "<" not in e.summary and "Policy Templates" in e.summary and "x()" not in e.summary
     assert e.published_at == dt.datetime(2026, 11, 18, 6, 45, 19, tzinfo=UTC)
-    assert (e.vendor, e.product, e.cve_ids, e.exploited) == ("Heimdal", "Heimdal", [], False)
+    assert (e.vendor, e.product, e.cve_ids, e.exploited) == ("Example", "ExampleAgent", [], False)
 
 
 def test_tst_feed_23_bad_items_are_counted() -> None:
@@ -107,10 +107,10 @@ def test_tst_feed_23_lengths_urls_and_drafts() -> None:
         article(id=5, body="<p>&lt;script&gt;x&lt;/script&gt; text</p>"),
     ), WATCH, NOW)
     by_title = {e.id: e for e in res.entries}
-    first = by_title[entry_id("heimdal-releases", "1")]
+    first = by_title[entry_id("example-agent-releases", "1")]
     assert len(first.title) == 500 and len(first.summary) == 2000
-    assert by_title[entry_id("heimdal-releases", "2")].url is None
-    assert by_title[entry_id("heimdal-releases", "3")].url is None
-    assert entry_id("heimdal-releases", "4") not in by_title
-    assert "<" not in by_title[entry_id("heimdal-releases", "5")].summary
+    assert by_title[entry_id("example-agent-releases", "2")].url is None
+    assert by_title[entry_id("example-agent-releases", "3")].url is None
+    assert entry_id("example-agent-releases", "4") not in by_title
+    assert "<" not in by_title[entry_id("example-agent-releases", "5")].summary
     assert sum(res.invalid.values()) == 0
