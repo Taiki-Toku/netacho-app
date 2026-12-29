@@ -202,7 +202,9 @@ def feed_ids_in_items_on(conn: psycopg.Connection[Any], day: dt.date) -> set[str
 
 
 def feed_digested_on(conn: psycopg.Connection[Any], day: dt.date) -> list[str]:
-    rows = _read(conn, "select id from public.feed_entries where digest_date = %s order by id", (day,))
+    """指定日の一覧のうち、載せ忘れの確認対象となる ID を返す。vuln は除く。"""
+    rows = _read(conn, "select id from public.feed_entries where digest_date = %s "
+                       "and kind <> 'vuln' order by id", (day,))
     return [r[0] for r in rows]
 
 

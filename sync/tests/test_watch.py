@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 import nodal_sync.__main__ as cli
 from helpers import TODAY, make_item, write_config
 from nodal_sync import schema
@@ -58,11 +60,13 @@ def put_today_item(sync_url: str, **over: Any) -> None:
         conn.close()
 
 
-def put_feed(admin_sql: Any, feed_id: str, digest: dt.date | None, hours_ago: int = 1) -> None:
+def put_feed(
+    admin_sql: Any, feed_id: str, digest: dt.date | None, hours_ago: int = 1, *, kind: str = "release"
+) -> None:
     admin_sql(
         "insert into public.feed_entries (id, source_id, kind, title, lang, digest_date, first_seen_at) "
-        "values (%s, 'example-src', 'release', '架空のフィードの題', 'en', %s, now() - make_interval(hours => %s::int))",
-        (feed_id, digest, hours_ago),
+        "values (%s, 'example-src', %s, '架空のフィードの題', 'en', %s, now() - make_interval(hours => %s::int))",
+        (feed_id, kind, digest, hours_ago),
     )
 
 
@@ -92,6 +96,27 @@ def test_tst_sync_16_main_check(db_urls: tuple[str, str], tmp_path: Path) -> Non
     code = cli.main(["watch", "--config", cfg, "--data-dir", str(tmp_path)], today=TODAY,
                     env={"SYNC_DB_URL": db_urls[1]}, out=io.StringIO(), gh_get=gh_ok)
     assert code == 2
+
+
+@pytest.mark.parametrize("kind", ["outage", "release", "eol", "change", "exam"])
+def test_feed_missed_excludes_only_vuln(
+    db_urls: tuple[str, str], admin_sql: Any, tmp_path: Path, kind: str,
+) -> None:
+    """TST-SYNC-17:載せ忘れに数えるのは vuln 以外だけ。両方あるときも vuln の id は出さない。"""
+    put_today_item(db_urls[1], relatedFeedIds=[])
+    put_digest_file(tmp_path)
+
+    put_feed(admin_sql, FEED_A, TODAY, kind="vuln")
+    assert watch(tmp_path, db_urls[1], feed_checks=True) == 0
+    # 悪用が確認された vuln も数えない(一覧に exploited の印が無く、配信の側で見分けられないため)
+    admin_sql("update public.feed_entries set exploited = true where id = %s", (FEED_A,))
+    assert watch(tmp_path, db_urls[1], feed_checks=True) == 0
+
+    put_feed(admin_sql, FEED_B, TODAY, kind=kind)
+    summary = tmp_path / "summary.md"
+    assert watch(tmp_path, db_urls[1], feed_checks=True, summary=summary) == 1
+    text = summary.read_text(encoding="utf-8")
+    assert "W-FEED-MISSED:1" in text and FEED_B in text and FEED_A not in text
 
 
 def test_tst_sync_17_feed_checks(db_urls: tuple[str, str], admin_sql: Any, tmp_path: Path) -> None:

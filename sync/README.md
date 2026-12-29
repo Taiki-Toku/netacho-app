@@ -243,7 +243,7 @@ python -m nodal_sync feed-digest-backlog --before YYYY-MM-DD --ca <CA 証明書>
 | 番号 | 意味 |
 |---|---|
 | `W-NOT-ARRIVED` | 未着:items に日本時間の今日の行が無い |
-| `W-FEED-MISSED` | 載せ忘れ:今日渡した公式フィードが、今日の items のどの related_feed_ids にも無い(feed_checks のときだけ) |
+| `W-FEED-MISSED` | 載せ忘れ:今日渡した公式フィード(`kind='vuln'` を除く)が、今日の items のどの related_feed_ids にも無い(feed_checks のときだけ) |
 | `W-DIGEST-FILE` | 一覧の取りこぼし:今日の `feed_digest/YYYY-MM-DD.json` が無い(feed_checks のときだけ) |
 | `W-DIGEST-STALE` | 一覧の取りこぼし:digest_date が null のまま 24 時間を超えた行がある(feed_checks のときだけ) |
 | `W-MAIN-NO-PR`・`W-MAIN-MERGED-BY`・`W-MAIN-API` | main の先頭が、マージされた main 向けの PR でない・オーナーのマージでない・API で確かめられない |
