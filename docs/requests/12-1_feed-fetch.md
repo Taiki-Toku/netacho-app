@@ -58,7 +58,7 @@ sync/tests/        test_feed*.py と、見本のフィード(tests/data/feed/。
 #### 3.3 設定(netacho-sync の config/feed_sources.json)
 ```json
 {
-  "watch_products": ["CyberArk", "AdminONE", "ESS REC", "Heimdal", "..."],
+  "watch_products": ["ExampleGuard", "SampleKit", "..."],
   "sources": [
     {
       "id": "github-status", "kind": "outage", "vendor": "GitHub", "product": "GitHub",
