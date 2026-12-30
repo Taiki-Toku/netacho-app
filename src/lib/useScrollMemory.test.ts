@@ -36,8 +36,8 @@ describe('戻った一覧の行の位置', () => {
 
   function goBack(withRow = true, y = 900) {
     vi.useFakeTimers()
-    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined)
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
     history.replaceState(null, '', '#/list')
     const { rerender, unmount } = renderHook(
       (screenKey: string) => useScrollMemory({ screenKey, ready: true, keepsPosition: () => true }),
