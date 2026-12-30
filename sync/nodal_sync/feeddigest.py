@@ -222,7 +222,7 @@ def write_file(data_dir: str, d: Digest) -> str:
                 raise DigestError("E-DIGEST-WRITE")  # フォルダ・リンクは消さずに止まる
             os.unlink(name, dir_fd=dfd)
         # O_EXCL と O_NOFOLLOW:新しいファイルとして作る(リンクの先に書かない)
-        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dfd)
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dfd)
         with os.fdopen(fd, "wb") as f:
             f.write(data)
     except OSError:

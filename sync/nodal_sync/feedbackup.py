@@ -277,7 +277,7 @@ def _check_dir(path: str) -> None:
 
 def _write_new(path: str, data: bytes) -> None:
     # O_EXCL と O_NOFOLLOW:前もって消してから、新しいファイルとして作る(リンクの先に書かない)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(data)
 

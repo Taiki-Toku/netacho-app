@@ -142,7 +142,7 @@ def write_file(data_dir: str, summary: dict[str, Any]) -> str | None:
             os.unlink(TMP_NAME, dir_fd=dfd)
         except FileNotFoundError:
             pass
-        fd = os.open(TMP_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dfd)
+        fd = os.open(TMP_NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dfd)
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         os.replace(TMP_NAME, FILE_NAME, src_dir_fd=dfd, dst_dir_fd=dfd)
