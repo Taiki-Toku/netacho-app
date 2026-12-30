@@ -5,6 +5,8 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
   padding: var(--sp-4h);
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--card-intrinsic-h);
 }
 
 @media (hover: hover) {

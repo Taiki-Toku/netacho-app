@@ -164,6 +164,7 @@
   --scroll-top: 88px;
   /* 一覧の行の、描画を後回しにしている間の仮の高さ */
   --row-intrinsic-h: 128px;
+  --card-intrinsic-h: 200px;
   /* 詳細の前後の真ん中の位置「n / m」の最小幅 */
   --pager-position-min-w: 3em;
   /* トップの大きな枠:文章の列と画像の列の比 */
