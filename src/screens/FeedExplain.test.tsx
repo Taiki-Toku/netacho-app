@@ -79,7 +79,7 @@ describe('翌朝の解説へのリンク(詳細設計 5.12.2)', () => {
     window.location.hash = '#/vuln/feed-008'
     await waitForHeading('CVE-2026-90002')
     expect(screen.queryByRole('link', { name: /ニュースの解説/ })).not.toBeInTheDocument()
-    expect(screen.getByText(/解説の記事はまだありません/)).toBeInTheDocument()
+    expect(screen.getByText('解説の記事はまだありません。')).toBeInTheDocument()
   })
 
   it('TST-FX-03 公式のお知らせの行にも、説明の先頭と解説へのリンクが出る(無い行には出さない)', async () => {

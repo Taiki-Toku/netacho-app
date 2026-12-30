@@ -129,7 +129,7 @@ function VulnView({ entry, nav, severity, backHref, explainer }: VulnViewProps) 
           ) : (
             <p className={styles.explainNone}>情報源に説明がありません。</p>
           )}
-          <ExplainerLink item={explainer} fallback="解説の記事はまだありません。翌朝のニュースで取り上げます。" />
+          <ExplainerLink item={explainer} fallback="解説の記事はまだありません。" />
         </section>
         <dl className={styles.fields}>
           {fields

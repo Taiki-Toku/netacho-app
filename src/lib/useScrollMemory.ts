@@ -4,21 +4,29 @@
 //   絞り込みの変更(screenKey が変わらない。replaceRoute もここに入る)では動かさない
 // - データの読み込み中は移さず、読めた後に移す。ページが短くなっていたら、ブラウザーが届く所まで(scrollTo は端で止まる)
 // - history.scrollRestoration = 'manual'(ブラウザーの自動の戻しと二重にしない)
+// - popstate で上のバーより下の最初の行を控え、直後の hashchange で位置と一緒に保存する。
+//   戻った後の6フレームは遅延描画によるずれを直し、操作があれば止める。
 import { useEffect, useRef, useState } from 'react'
 
 /** 覚えておく件数の上限 */
 export const SCROLL_MEMORY_LIMIT = 50
 
-/** ハッシュ → scrollY。上限を越えたら、いちばん前に覚えたものから捨てる */
+interface RowAnchor {
+  index: number
+  href: string
+  top: number
+}
+
+/** 上限を越えたら古い位置から行の控えごと捨てる */
 export class ScrollMemory {
-  private readonly positions = new Map<string, number>()
+  private readonly positions = new Map<string, { y: number; anchor: RowAnchor | undefined }>()
 
   constructor(private readonly limit = SCROLL_MEMORY_LIMIT) {}
 
-  remember(hash: string, y: number) {
+  remember(hash: string, y: number, anchor?: RowAnchor) {
     // 覚え直したものは新しい側へ移す(Map は入れた順を保つ)
     this.positions.delete(hash)
-    this.positions.set(hash, y)
+    this.positions.set(hash, { y, anchor })
     while (this.positions.size > this.limit) {
       const oldest = this.positions.keys().next()
       if (oldest.done === true) break
@@ -27,12 +35,61 @@ export class ScrollMemory {
   }
 
   recall(hash: string): number | undefined {
-    return this.positions.get(hash)
+    return this.positions.get(hash)?.y
+  }
+
+  recallAnchor(hash: string) {
+    return this.positions.get(hash)?.anchor
   }
 
   get size(): number {
     return this.positions.size
   }
+}
+
+function firstHref(row: Element) {
+  return row.querySelector('a[href]')?.getAttribute('href')
+}
+
+function visibleAnchor(): RowAnchor | undefined {
+  const barBottom = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0)
+  for (const [index, row] of document.querySelectorAll('main li').entries()) {
+    const { top, bottom } = row.getBoundingClientRect()
+    if (top < barBottom || top >= window.innerHeight || bottom <= top) continue
+    const href = firstHref(row)
+    if (href) return { index, href, top }
+  }
+}
+
+function alignRow(anchor: RowAnchor) {
+  const rows = document.querySelectorAll('main li')
+  const indexed = rows[anchor.index]
+  const row = indexed && firstHref(indexed) === anchor.href
+    ? indexed
+    : Array.from(rows).find((candidate) => firstHref(candidate) === anchor.href)
+  if (row) return trackRow(row, anchor.top)
+}
+
+function trackRow(row: Element, top: number) {
+  const controller = new AbortController()
+  let remaining = 6
+  let frame = requestAnimationFrame(adjust)
+  function stop() {
+    cancelAnimationFrame(frame)
+    controller.abort()
+  }
+  function adjust() {
+    if (!row.isConnected) return stop()
+    const delta = row.getBoundingClientRect().top - top
+    if (Math.abs(delta) > 1) window.scrollBy(0, delta)
+    remaining -= 1
+    if (remaining === 0) return stop()
+    frame = requestAnimationFrame(adjust)
+  }
+  for (const event of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'popstate', 'hashchange']) {
+    window.addEventListener(event, stop, { capture: true, passive: true, signal: controller.signal })
+  }
+  return stop
 }
 
 function hashOf(url: string): string {
@@ -77,15 +134,22 @@ export function useScrollMemory({ screenKey, ready, keepsPosition, restoreFocus 
     function handleScroll() {
       lastY = window.scrollY
     }
+    let pending: RowAnchor | undefined
+    function handlePopState() {
+      pending = lastY > 0 ? visibleAnchor() : undefined
+    }
     function handleHashChange(event: HashChangeEvent) {
       const hash = hashOf(event.oldURL)
       cameFrom.current = hash
-      if (keepsPositionRef.current(hash, hashOf(event.newURL))) memory.remember(hash, lastY)
+      if (keepsPositionRef.current(hash, hashOf(event.newURL))) memory.remember(hash, lastY, pending)
+      pending = undefined
     }
     window.addEventListener('scroll', handleScroll, { passive: true })
     // capture:同じ window に付いたルーターの処理より先に受ける
+    window.addEventListener('popstate', handlePopState, true)
     window.addEventListener('hashchange', handleHashChange, { capture: true })
     return () => {
+      window.removeEventListener('popstate', handlePopState, true)
       window.removeEventListener('scroll', handleScroll)
       window.removeEventListener('hashchange', handleHashChange, { capture: true })
     }
@@ -98,5 +162,7 @@ export function useScrollMemory({ screenKey, ready, keepsPosition, restoreFocus 
     const y = keepsPositionRef.current(hash, cameFrom.current) ? (memory.recall(hash) ?? 0) : 0
     window.scrollTo(0, y)
     restoreFocus?.(hash, cameFrom.current)
+    const anchor = y > 0 ? memory.recallAnchor(hash) : undefined
+    if (anchor) return alignRow(anchor)
   }, [memory, screenKey, ready, restoreFocus])
 }

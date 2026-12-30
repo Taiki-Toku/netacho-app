@@ -5,6 +5,13 @@
   gap: var(--sp-3h);
   padding: var(--sp-3h) 0;
   border-bottom: var(--line-thin) solid var(--line-row);
+  content-visibility: auto;
+  contain-intrinsic-height: auto var(--row-intrinsic-h);
+}
+
+/* 見出しと解説の枠が行の右端で切れないようにする */
+.row a:focus-visible {
+  outline-offset: calc(-1 * var(--line-strong));
 }
 
 .badge {
